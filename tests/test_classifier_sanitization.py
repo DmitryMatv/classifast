@@ -206,6 +206,45 @@ class ClassificationContractTests(unittest.TestCase):
             CLASSIFIER_CONFIG[self.classifier_type]["rerank_instruction"],
         )
 
+    def test_rerank_candidate_pool_depends_on_top_k_and_classifier(self) -> None:
+        cases = [
+            ("ETIM", 10, 50),
+            ("ETIM", 30, 50),
+            ("ETIM", 100, 100),
+            ("UNSPSC", 10, 100),
+            ("UNSPSC", 100, 100),
+        ]
+        for classifier_type, top_k, expected_pool in cases:
+            with (
+                self.subTest(classifier_type=classifier_type, top_k=top_k),
+                patch("app.classifier.perform_exact_id_search", return_value=([], [])),
+                patch("app.classifier.perform_partial_id_search", return_value=[]),
+                patch("app.classifier.get_embedding", return_value=[0.1]),
+                patch(
+                    "app.classifier.perform_semantic_search",
+                    return_value=[
+                        {"id": "s", "score": 0.4, "payload": {"original_id": "1"}}
+                    ],
+                ) as semantic_mock,
+                patch(
+                    "app.classifier.rerank_candidates", return_value=[]
+                ) as rerank_mock,
+            ):
+                perform_classification(
+                    embed_client=object(),
+                    qdrant_client=object(),
+                    query="industrial pump",
+                    classifier_type=classifier_type,
+                    version=_version_for_classifier(classifier_type),
+                    top_k=top_k,
+                    quantization_cache={},
+                    reranker=object(),
+                )
+                self.assertEqual(semantic_mock.call_args.kwargs["top_k"], expected_pool)
+                self.assertEqual(
+                    rerank_mock.call_args.kwargs["rerank_top_n"], expected_pool
+                )
+
     def test_semantic_search_uses_display_top_k_without_reranking(self) -> None:
         semantic_results = [
             {

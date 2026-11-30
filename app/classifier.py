@@ -40,7 +40,7 @@ DIGIT_PATTERN = re.compile(r"\d")
 ALLOWED_QUERY_PATTERN = re.compile(
     r"^[\w\s\-\.\,\:\;\(\)\[\]\{\}\/\\\&\@\#\%\+\=\*\?\!\~\`\'\"\<\>\u00A0-\uFFFF]+$"
 )
-DEFAULT_RERANK_CANDIDATE_LIMIT = 100
+DEFAULT_RERANK_CANDIDATE_LIMIT = 50
 DEFAULT_OUTBOUND_BUDGET_SECONDS = 60.0
 MIN_RERANK_BUDGET_SECONDS = 2.0
 
@@ -928,10 +928,12 @@ def _exclude_id_match_results(
     return [r for r in semantic_results if r.get("id") not in match_ids]
 
 
-def _semantic_retrieve_limit(top_k: int, reranking_enabled: bool) -> int:
+def _semantic_retrieve_limit(
+    top_k: int, reranking_enabled: bool, candidate_limit: int
+) -> int:
     if not reranking_enabled:
         return top_k
-    return max(top_k, DEFAULT_RERANK_CANDIDATE_LIMIT)
+    return max(top_k, candidate_limit)
 
 
 def _rank_semantic_results(
@@ -1053,7 +1055,13 @@ def complete_classification(
         )
 
         reranking_enabled = reranker is not None and not partial_results
-        semantic_retrieve_limit = _semantic_retrieve_limit(top_k, reranking_enabled)
+        semantic_retrieve_limit = _semantic_retrieve_limit(
+            top_k,
+            reranking_enabled,
+            context.config.get(
+                "rerank_candidate_limit", DEFAULT_RERANK_CANDIDATE_LIMIT
+            ),
+        )
 
         logger.info(
             "SEMANTIC_SEARCH: Fetching top %d candidates (reranking=%s, id_matches=%d)",

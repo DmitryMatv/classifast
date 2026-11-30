@@ -172,6 +172,9 @@ class ClassifierConfig(TypedDict):
     embed_dims: int
     query_instruction: str
     rerank_instruction: NotRequired[str]
+    # Minimum semantic candidates sent to the reranker; defaults to
+    # DEFAULT_RERANK_CANDIDATE_LIMIT. A larger top_k always raises it.
+    rerank_candidate_limit: NotRequired[int]
     query_subject: str
     versions: dict[str, VersionConfig]
 
@@ -188,7 +191,7 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
         "rerank_instruction": ETIM_RERANK_INSTRUCTION,
         "query_subject": "a technical product, such as electrical, lighting, HVAC, or plumbing equipment",
         "versions": {
-            "ETIM version 10.0 (2024-12-10)": {
+            "ETIM version 10.1 (2025-12-03)": {
                 "collection_name": "ETIM_10_1_Qwen3-8B_v1",
                 "base_url": "https://viewer.etim-international.com/class/",
             },
@@ -203,6 +206,7 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
         "embed_dims": DEFAULT_EMBEDDING_DIMS,
         "query_instruction": UNSPSC_QUERY_INSTRUCTION,
         "rerank_instruction": UNSPSC_RERANK_INSTRUCTION,
+        "rerank_candidate_limit": 100,
         "query_subject": "a purchased product or service",
         "versions": {
             "UNv260801 (27 Sep 2026)": {
@@ -222,8 +226,8 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
         "rerank_instruction": GPC_RERANK_INSTRUCTION,
         "query_subject": "a retail or consumer trade item",
         "versions": {
-            "GPC as of May 2026 (v20260520)": {
-                "collection_name": "GPC_20260520_v1",
+            "GPC as of November 2026 (v20261130)": {
+                "collection_name": "GPC_20261130_v1",
                 "base_url": "https://gpc-browser.gs1.org/",
                 "append_code_to_url": False,
             },
