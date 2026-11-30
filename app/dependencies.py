@@ -1,10 +1,73 @@
 import hashlib
 import os
+import re
 from pathlib import Path
 from typing import Any
 
 from fastapi.templating import Jinja2Templates
 from jwt.jwks_client import PyJWKClient
+from markupsafe import Markup, escape
+
+# Line markers used by the ISIC and NACE explanatory notes, by nesting level.
+DEFINITION_BULLET_LEVELS = {"-": 1, "*": 2, "•": 2, "◦": 3}
+# ISIC marks some sub-items with a repeated marker ("- - item", "** item").
+_DEFINITION_BULLET_LINE = re.compile(r"^\s*([-*•◦])((?:\s*[-*•◦])*)\s+(.+)$")
+_DEFINITION_MARKER = re.compile(r"[-*•◦]")
+
+
+def format_definition(definition: object) -> Markup:
+    """Render a definition's lines as paragraphs and its bullet lines as nested lists."""
+    html: list[str] = []
+    # Marker level of each open <ul>, outermost first. Rendered depth is its
+    # length, so a list whose parent levels are absent still nests only once.
+    open_list_levels: list[int] = []
+    # The last block's <p> or <li> stays unclosed in html[-1], so a wrapped
+    # continuation line can still be appended to it.
+    paragraph_open = False
+
+    def close_paragraph() -> None:
+        nonlocal paragraph_open
+        if paragraph_open:
+            html.append("</p>")
+            paragraph_open = False
+
+    def close_lists_deeper_than(level: int) -> None:
+        while open_list_levels and open_list_levels[-1] > level:
+            html.append("</li></ul>")
+            open_list_levels.pop()
+
+    for line in str(definition or "").splitlines():
+        text = line.strip()
+        if not text:
+            continue
+        bullet = _DEFINITION_BULLET_LINE.match(line)
+        if bullet is None:
+            # ISIC Rev. 5 and NAICS hard-wrap long sentences and items.
+            if text[0].islower() and (paragraph_open or open_list_levels):
+                html[-1] += f" {escape(text)}"
+                continue
+            close_paragraph()
+            close_lists_deeper_than(0)
+            html.append(f"<p>{escape(text)}")
+            paragraph_open = True
+            continue
+
+        close_paragraph()
+        marker, repeated_markers, item = bullet.groups()
+        level = DEFINITION_BULLET_LEVELS[marker] + len(
+            _DEFINITION_MARKER.findall(repeated_markers)
+        )
+        close_lists_deeper_than(level)
+        if open_list_levels and open_list_levels[-1] == level:
+            html.append("</li>")
+        else:
+            html.append("<ul>")
+            open_list_levels.append(level)
+        html.append(f"<li>{escape(item.strip())}")
+
+    close_paragraph()
+    close_lists_deeper_than(0)
+    return Markup("".join(html))
 
 
 def group_original_id_tokens(original_id: object) -> list[dict[str, object]]:
@@ -47,6 +110,7 @@ def group_original_id_tokens(original_id: object) -> list[dict[str, object]]:
 APP_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=APP_DIR / "templates")
 templates.env.filters["group_original_id_tokens"] = group_original_id_tokens
+templates.env.filters["format_definition"] = format_definition
 
 # Content-hash versioning for static assets. Appending ?v=<hash> to built
 # js/css URLs keeps Cloudflare's cache key per deploy, so freshly deployed

@@ -6,6 +6,24 @@
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* Result definitions rendered by the format_definition template filter */
+.definition > * + * {
+  margin-top: 0.25rem;
+}
+
+.definition ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.definition ul ul {
+  list-style: circle;
+}
+
+.definition ul ul ul {
+  list-style: square;
+}
+
 /* Visual spacer used to group code digits into pairs */
 .code-spacer-halves {
   display: inline-block;

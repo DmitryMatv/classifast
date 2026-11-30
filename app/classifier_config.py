@@ -280,13 +280,13 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
         "rerank_instruction": ISIC_RERANK_INSTRUCTION,
         "query_subject": "a business or the economic activity it performs",
         "versions": {
+            "ISIC Rev. 5": {
+                "collection_name": "ISIC_Rev5_Qwen3-8B_v2",
+                "base_url": "https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/2029/",
+            },
             "ISIC Rev. 4": {
                 "collection_name": "ISIC_Rev4_Qwen3-8B_v1",
                 "base_url": "https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/27/",
-            },
-            "ISIC Rev. 5": {
-                "collection_name": "ISIC_Rev5_Qwen3-8B_v1",
-                "base_url": "https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/2029/",
             },
         },
     },
@@ -336,7 +336,7 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
         "query_subject": "a business or the economic activity it performs",
         "versions": {
             "NACE Rev. 2.1": {
-                "collection_name": "NACE_Rev2_1_Qwen3-8B_v2",
+                "collection_name": "NACE_Rev2_1_Qwen3-8B_v3",
                 "base_url": "https://showvoc.op.europa.eu/#/datasets/ESTAT_Statistical_Classification_of_Economic_Activities_in_the_European_Community_Rev._2.1._%28NACE_2.1%29/data?resId=http:%2F%2Fdata.europa.eu%2Fux2%2Fnace2.1%2F",
             },
         },

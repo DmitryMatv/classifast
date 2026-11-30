@@ -72,6 +72,11 @@ Cache headers are defined in `app/cache_profiles.py` - edit the profiles there i
 - Never set cookies on full pages either - the server has a blanket no-cookie
   policy; set per-user state from client-side JavaScript instead
 - Generate per-user state client-side when possible (e.g., tracking IDs via `crypto.randomUUID()`) instead of server-side templating - keeps HTML cacheable across all users
+- `HTML_PAGE` keeps pages in Cloudflare for a day, plus a day of
+  stale-while-revalidate. A cached page links assets by content hash, but
+  origin serves the current file for any `?v=` value, so for up to two days
+  after a deploy an old page can load new JS and CSS. Purge Cloudflare after
+  any deploy that changes a template together with its JS or CSS.
 - `Cloudflare-CDN-Cache-Control` controls Cloudflare independently of browser
   `Cache-Control`. Responses that may be requested with `Authorization` must
   explicitly include `public` (or another authorization-compatible shared-cache
@@ -124,14 +129,23 @@ sources and run `npm run build`.
   Base-page SSR counts too, because any query string misses the page cache; a
   limited caller gets the page without results, `no-store`, and the browser
   loads the example through the fragment. That limit fails open on Redis
-  errors, unlike the checkout limit. Signed-in users request `unlock=1`, and the server returns
-  every rank only to Pro callers. Every `unlock=1` response is `no-store` under
-  any flag state, because the CDN cache key ignores `Authorization`. Toggling
-  the flag leaves old fragments and pages in Cloudflare and browsers, so purge
-  everything in Cloudflare after a toggle. A browser can keep a stale page for
-  about an hour; on it, the first lock cards seen switch the form to `unlock=1`
-  for the rest of that page.
+  errors, unlike the checkout limit. The browser requests `unlock=1` only when
+  the Clerk user's `publicMetadata.tier` is `pro`, and the server still checks
+  Pro before it returns every rank. Every `unlock=1` response is `no-store`
+  under any flag state, because the CDN cache key ignores `Authorization`.
+  Signed-in free users therefore share cached fragments with anonymous visitors.
+  The page keeps the Clerk user it loaded with, so `paywall.ts` calls
+  `Clerk.user.reload()` before each checkout recovery check and before each
+  checkout. Without the reload, recovery never sends `unlock=1` and times out,
+  and a tab opened before an upgrade shows lock cards to a Pro user.
+  Toggling the flag leaves old fragments and pages in Cloudflare and browsers,
+  so purge everything in Cloudflare after a toggle. A browser can keep a stale
+  page for about an hour; on it, the first lock cards seen switch the form to
+  `unlock=1` for Pro users for the rest of that page.
   An Unlock click from a Pro user reruns the lookup instead of opening checkout.
+  `/api/create-checkout` returns 409 for a user whose Clerk tier is `pro`,
+  because Polar would sell an existing subscriber a second subscription. A
+  failed Clerk lookup leaves checkout available.
 - Two client-IP trust policies coexist: `app/usage_tracker.py` always trusts
   `CF-Connecting-IP`; `app/google_crawlers.py` requires the explicit
   `GOOGLE_CRAWLER_TRUST_CF_CONNECTING_IP` opt-in. Pick one policy deliberately
@@ -181,6 +195,9 @@ sources and run `npm run build`.
 - Template `url_for` links render as absolute URLs with the request origin.
   Browser checks should use accessible names or inspect the URL pathname,
   rather than match an exact relative `href`.
+- `app.routes` lists only routes registered directly on the app. FastAPI keeps
+  each `include_router` target as an `_IncludedRouter`; read its
+  `original_router.routes` to inspect the web, payments, and RapidAPI routes.
 - Write middleware as plain ASGI, as `RequestPolicyMiddleware` in `app/main.py`
   is. A `BaseHTTPMiddleware` inside GZip streams every response, so GZip
   compresses bodies under `minimum_size` and removes `Content-Length`.
