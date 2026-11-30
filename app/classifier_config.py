@@ -282,7 +282,7 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
         "versions": {
             "ISIC Rev. 5": {
                 "collection_name": "ISIC_Rev5_Qwen3-8B_v2",
-                "base_url": "https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/2029/",
+                "base_url": "https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/2095/",
             },
             "ISIC Rev. 4": {
                 "collection_name": "ISIC_Rev4_Qwen3-8B_v1",
