@@ -111,11 +111,6 @@ if (!window.__paywallScriptParsed) {
         options,
       );
       document.body.addEventListener(
-        "clerk:loaded",
-        () => this.refresh(),
-        options,
-      );
-      document.body.addEventListener(
         "htmx:config:request",
         (event) => this.configureRecovery(event),
         options,

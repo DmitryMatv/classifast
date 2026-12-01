@@ -194,7 +194,6 @@ declare global {
     "htmx:finally:request": HtmxAfterRequestEvent;
     "htmx:response:error": HtmxResponseErrorEvent;
     "htmx:authReady": CustomEvent;
-    "clerk:loaded": CustomEvent;
     "htmx:error": CustomEvent;
     "htmx:before:history:update": HtmxHistoryUpdateEvent;
     "htmx:before:history:restore": CustomEvent;
