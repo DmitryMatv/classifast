@@ -10,6 +10,7 @@ export interface ClassificationExportItem {
   scoreRaw?: number;
   level?: string;
   definition?: string;
+  unit?: string;
   url?: string;
 }
 
@@ -28,7 +29,9 @@ export interface ClassificationExportPayload {
  * If the field contains commas, double quotes, or newlines,
  * wrap it in double quotes and escape internal double quotes by doubling them.
  */
-export function escapeCSVField(value: string | number | undefined | null): string {
+export function escapeCSVField(
+  value: string | number | undefined | null,
+): string {
   if (value === undefined || value === null) {
     return "";
   }
@@ -55,13 +58,22 @@ export function formatResultsAsCSV(
   _query?: string,
   _classifier?: string,
 ): string {
-  const headers = ["Code", "Name", "Confidence", "Level", "Definition", "URL"];
+  const headers = [
+    "Code",
+    "Name",
+    "Confidence",
+    "Level",
+    "Definition",
+    "Unit",
+    "URL",
+  ];
   const rows = items.map((item) => [
     escapeCSVField(item.code),
     escapeCSVField(item.name),
     escapeCSVField(item.score),
     escapeCSVField(item.level ?? ""),
     escapeCSVField(item.definition ?? ""),
+    escapeCSVField(item.unit ?? ""),
     escapeCSVField(item.url ?? ""),
   ]);
 
@@ -150,7 +162,9 @@ export function extractResultsFromDOM(
 } {
   const section =
     container.querySelector<HTMLElement>("[data-results-section]") ??
-    container.querySelector<HTMLElement>("section[aria-labelledby='results-heading']");
+    container.querySelector<HTMLElement>(
+      "section[aria-labelledby='results-heading']",
+    );
 
   const query =
     section?.dataset["query"] ||
@@ -177,6 +191,7 @@ export function extractResultsFromDOM(
       : undefined;
     const level = el.dataset["level"] || "";
     const definition = el.dataset["definition"] || "";
+    const unit = el.dataset["unit"] || "";
     const url = el.dataset["url"] || "";
 
     if (code) {
@@ -187,6 +202,7 @@ export function extractResultsFromDOM(
         ...(scoreRaw !== undefined ? { scoreRaw } : {}),
         ...(level ? { level } : {}),
         ...(definition ? { definition } : {}),
+        ...(unit ? { unit } : {}),
         ...(url ? { url } : {}),
       });
     }

@@ -66,7 +66,7 @@ describe("results-export", () => {
     it("formats empty items with header and BOM", () => {
       const csv = formatResultsAsCSV([]);
       expect(csv.startsWith("\uFEFF")).toBe(true);
-      expect(csv).toContain("Code,Name,Confidence,Level,Definition,URL");
+      expect(csv).toContain("Code,Name,Confidence,Level,Definition,Unit,URL");
     });
 
     it("formats multiple items correctly", () => {
@@ -89,11 +89,45 @@ describe("results-export", () => {
 
       const csv = formatResultsAsCSV(items);
       expect(csv).toContain(
-        "43211507,Laptop computers,94.20%,Commodity,Portable battery-powered computers,https://example.com/43211507",
+        "43211507,Laptop computers,94.20%,Commodity,Portable battery-powered computers,,https://example.com/43211507",
       );
       expect(csv).toContain(
-        '43211503,"Notebook computers, handheld",85.10%,,Handheld devices,',
+        '43211503,"Notebook computers, handheld",85.10%,,Handheld devices,,',
       );
+    });
+  });
+
+  describe("supplementary units", () => {
+    it("writes the unit into the CSV Unit column", () => {
+      const csv = formatResultsAsCSV([
+        {
+          code: "85076010",
+          name: "Individual cells of lithium-ion accumulators",
+          score: "91.00%",
+          definition: "Electric accumulators > Lithium-ion",
+          unit: "p/st (Number of items)",
+        },
+      ]);
+      expect(csv).toContain(
+        "85076010,Individual cells of lithium-ion accumulators,91.00%,,Electric accumulators > Lithium-ion,p/st (Number of items),",
+      );
+    });
+
+    it("reads data-unit from a result card", () => {
+      document.body.innerHTML = `
+        <section data-results-section data-query="lithium cell" data-classifier="CN">
+          <ul>
+            <li data-classification-result
+                data-code="85076010"
+                data-name="Individual cells of lithium-ion accumulators"
+                data-score="91.00"
+                data-unit="p/st (Number of items)">
+            </li>
+          </ul>
+        </section>
+      `;
+      const [item] = extractResultsFromDOM(document).items;
+      expect(item?.unit).toBe("p/st (Number of items)");
     });
   });
 
@@ -123,7 +157,11 @@ describe("results-export", () => {
 
   describe("generateExportFilename", () => {
     it("generates filename with classifier and sanitized query", () => {
-      const filename = generateExportFilename("UNSPSC", "Apple MacBook Air!", "csv");
+      const filename = generateExportFilename(
+        "UNSPSC",
+        "Apple MacBook Air!",
+        "csv",
+      );
       expect(filename.startsWith("unspsc-apple-macbook-air-")).toBe(true);
       expect(filename.endsWith(".csv")).toBe(true);
     });
@@ -183,12 +221,16 @@ describe("results-export", () => {
 
   describe("triggerDownload", () => {
     it("creates blob and clicks anchor element", () => {
-      const createObjectURLMock = vi.fn().mockReturnValue("blob:http://localhost/test");
+      const createObjectURLMock = vi
+        .fn()
+        .mockReturnValue("blob:http://localhost/test");
       const revokeObjectURLMock = vi.fn();
       window.URL.createObjectURL = createObjectURLMock;
       window.URL.revokeObjectURL = revokeObjectURLMock;
 
-      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      const clickSpy = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(() => {});
 
       triggerDownload("test-content", "test.csv", "text/csv");
 
@@ -213,14 +255,18 @@ describe("results-export", () => {
         </section>
       `;
 
-      const createObjectURLMock = vi.fn().mockReturnValue("blob:http://localhost/csv");
+      const createObjectURLMock = vi
+        .fn()
+        .mockReturnValue("blob:http://localhost/csv");
       window.URL.createObjectURL = createObjectURLMock;
       window.URL.revokeObjectURL = vi.fn();
 
       let downloadedFilename = "";
-      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-        downloadedFilename = this.download;
-      });
+      const clickSpy = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(function (this: HTMLAnchorElement) {
+          downloadedFilename = this.download;
+        });
 
       const abortController = new AbortController();
       new ResultExporter(abortController.signal);
@@ -248,14 +294,18 @@ describe("results-export", () => {
         </section>
       `;
 
-      const createObjectURLMock = vi.fn().mockReturnValue("blob:http://localhost/json");
+      const createObjectURLMock = vi
+        .fn()
+        .mockReturnValue("blob:http://localhost/json");
       window.URL.createObjectURL = createObjectURLMock;
       window.URL.revokeObjectURL = vi.fn();
 
       let downloadedFilename = "";
-      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-        downloadedFilename = this.download;
-      });
+      const clickSpy = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(function (this: HTMLAnchorElement) {
+          downloadedFilename = this.download;
+        });
 
       const abortController = new AbortController();
       new ResultExporter(abortController.signal);
