@@ -11,7 +11,12 @@ from app.cache_profiles import (
     CacheProfile,
     build_cache_headers,
 )
-from app.main import app, get_static_cache_profile, static_file_response
+from app.main import (
+    RequestPolicyMiddleware,
+    app,
+    get_static_cache_profile,
+    static_file_response,
+)
 
 
 @pytest.fixture
@@ -65,6 +70,47 @@ async def test_mounted_static_etag_revalidation(
         } == {"accept-encoding"}
         assert response.headers["Cache-Tag"] == "static-files"
         assert "Set-Cookie" not in response.headers
+
+
+@pytest.mark.anyio
+async def test_compressed_static_response_names_accept_encoding_once(
+    mounted_static_dir: Path,
+) -> None:
+    (mounted_static_dir / "large.js").write_bytes(b"x" * 4000)
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        response = await client.get(
+            "/static/large.js", headers={"Accept-Encoding": "gzip"}
+        )
+
+    assert response.headers["Content-Encoding"] == "gzip"
+    assert response.headers.get_list("Vary") == ["Accept-Encoding"]
+
+
+@pytest.mark.anyio
+async def test_separate_vary_fields_are_merged_without_losing_tokens() -> None:
+    async def two_vary_fields(scope, receive, send) -> None:
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [
+                    (b"vary", b"Accept-Encoding"),
+                    (b"vary", b"Origin, accept-encoding"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": b""})
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=RequestPolicyMiddleware(two_vary_fields)),
+        base_url="http://testserver",
+    ) as client:
+        response = await client.get("/")
+
+    assert response.headers.get_list("Vary") == ["Accept-Encoding, Origin"]
 
 
 @pytest.mark.anyio

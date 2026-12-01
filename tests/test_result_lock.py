@@ -237,6 +237,20 @@ class ResultLockFragmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 429)
         self.classify.assert_not_called()
 
+    async def test_verified_google_crawler_skips_the_cap(self) -> None:
+        self.rate_limited.return_value = True
+        patch(
+            "app.web.is_verified_google_search_crawler_request",
+            new=AsyncMock(return_value=True),
+        ).start()
+
+        response = await self._request_fragment()
+
+        self.assertEqual(response.status_code, 200)
+        self._assert_locked(response.text)
+        self.assertIn("public", response.headers["Cloudflare-CDN-Cache-Control"])
+        self.rate_limited.assert_not_awaited()
+
     async def test_unlock_request_is_not_cached_while_lock_is_disabled(self) -> None:
         _enable_lock(False)
         self.check_usage.return_value = Mock(allowed=True)
@@ -267,7 +281,7 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.addCleanup(patch.stopall)
         _enable_lock(True)
-        patch(
+        self.is_crawler = patch(
             "app.web.is_verified_google_search_crawler_request",
             new=AsyncMock(return_value=True),
         ).start()
@@ -315,6 +329,7 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
     async def test_rate_limited_base_page_loads_the_example_in_the_browser(
         self,
     ) -> None:
+        self.is_crawler.return_value = False
         self.rate_limited.return_value = True
 
         response = await self._get_page("/UNSPSC/?top_k=7")
@@ -324,6 +339,20 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(RANKED_NAMES[0], response.text)
         self.assertIn('data-autoload-enabled="true"', response.text)
         self.assertEqual(response.headers["Cloudflare-CDN-Cache-Control"], "no-store")
+
+    async def test_verified_crawler_base_page_skips_the_cap(self) -> None:
+        self.rate_limited.return_value = True
+
+        response = await self._get_page("/UNSPSC/?top_k=7")
+
+        self.assertEqual(response.status_code, 200)
+        for name in RANKED_NAMES:
+            self.assertIn(name, response.text)
+        self.assertEqual(
+            response.headers["Cloudflare-CDN-Cache-Control"],
+            HTML_PAGE.cloudflare_cache_control,
+        )
+        self.rate_limited.assert_not_awaited()
 
 
 class ResultKeyEndpointTests(unittest.IsolatedAsyncioTestCase):

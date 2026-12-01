@@ -396,9 +396,15 @@ async def get_classification_fragment(
             authorize = None
             # Pro browsers unseal the shared fragment without unlock=1, so the
             # caller decides the lookup cap even when the response stays shared.
+            # Verified Google crawlers render query pages from many lookups on
+            # few IPs, so the cap would index "Too many lookups" instead.
             caller = await resolve_signed_in_caller(request, _get_redis_client(request))
             is_pro = caller is not None and caller.is_pro
-            if not is_pro and await lookup_rate_limit_exceeded(request):
+            if (
+                not is_pro
+                and not await is_verified_google_search_crawler_request(request)
+                and await lookup_rate_limit_exceeded(request)
+            ):
                 return _render_status_fragment(
                     "Too many lookups from your network. Please try again later.",
                     status_code=429,
@@ -528,6 +534,7 @@ async def show_classifier_page_with_query(
         validated_version,
         top_k,
         allow_query_ssr=allow_query_ssr,
+        is_verified_crawler=is_verified_crawler,
     )
 
     retry_crawler_later = ssr_state == "overloaded" and is_verified_crawler

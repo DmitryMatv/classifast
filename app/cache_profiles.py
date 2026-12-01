@@ -10,14 +10,25 @@ class CacheProfile:
 # Cloudflare keeps pages for a day: a cached page links assets by content
 # hash, but origin serves the current file for any hash, so a longer TTL
 # pairs old HTML with new JS after a deploy unless the deploy purges the cache.
+# `public` lets Cloudflare store pages fetched with Authorization, which HTMX
+# history restores send for signed-in users.
 HTML_PAGE = CacheProfile(
     browser_cache_control="public, max-age=600, stale-while-revalidate=3600",
-    cloudflare_cache_control="max-age=86400, stale-while-revalidate=86400",
+    cloudflare_cache_control="public, max-age=86400, stale-while-revalidate=86400",
 )
 
 CLASSIFICATION_RESULT = CacheProfile(
     browser_cache_control="public, max-age=86400, stale-while-revalidate=604800",
     cloudflare_cache_control=("public, max-age=604800, stale-while-revalidate=604800"),
+)
+
+# Web result fragments keep the Cloudflare TTL but expire in browsers like
+# pages do. A Cloudflare purge cannot reach browser caches, so a long browser
+# TTL would keep pre-purge lock cards (for example after a deploy or a
+# RESULT_KEY_SECRET rotation) that a Pro browser cannot open.
+CLASSIFICATION_FRAGMENT = CacheProfile(
+    browser_cache_control="public, max-age=600, stale-while-revalidate=3600",
+    cloudflare_cache_control=CLASSIFICATION_RESULT.cloudflare_cache_control,
 )
 
 STATIC_CODE = CacheProfile(

@@ -322,6 +322,10 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
         "rerank_instruction": CN_RERANK_INSTRUCTION,
         "query_subject": "goods in EU import, export, or intra-EU trade",
         "versions": {
+            "CN 2027 (applicable from 1 January 2027)": {
+                "collection_name": "CN2027_Qwen3-8B_v2",
+                "base_url": "https://www.tariffnumber.com/2027/",
+            },
             "CN 2026": {
                 "collection_name": "CN2026_Qwen3-8B_v4",
                 "base_url": "https://www.tariffnumber.com/2026/",

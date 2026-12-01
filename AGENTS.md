@@ -77,6 +77,16 @@ Cache headers are defined in `app/cache_profiles.py` - edit the profiles there i
   origin serves the current file for any `?v=` value, so for up to two days
   after a deploy an old page can load new JS and CSS. Purge Cloudflare after
   any deploy that changes a template together with its JS or CSS.
+- Web result fragments use `CLASSIFICATION_FRAGMENT`: Cloudflare keeps them
+  for 7 days, but browsers only for 10 minutes plus an hour of
+  stale-while-revalidate, as pages. A Cloudflare purge cannot reach browser
+  caches, and HTMX fetches honor them, so a long browser TTL would keep
+  pre-purge fragments on screen after a deploy, a lock toggle, or a
+  `RESULT_KEY_SECRET` rotation. RapidAPI responses keep `CLASSIFICATION_RESULT`.
+- GZip appends `Accept-Encoding` to the `Vary` that cache profiles set;
+  `RequestPolicyMiddleware` removes the duplicate token. It merges every
+  `Vary` field into one, because Starlette's `MutableHeaders` reads only the
+  first field and its assignment replaces them all.
 - `Cloudflare-CDN-Cache-Control` controls Cloudflare independently of browser
   `Cache-Control`. Responses that may be requested with `Authorization` must
   explicitly include `public` (or another authorization-compatible shared-cache
@@ -144,7 +154,10 @@ sources and run `npm run build`.
   per IP by `lookup_rate_limit_exceeded` (`LOOKUP_RATE_LIMIT` per
   `LOOKUP_RATE_LIMIT_WINDOW` seconds, default 60 per hour) and get a 429.
   The fragment route resolves every caller first, so Pro lookups skip the cap
-  without `unlock=1` and still get the shared, cacheable response.
+  without `unlock=1` and still get the shared, cacheable response. Verified
+  Google crawlers skip it too, on the fragment route and in base-page SSR,
+  because rendering pages would otherwise index the 429 message or a page
+  without results.
   Base-page SSR counts too, because any query string misses the page cache; a
   limited caller gets the page without results, `no-store`, and the browser
   loads the example through the fragment. That limit fails open on Redis

@@ -10,10 +10,9 @@ from xml.etree import ElementTree
 from fastapi import HTTPException, Request
 from starlette.templating import _TemplateResponse
 
-from .cache_profiles import CLASSIFICATION_RESULT, build_cache_headers
+from .cache_profiles import CLASSIFICATION_FRAGMENT, build_cache_headers
 from .classification_executor import ClassificationQueueFull
 from .classification_service import ClassificationOutcome
-from .classifier import get_classification_cache_headers
 from .classifier_config import CLASSIFIER_CONFIG, ClassifierConfig
 from .dependencies import templates
 from .rate_limit import lookup_rate_limit_exceeded
@@ -464,6 +463,7 @@ async def maybe_seed_classifier_page_results(
     top_k: int,
     *,
     allow_query_ssr: bool = False,
+    is_verified_crawler: bool = False,
 ) -> tuple[dict[str, object], bool, bool, SSRState]:
     results_data = build_empty_classifier_results(decoded_query)
     if decoded_query and not allow_query_ssr:
@@ -476,9 +476,11 @@ async def maybe_seed_classifier_page_results(
     results_data["query"] = query
     # Query strings bypass the page cache, so base-page SSR is unmetered work
     # without the quota. Limited callers load the example through the fragment.
+    # Verified crawlers skip the cap, as on the fragment route.
     if (
         RESULT_LOCK_ENABLED
         and not decoded_query
+        and not is_verified_crawler
         and await lookup_rate_limit_exceeded(request)
     ):
         return results_data, True, True, "rate_limited"
@@ -572,7 +574,7 @@ def render_empty_results_fragment(
             "results_for_query": [],
         },
     )
-    response.headers.update(build_cache_headers(CLASSIFICATION_RESULT))
+    response.headers.update(build_cache_headers(CLASSIFICATION_FRAGMENT))
     response.headers["Vary"] = "Accept-Encoding"
     return response
 
@@ -592,7 +594,8 @@ def render_classification_results_fragment(
             "page_title": page_title,
         },
     )
-    response.headers.update(get_classification_cache_headers())
+    response.headers.update(build_cache_headers(CLASSIFICATION_FRAGMENT))
+    response.headers["Vary"] = "Accept-Encoding"
     response.headers["Cache-Tag"] = "classification-results"
     if push_url:
         response.headers["HX-Push-Url"] = new_url

@@ -492,6 +492,21 @@ def _policy_response(url: URL, query_params: QueryParams) -> Response | None:
     return None
 
 
+def _dedupe_vary(headers: MutableHeaders) -> None:
+    """GZip appends Accept-Encoding to the Vary that cache profiles already set.
+
+    Reads every Vary field, because the assignment below replaces all of them.
+    """
+    fields = headers.getlist("vary")
+    if not fields:
+        return
+    tokens: dict[str, str] = {}
+    for token in (part.strip() for value in fields for part in value.split(",")):
+        if token:
+            tokens.setdefault(token.lower(), token)
+    headers["vary"] = ", ".join(tokens.values())
+
+
 class RequestPolicyMiddleware:
     """Redirect or reject non-canonical URLs, then stamp response headers.
 
@@ -522,6 +537,7 @@ class RequestPolicyMiddleware:
                 headers = MutableHeaders(scope=message)
                 headers["X-Process-Time"] = str(time.perf_counter() - start_time)
                 headers.update(SECURITY_HEADERS)
+                _dedupe_vary(headers)
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
