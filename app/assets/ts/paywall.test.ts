@@ -515,7 +515,7 @@ describe("paywall.ts", () => {
       expect.objectContaining({
         source: form(),
         target: "#results-container",
-        values: { push_url: "false" },
+        values: { push_url: "false", unlock: "1" },
       }),
     );
     init();
