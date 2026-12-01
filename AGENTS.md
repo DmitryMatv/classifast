@@ -119,9 +119,23 @@ sources and run `npm run build`.
   profiles; on other routes it is still forbidden by design, so use
   client-side JavaScript for any per-user state.
 - `RESULT_LOCK_ENABLED=1` replaces web result ranks 2 and 3 with score-only
-  lock cards for non-Pro callers and skips the web quota entirely.
-  `lock_results` removes those ranks before rendering, so cacheable HTML never
-  contains them. A lookup of the classifier's configured `example` is never
+  lock cards and skips the web quota entirely. Every caller gets the same
+  cached fragment or page. Each lock card carries its full unlocked card in
+  `data-sealed`, encrypted with AES-256-GCM (`app/result_seal.py`). Each
+  render has a random key id, emitted as `data-result-key-id` on the results
+  list, and its key is HMAC-SHA256 of `RESULT_KEY_SECRET` and that id. The
+  template never prints a locked rank's fields in plaintext. Startup fails
+  when the flag is on and `RESULT_KEY_SECRET` is shorter than 32 characters.
+  There is no random fallback, because cached fragments live for 7 days.
+  `GET /api/result-key?id=<key id>` returns the key to Pro callers only:
+  400 for a malformed id, 401 anonymous, 403 non-Pro, 503 when the Pro check
+  fails, and `no-store` on every response. When the Clerk user's
+  `publicMetadata.tier` is `pro`, `result-unseal.ts` fetches the key and
+  replaces each lock card with its decrypted card. It runs on page load,
+  after each results swap, and on `htmx:authReady`. Any failure restores the
+  lock card and its Unlock button. Rotating `RESULT_KEY_SECRET` makes every
+  cached sealed card unreadable, so purge everything in Cloudflare after a
+  rotation. A lookup of the classifier's configured `example` is never
   locked (`is_example_query`), on the base page or through the fragment, so
   visitors see what Pro returns. Without the quota, non-Pro lookups are capped
   per IP by `lookup_rate_limit_exceeded` (`LOOKUP_RATE_LIMIT` per
@@ -129,20 +143,19 @@ sources and run `npm run build`.
   Base-page SSR counts too, because any query string misses the page cache; a
   limited caller gets the page without results, `no-store`, and the browser
   loads the example through the fragment. That limit fails open on Redis
-  errors, unlike the checkout limit. The browser requests `unlock=1` only when
-  the Clerk user's `publicMetadata.tier` is `pro`, and the server still checks
-  Pro before it returns every rank. Every `unlock=1` response is `no-store`
-  under any flag state, because the CDN cache key ignores `Authorization`.
-  Signed-in free users therefore share cached fragments with anonymous visitors.
+  errors, unlike the checkout limit. Only checkout recovery sends `unlock=1`;
+  it needs an unlocked server response to detect that Pro is active. Ordinary
+  lookups never send it. The server still checks Pro before it returns every
+  rank. Every `unlock=1` response is `no-store` under any flag state, because
+  the CDN cache key ignores `Authorization`.
   The page keeps the Clerk user it loaded with, so `paywall.ts` calls
   `Clerk.user.reload()` before each checkout recovery check and before each
-  checkout. Without the reload, recovery never sends `unlock=1` and times out,
-  and a tab opened before an upgrade shows lock cards to a Pro user.
+  checkout. Without the reload, a tab opened before an upgrade never opens
+  sealed cards and offers checkout to a Pro user.
   Toggling the flag leaves old fragments and pages in Cloudflare and browsers,
-  so purge everything in Cloudflare after a toggle. A browser can keep a stale
-  page for about an hour; on it, the first lock cards seen switch the form to
-  `unlock=1` for Pro users for the rest of that page.
+  so purge everything in Cloudflare after a toggle.
   An Unlock click from a Pro user reruns the lookup instead of opening checkout.
+  The rerun fetches the cached fragment and opens its sealed cards again.
   `/api/create-checkout` returns 409 for a user whose Clerk tier is `pro`,
   because Polar would sell an existing subscriber a second subscription. A
   failed Clerk lookup leaves checkout available.
