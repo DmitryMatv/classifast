@@ -128,8 +128,11 @@ sources and run `npm run build`.
   when the flag is on and `RESULT_KEY_SECRET` is shorter than 32 characters.
   There is no random fallback, because cached fragments live for 7 days.
   `GET /api/result-key?id=<key id>` returns the key to Pro callers only:
-  400 for a malformed id, 401 anonymous, 403 non-Pro, 503 when the Pro check
-  fails, and `no-store` on every response. When the Clerk user's
+  400 for a malformed id, 401 anonymous, 403 non-Pro, and `no-store` on
+  every response. `resolve_signed_in_caller` absorbs Clerk and Redis outages:
+  an unverifiable token reads as anonymous, and an unconfirmable tier falls
+  back to the JWT's Pro hint, so the endpoint returns 503 only when the
+  resolver raises. When the Clerk user's
   `publicMetadata.tier` is `pro`, `result-unseal.ts` fetches the key and
   replaces each lock card with its decrypted card. It runs on page load,
   after each results swap, and on `htmx:authReady`. Any failure restores the
@@ -140,6 +143,8 @@ sources and run `npm run build`.
   visitors see what Pro returns. Without the quota, non-Pro lookups are capped
   per IP by `lookup_rate_limit_exceeded` (`LOOKUP_RATE_LIMIT` per
   `LOOKUP_RATE_LIMIT_WINDOW` seconds, default 60 per hour) and get a 429.
+  The fragment route resolves every caller first, so Pro lookups skip the cap
+  without `unlock=1` and still get the shared, cacheable response.
   Base-page SSR counts too, because any query string misses the page cache; a
   limited caller gets the page without results, `no-store`, and the browser
   loads the example through the fragment. That limit fails open on Redis

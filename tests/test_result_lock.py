@@ -123,7 +123,6 @@ class ResultLockFragmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("public", response.headers["Cloudflare-CDN-Cache-Control"])
         self.check_usage.assert_not_awaited()
         self.reserve_usage.assert_not_awaited()
-        self.resolve_caller.assert_not_awaited()
 
     async def test_pro_caller_opens_sealed_cards_with_the_render_key(self) -> None:
         fragment = await self._request_fragment()
@@ -217,6 +216,26 @@ class ResultLockFragmentTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.rate_limited.assert_not_awaited()
+
+    async def test_ordinary_pro_lookups_skip_the_cap_and_stay_shared(self) -> None:
+        self.rate_limited.return_value = True
+        self.resolve_caller.return_value = SignedInCaller(user_id="u1", is_pro=True)
+
+        response = await self._request_fragment()
+
+        self.assertEqual(response.status_code, 200)
+        self._assert_locked(response.text)
+        self.assertIn("public", response.headers["Cloudflare-CDN-Cache-Control"])
+        self.rate_limited.assert_not_awaited()
+
+    async def test_free_signed_in_lookups_are_capped(self) -> None:
+        self.rate_limited.return_value = True
+        self.resolve_caller.return_value = SignedInCaller(user_id="u1", is_pro=False)
+
+        response = await self._request_fragment()
+
+        self.assertEqual(response.status_code, 429)
+        self.classify.assert_not_called()
 
     async def test_unlock_request_is_not_cached_while_lock_is_disabled(self) -> None:
         _enable_lock(False)

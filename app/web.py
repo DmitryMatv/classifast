@@ -394,17 +394,16 @@ async def get_classification_fragment(
     try:
         if RESULT_LOCK_ENABLED:
             authorize = None
-            if unlock_requested:
-                caller = await resolve_signed_in_caller(
-                    request, _get_redis_client(request)
-                )
-                unlocked = caller is not None and caller.is_pro
-            if not unlocked and await lookup_rate_limit_exceeded(request):
+            # Pro browsers unseal the shared fragment without unlock=1, so the
+            # caller decides the lookup cap even when the response stays shared.
+            caller = await resolve_signed_in_caller(request, _get_redis_client(request))
+            is_pro = caller is not None and caller.is_pro
+            if not is_pro and await lookup_rate_limit_exceeded(request):
                 return _render_status_fragment(
                     "Too many lookups from your network. Please try again later.",
                     status_code=429,
                 )
-            unlocked = unlocked or is_example_query(
+            unlocked = (unlock_requested and is_pro) or is_example_query(
                 normalized_description, config["example"]
             )
         else:
