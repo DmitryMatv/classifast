@@ -29,6 +29,7 @@ from .cache_profiles import (
 )
 from .classification_executor import ClassificationExecutor
 from .classification_service import ClassificationService
+from .classifier_page_delivery import RESULT_LOCK_ENABLED
 from .embedder import AUTO_PROVIDER, OpenRouterEmbedder
 from .qdrant_connection import create_qdrant_client, resolve_qdrant_url
 from .qdrant_schema import (
@@ -37,6 +38,7 @@ from .qdrant_schema import (
 )
 from .query_enhancer import QueryEnhancer
 from .reranker import OpenRouterReranker
+from .result_seal import require_result_key_secret
 from .usage_tracker import (
     REDIS_HOST,
     REDIS_PASSWORD,
@@ -292,6 +294,8 @@ async def close_startup_clients(clients: StartupClients) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("FastAPI application startup...")
+    if RESULT_LOCK_ENABLED:
+        require_result_key_secret()
     classification_executor = ClassificationExecutor()
     clients: StartupClients | None = None
     try:

@@ -1,13 +1,20 @@
+import base64
+import re
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from fastapi import FastAPI
 
+from app import main
+from app.cache_profiles import HTML_PAGE
 from app.classifier_page_delivery import get_classifier_or_404
 from app.usage_tracker import SignedInCaller
 from tests.test_web_helpers import _build_test_app
 
 RANKED_NAMES = ["Rank one pumps", "Rank two valves", "Rank three hoses", "Rank four"]
+TEST_RESULT_KEY_SECRET = "test-result-key-secret-0123456789abcdef"
 
 
 def _classification_result(scores=(0.9, 0.8, 0.7, 0.6)) -> dict:
@@ -23,7 +30,7 @@ def _classification_result(scores=(0.9, 0.8, 0.7, 0.6)) -> dict:
             }
             for rank, (name, score) in enumerate(zip(RANKED_NAMES, scores), start=1)
         ],
-        "version_config": {"base_url": "", "tooltip": ""},
+        "version_config": {"base_url": "https://codes.test/", "tooltip": ""},
         "version_name": "v1",
         "collection_name": "test_collection",
         "query": "industrial pump",
@@ -33,6 +40,27 @@ def _classification_result(scores=(0.9, 0.8, 0.7, 0.6)) -> dict:
 def _enable_lock(enabled: bool) -> None:
     patch("app.web.RESULT_LOCK_ENABLED", enabled).start()
     patch("app.classifier_page_delivery.RESULT_LOCK_ENABLED", enabled).start()
+    patch("app.result_seal.RESULT_KEY_SECRET", TEST_RESULT_KEY_SECRET).start()
+
+
+def _sealed_cards(html: str) -> tuple[str, list[str]]:
+    key_ids = re.findall(r'data-result-key-id="([^"]+)"', html)
+    if len(key_ids) != 1:
+        raise AssertionError(f"Expected one result key id, found {key_ids}")
+    return key_ids[0], re.findall(r'data-sealed="([^"]+)"', html)
+
+
+def _open_card(key: bytes, sealed: str) -> str:
+    payload = base64.b64decode(sealed)
+    return AESGCM(key).decrypt(payload[:12], payload[12:], None).decode()
+
+
+async def _get(app: FastAPI, path: str, **params: str) -> httpx.Response:
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://testserver"
+    ) as client:
+        return await client.get(path, params=params)
 
 
 class ResultLockFragmentTests(unittest.IsolatedAsyncioTestCase):
@@ -77,9 +105,11 @@ class ResultLockFragmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(RANKED_NAMES[3], html)
         for hidden in RANKED_NAMES[1:3]:
             self.assertNotIn(hidden, html)
-        self.assertNotIn("1020", html)
-        self.assertNotIn("1030", html)
+        for hidden in ('"1020"', '"1030"', "codes.test/1020", "codes.test/1030"):
+            self.assertNotIn(hidden, html)
+        self.assertIn("codes.test/1010", html)
         self.assertEqual(html.count("data-result-lock"), 2)
+        self.assertEqual(len(_sealed_cards(html)[1]), 2)
         self.assertIn("80.0%", html)
         self.assertIn("70.0%", html)
 
@@ -94,6 +124,33 @@ class ResultLockFragmentTests(unittest.IsolatedAsyncioTestCase):
         self.check_usage.assert_not_awaited()
         self.reserve_usage.assert_not_awaited()
         self.resolve_caller.assert_not_awaited()
+
+    async def test_pro_caller_opens_sealed_cards_with_the_render_key(self) -> None:
+        fragment = await self._request_fragment()
+        key_id, sealed = _sealed_cards(fragment.text)
+        patch(
+            "app.payments.resolve_signed_in_caller",
+            new=AsyncMock(return_value=SignedInCaller(user_id="u1", is_pro=True)),
+        ).start()
+
+        key_response = await _get(main.app, "/api/result-key", id=key_id)
+
+        self.assertEqual(key_response.status_code, 200)
+        key = base64.b64decode(key_response.json()["key"])
+        for sealed_card, rank in zip(sealed, (2, 3), strict=True):
+            card = _open_card(key, sealed_card).strip()
+            self.assertTrue(card.startswith("<li"))
+            self.assertTrue(card.endswith("</li>"))
+            self.assertIn("data-classification-result", card)
+            self.assertIn(f'data-code="10{rank}0"', card)
+            self.assertIn(f'data-url="https://codes.test/10{rank}0"', card)
+            self.assertIn(RANKED_NAMES[rank - 1], card)
+
+    async def test_each_render_gets_its_own_key(self) -> None:
+        first = _sealed_cards((await self._request_fragment()).text)[0]
+        second = _sealed_cards((await self._request_fragment()).text)[0]
+
+        self.assertNotEqual(first, second)
 
     async def test_lock_cards_show_the_gap_to_the_top_match_when_it_is_close(
         self,
@@ -139,6 +196,7 @@ class ResultLockFragmentTests(unittest.IsolatedAsyncioTestCase):
         for name in RANKED_NAMES:
             self.assertIn(name, response.text)
         self.assertNotIn("data-result-lock", response.text)
+        self.assertNotIn("data-sealed", response.text)
         self.assertIn("public", response.headers["Cloudflare-CDN-Cache-Control"])
 
     async def test_rate_limited_lookup_returns_429_without_classifying(self) -> None:
@@ -214,10 +272,15 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
         response = await self._get_page("/UNSPSC/laptop_computer/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('data-result-lock="true"', response.text)
+        self.assertEqual(response.text.count("data-result-lock>"), 2)
+        self.assertEqual(len(_sealed_cards(response.text)[1]), 2)
         self.assertIn(RANKED_NAMES[0], response.text)
-        self.assertNotIn(RANKED_NAMES[1], response.text)
-        self.assertNotIn(RANKED_NAMES[2], response.text)
+        for hidden in (RANKED_NAMES[1], RANKED_NAMES[2], '"1020"', '"1030"'):
+            self.assertNotIn(hidden, response.text)
+        self.assertEqual(
+            response.headers["Cloudflare-CDN-Cache-Control"],
+            HTML_PAGE.cloudflare_cache_control,
+        )
         self.rate_limited.assert_not_awaited()
 
     async def test_example_results_on_the_base_page_stay_unlocked(self) -> None:
@@ -227,6 +290,8 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
         for name in RANKED_NAMES:
             self.assertIn(name, response.text)
         self.assertNotIn("data-result-lock>", response.text)
+        self.assertNotIn("data-sealed", response.text)
+        self.assertNotIn("data-result-key-id", response.text)
 
     async def test_rate_limited_base_page_loads_the_example_in_the_browser(
         self,
@@ -240,6 +305,115 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(RANKED_NAMES[0], response.text)
         self.assertIn('data-autoload-enabled="true"', response.text)
         self.assertEqual(response.headers["Cloudflare-CDN-Cache-Control"], "no-store")
+
+
+class ResultKeyEndpointTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        self.addCleanup(patch.stopall)
+        _enable_lock(True)
+        self.resolve_caller = patch(
+            "app.payments.resolve_signed_in_caller",
+            new=AsyncMock(return_value=None),
+        ).start()
+        self.key_id = base64.urlsafe_b64encode(bytes(range(16))).rstrip(b"=").decode()
+
+    def _assert_not_stored(self, response: httpx.Response) -> None:
+        self.assertEqual(response.headers["Cloudflare-CDN-Cache-Control"], "no-store")
+        self.assertIn("no-store", response.headers["Cache-Control"])
+
+    async def test_anonymous_caller_gets_401(self) -> None:
+        response = await _get(main.app, "/api/result-key", id=self.key_id)
+
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn("key", response.json())
+        self._assert_not_stored(response)
+
+    async def test_signed_in_free_caller_gets_403(self) -> None:
+        self.resolve_caller.return_value = SignedInCaller(user_id="u1", is_pro=False)
+
+        response = await _get(main.app, "/api/result-key", id=self.key_id)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn("key", response.json())
+        self._assert_not_stored(response)
+
+    async def test_pro_caller_gets_a_key_that_is_not_stored(self) -> None:
+        self.resolve_caller.return_value = SignedInCaller(user_id="u1", is_pro=True)
+
+        response = await _get(main.app, "/api/result-key", id=self.key_id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(base64.b64decode(response.json()["key"])), 32)
+        self._assert_not_stored(response)
+
+    async def test_malformed_key_ids_get_400_without_a_pro_check(self) -> None:
+        self.resolve_caller.return_value = SignedInCaller(user_id="u1", is_pro=True)
+        # The last character carries 2 bits, so another low nibble decodes to
+        # the same bytes. Only the canonical spelling is accepted.
+        non_canonical = self.key_id[:-1] + "x"
+        malformed = (
+            "",
+            self.key_id + "==",
+            self.key_id[:-1],
+            self.key_id + "A",
+            "+" + self.key_id[1:],
+            non_canonical,
+        )
+
+        for key_id in malformed:
+            with self.subTest(key_id=key_id):
+                response = await _get(main.app, "/api/result-key", id=key_id)
+                self.assertEqual(response.status_code, 400)
+                self._assert_not_stored(response)
+        missing = await _get(main.app, "/api/result-key")
+        self.assertEqual(missing.status_code, 400)
+        self._assert_not_stored(missing)
+        self.resolve_caller.assert_not_awaited()
+
+    async def test_failed_pro_check_gets_503_and_is_not_stored(self) -> None:
+        self.resolve_caller.side_effect = ConnectionError("redis down")
+
+        with self.assertLogs("app.payments", level="ERROR"):
+            response = await _get(main.app, "/api/result-key", id=self.key_id)
+
+        self.assertEqual(response.status_code, 503)
+        self._assert_not_stored(response)
+
+
+class ResultLockStartupTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        self.addCleanup(patch.stopall)
+        patch.object(main, "RESULT_LOCK_ENABLED", True).start()
+        self.start_clients = patch.object(
+            main,
+            "initialize_startup_clients",
+            new=AsyncMock(side_effect=LookupError("clients started")),
+        ).start()
+
+    async def _start(self) -> None:
+        async with main.lifespan(FastAPI()):
+            pass
+
+    async def test_startup_fails_without_a_long_enough_secret(self) -> None:
+        for secret in ("", "x" * 31):
+            with self.subTest(length=len(secret)):
+                patch("app.result_seal.RESULT_KEY_SECRET", secret).start()
+                with self.assertRaisesRegex(RuntimeError, "RESULT_KEY_SECRET"):
+                    await self._start()
+        self.start_clients.assert_not_awaited()
+
+    async def test_startup_continues_with_a_32_character_secret(self) -> None:
+        patch("app.result_seal.RESULT_KEY_SECRET", "x" * 32).start()
+
+        with self.assertRaisesRegex(LookupError, "clients started"):
+            await self._start()
+
+    async def test_startup_needs_no_secret_while_the_lock_is_off(self) -> None:
+        patch.object(main, "RESULT_LOCK_ENABLED", False).start()
+        patch("app.result_seal.RESULT_KEY_SECRET", "").start()
+
+        with self.assertRaisesRegex(LookupError, "clients started"):
+            await self._start()
 
 
 if __name__ == "__main__":

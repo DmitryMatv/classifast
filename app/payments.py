@@ -1,10 +1,12 @@
+import base64
 import logging
 import os
 from urllib.parse import urlparse
 
 import httpx
 import redis.asyncio as redis
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from polar.v2026_10 import PolarAsync
 from polar.v2026_10.outputs import Subscription
 from polar.v2026_10.webhooks import (
@@ -19,6 +21,7 @@ from polar.v2026_10.webhooks import (
     validate_event,
 )
 
+from .cache_profiles import NO_STORE, build_cache_headers
 from .clerk_auth import (
     ClerkAuthenticationError,
     ClerkInfrastructureError,
@@ -28,7 +31,12 @@ from .clerk_auth import (
 from .dependencies import CLERK_SECRET_KEY
 from .mapping_store import get_mapping_product
 from .rate_limit import enforce_checkout_rate_limit
-from .usage_tracker import set_cached_user_tier, set_checkout_grace
+from .result_seal import derive_result_key, parse_result_key_id
+from .usage_tracker import (
+    resolve_signed_in_caller,
+    set_cached_user_tier,
+    set_checkout_grace,
+)
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -167,6 +175,36 @@ async def get_current_user_id(authorization: str = Header(None)):
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
     except ClerkAuthenticationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.get("/result-key")
+async def get_result_key(request: Request, key_id: str = Query("", alias="id")):
+    """Return the key for one render's sealed result cards to a Pro caller.
+
+    The fragment that names the key id is cached for everyone, so this
+    per-caller answer must never be cached.
+    """
+    no_store = build_cache_headers(NO_STORE)
+    parsed_key_id = parse_result_key_id(key_id)
+    if parsed_key_id is None:
+        raise HTTPException(status_code=400, detail="Invalid key id", headers=no_store)
+    try:
+        caller = await resolve_signed_in_caller(
+            request, getattr(request.app.state, "redis_client", None)
+        )
+    except Exception:
+        logger.exception("Result key caller resolution failed")
+        raise HTTPException(
+            status_code=503, detail="Pro check unavailable", headers=no_store
+        )
+    if caller is None:
+        raise HTTPException(
+            status_code=401, detail="Sign in required", headers=no_store
+        )
+    if not caller.is_pro:
+        raise HTTPException(status_code=403, detail="Pro required", headers=no_store)
+    key = base64.b64encode(derive_result_key(parsed_key_id)).decode("ascii")
+    return JSONResponse({"key": key}, headers=no_store)
 
 
 @router.post(

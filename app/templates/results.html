@@ -1,3 +1,112 @@
+{#- The unlocked card. A locked rank seals this same markup into data-sealed,
+so a Pro browser that decrypts it gets exactly what an unlocked render shows. -#}
+{% macro result_card(result) -%}
+{%-
+set score_pct = (([[(result.score * 100), 0] | max, 100] | min) | round(2)
+if result.score is not none else 0)
+-%}
+{% if base_url and base_url.strip() %}
+{% set code_for_url = result.payload.original_id.replace('.', '') if 'NACE' in request.url.path
+else result.payload.original_id %}
+{% set detail_url = base_url ~ (code_for_url if append_code_to_url else '') ~
+(code_url_suffix | default('')) %}
+{% else %}
+{% set detail_url = '' %}
+{% endif %}
+<li class="rounded shadow border border-gray-200 relative overflow-hidden" role="listitem"
+    data-classification-result
+    data-code="{{ result.payload.original_id | e }}"
+    data-name="{{ result.payload.class_name | default('') | e }}"
+    data-score="{{ '%.2f'|format(score_pct) }}"
+    data-score-raw="{{ result.score if result.score is not none else 0 }}"
+    data-definition="{{ result.payload.definition | default('') | e }}"
+    {% if result.payload.id_level %}data-level="{{ result.payload.id_level | e }}"{% endif %}
+    {% if detail_url %}data-url="{{ detail_url | e }}"{% endif %}>
+    <div class="absolute inset-y-0 left-0 score-bar" data-score-bar
+        data-score-width="{{ '%.2f'|format(score_pct) }}"></div>
+    <div class="relative p-3">
+        <div class="flex-1">
+            <div class="flex items-baseline gap-2">
+                <button type="button" data-copy-original-id="{{ result.payload.original_id }}"
+                    title="Copy ID to clipboard"
+                    aria-label="Copy classification ID {{ result.payload.original_id | e }} to clipboard"
+                    class="text-2xl font-mono text-gray-600 hover:text-sky-600 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="inline align-middle relative -top-0.5 lucide lucide-copy-icon lucide-copy">
+                        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                    </svg>
+                </button>
+                {% if base_url and base_url.strip() %}
+                {% set code_for_url = result.payload.original_id.replace('.', '') if classifier_type == 'NACE'
+                else result.payload.original_id %}
+                {% set detail_url = base_url ~ (code_for_url if append_code_to_url else '') ~
+                (code_url_suffix | default('')) %}
+                <a href="{{ detail_url | e }}" target="_blank"
+                    class="text-gray-600 text-2xl font-bold font-mono hover:text-sky-600 hover:underline hover:decoration-sky-600"
+                    rel="noopener"
+                    aria-label="View details for {{ result.payload.original_id | e }} (opens in new tab)">
+                    {% else %}
+                    <span class="text-gray-600 text-2xl font-bold font-mono">
+                        {% endif %}
+                        {%- set id_tokens = result.payload.original_id | group_original_id_tokens -%}
+                        {%- set digit_colors = {
+                        '0': 'text-[#1f77b4]',
+                        '1': 'text-[#17becf]',
+                        '2': 'text-[#e377c2]',
+                        '3': 'text-[#8c564b]',
+                        '4': 'text-[#bcbd22]',
+                        '5': 'text-[#9467bd]',
+                        '6': 'text-[#2ca02c]',
+                        '7': 'text-[#7f7f7f]',
+                        '8': 'text-[#ff7f0e]',
+                        '9': 'text-[#d62728]',
+                        } -%}
+                        {%- for token in id_tokens -%}
+                        {%- if token.char in digit_colors -%}
+                        <span class="{{ digit_colors[token.char] }}">{{ token.char }}</span>
+                        {%- else -%}
+                        <span class="text-gray-600">{{ token.char }}</span>
+                        {%- endif -%}
+                        {# Insert a small visual-only separator at a letter-to-digit boundary and between
+                        numeric groups. The copy button and links still use the raw original_id. #}
+                        {%- set exclude_spacers = ['ETIM', 'HTS', 'NSN'] -%}
+                        {%- if token.gap_after and classifier_type not in exclude_spacers -%}
+                        <span aria-hidden="true" class="code-spacer-halves"></span>
+                        {%- endif -%}
+                        {%- endfor -%}
+                        {% if base_url and base_url.strip() %}<svg xmlns="http://www.w3.org/2000/svg" width="24"
+                            height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round"
+                            class="inline align-middle relative -top-0.5 ml-2 lucide lucide-external-link-icon lucide-external-link">
+                            <path d="M15 3h6v6" />
+                            <path d="M10 14 21 3" />
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        </svg>
+                </a>
+                {% else %}
+                </span>
+                {% endif %}
+                {% if result.payload.id_level %}
+                <span class="text-gray-600 text-lg">{{ result.payload.id_level | e }}</span>
+                {% endif %}
+                <span class="ml-auto text-gray-600">
+                    {{ "%.1f"|format(score_pct) }}%
+                </span>
+            </div>
+
+            {% if result.payload.class_name and result.payload.class_name.strip() %}
+            <div class="flex items-baseline gap-x-2 flex-wrap">
+                <h3 class="text-gray-800 text-lg font-semibold">{{ result.payload.class_name | e }}</h3>
+            </div>
+            {% endif %}
+            <div class="definition text-gray-600">{{ result.payload.definition | format_definition }}</div>
+        </div>
+    </div>
+</li>
+{%- endmacro %}
 {% if query %}
 <section aria-labelledby="results-heading" data-results-section data-query="{{ query | e }}" data-classifier="{{ classifier_type | default('') | e }}">
     <figure class="mb-2" hidden> <!-- Unhide for debug -->
@@ -13,34 +122,18 @@
     {% endif %}
     {%- set top_score = results_for_query[0].score -%}
     {%- set top_pct = ([[(top_score * 100), 0] | max, 100] | min) if top_score is not none else none -%}
-    <ul class="space-y-3" role="list">
+    <ul class="space-y-3" role="list"{% if result_seal %} data-result-key-id="{{ result_seal.key_id }}"{% endif %}>
         {% for result in results_for_query %}
+        {% if result.locked %}
+        {#- Never print a locked result's fields; only its sealed card. -#}
         {%-
         set score_pct = (([[(result.score * 100), 0] | max, 100] | min) | round(2)
         if result.score is not none else 0)
         -%}
-        {% if not result.locked and base_url and base_url.strip() %}
-        {% set code_for_url = result.payload.original_id.replace('.', '') if 'NACE' in request.url.path
-        else result.payload.original_id %}
-        {% set detail_url = base_url ~ (code_for_url if append_code_to_url else '') ~
-        (code_url_suffix | default('')) %}
-        {% else %}
-        {% set detail_url = '' %}
-        {% endif %}
         <li class="rounded shadow border border-gray-200 relative overflow-hidden" role="listitem"
-            {% if not result.locked %}
-            data-classification-result
-            data-code="{{ result.payload.original_id | e }}"
-            data-name="{{ result.payload.class_name | default('') | e }}"
-            data-score="{{ '%.2f'|format(score_pct) }}"
-            data-score-raw="{{ result.score if result.score is not none else 0 }}"
-            data-definition="{{ result.payload.definition | default('') | e }}"
-            {% if result.payload.id_level %}data-level="{{ result.payload.id_level | e }}"{% endif %}
-            {% if detail_url %}data-url="{{ detail_url | e }}"{% endif %}
-            {% endif %}>
+            data-sealed="{{ result_seal.seal(result_card(result)) }}">
             <div class="absolute inset-y-0 left-0 score-bar" data-score-bar
                 data-score-width="{{ '%.2f'|format(score_pct) }}"></div>
-            {% if result.locked %}
             {%- set gap_points = ((top_pct | round(1)) - (score_pct | round(1))) | round(1)
             if top_pct is not none and result.score is not none else none -%}
             <div class="relative p-3 flex flex-wrap items-center gap-x-4 gap-y-2" data-result-lock>
@@ -68,90 +161,10 @@
                 </button>
                 <span class="ml-auto text-gray-600">{{ "%.1f"|format(score_pct) }}%</span>
             </div>
-            {% else %}
-            <div class="relative p-3">
-                <div class="flex-1">
-                    <div class="flex items-baseline gap-2">
-                        <button type="button" data-copy-original-id="{{ result.payload.original_id }}"
-                            title="Copy ID to clipboard"
-                            aria-label="Copy classification ID {{ result.payload.original_id | e }} to clipboard"
-                            class="text-2xl font-mono text-gray-600 hover:text-sky-600 cursor-pointer">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round"
-                                class="inline align-middle relative -top-0.5 lucide lucide-copy-icon lucide-copy">
-                                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                            </svg>
-                        </button>
-                        {% if base_url and base_url.strip() %}
-                        {% set code_for_url = result.payload.original_id.replace('.', '') if classifier_type == 'NACE'
-                        else result.payload.original_id %}
-                        {% set detail_url = base_url ~ (code_for_url if append_code_to_url else '') ~
-                        (code_url_suffix | default('')) %}
-                        <a href="{{ detail_url | e }}" target="_blank"
-                            class="text-gray-600 text-2xl font-bold font-mono hover:text-sky-600 hover:underline hover:decoration-sky-600"
-                            rel="noopener"
-                            aria-label="View details for {{ result.payload.original_id | e }} (opens in new tab)">
-                            {% else %}
-                            <span class="text-gray-600 text-2xl font-bold font-mono">
-                                {% endif %}
-                                {%- set id_tokens = result.payload.original_id | group_original_id_tokens -%}
-                                {%- set digit_colors = {
-                                '0': 'text-[#1f77b4]',
-                                '1': 'text-[#17becf]',
-                                '2': 'text-[#e377c2]',
-                                '3': 'text-[#8c564b]',
-                                '4': 'text-[#bcbd22]',
-                                '5': 'text-[#9467bd]',
-                                '6': 'text-[#2ca02c]',
-                                '7': 'text-[#7f7f7f]',
-                                '8': 'text-[#ff7f0e]',
-                                '9': 'text-[#d62728]',
-                                } -%}
-                                {%- for token in id_tokens -%}
-                                {%- if token.char in digit_colors -%}
-                                <span class="{{ digit_colors[token.char] }}">{{ token.char }}</span>
-                                {%- else -%}
-                                <span class="text-gray-600">{{ token.char }}</span>
-                                {%- endif -%}
-                                {# Insert a small visual-only separator at a letter-to-digit boundary and between
-                                numeric groups. The copy button and links still use the raw original_id. #}
-                                {%- set exclude_spacers = ['ETIM', 'HTS', 'NSN'] -%}
-                                {%- if token.gap_after and classifier_type not in exclude_spacers -%}
-                                <span aria-hidden="true" class="code-spacer-halves"></span>
-                                {%- endif -%}
-                                {%- endfor -%}
-                                {% if base_url and base_url.strip() %}<svg xmlns="http://www.w3.org/2000/svg" width="24"
-                                    height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                    stroke-linecap="round" stroke-linejoin="round"
-                                    class="inline align-middle relative -top-0.5 ml-2 lucide lucide-external-link-icon lucide-external-link">
-                                    <path d="M15 3h6v6" />
-                                    <path d="M10 14 21 3" />
-                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                </svg>
-                        </a>
-                        {% else %}
-                        </span>
-                        {% endif %}
-                        {% if result.payload.id_level %}
-                        <span class="text-gray-600 text-lg">{{ result.payload.id_level | e }}</span>
-                        {% endif %}
-                        <span class="ml-auto text-gray-600">
-                            {{ "%.1f"|format(score_pct) }}%
-                        </span>
-                    </div>
-
-                    {% if result.payload.class_name and result.payload.class_name.strip() %}
-                    <div class="flex items-baseline gap-x-2 flex-wrap">
-                        <h3 class="text-gray-800 text-lg font-semibold">{{ result.payload.class_name | e }}</h3>
-                    </div>
-                    {% endif %}
-                    <div class="definition text-gray-600">{{ result.payload.definition | format_definition }}</div>
-                </div>
-            </div>
-            {% endif %}
         </li>
+        {% else %}
+        {{ result_card(result) }}
+        {% endif %}
         {% endfor %}
     </ul>
     <div class="mt-8 text-gray-600">
