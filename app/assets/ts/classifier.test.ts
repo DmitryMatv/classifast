@@ -192,42 +192,11 @@ describe("classifier.ts", () => {
     expect(makeRequest().has("enhance_query")).toBe(false);
   });
 
-  it("requests unlocked results only for Pro users on locked pages", async () => {
+  it("never requests unlocked results for ordinary lookups, even for Pro users", async () => {
     await import("./classifier");
     const form = getClassifierForm();
-    const makeRequest = () => {
-      const detail = createConfigRequestDetail(form);
-      document.body.dispatchEvent(
-        new CustomEvent("htmx:config:request", { detail, bubbles: true }),
-      );
-      return detail.ctx.request.body;
-    };
     const clerk = window.Clerk;
     if (!clerk) throw new Error("Missing Clerk");
-
-    form.dataset.resultLock = "true";
-    expect(makeRequest().has("unlock")).toBe(false);
-    clerk.user = { id: "user_123" };
-    expect(makeRequest().has("unlock")).toBe(false);
-    clerk.user = { id: "user_123", publicMetadata: { tier: "free" } };
-    expect(makeRequest().has("unlock")).toBe(false);
-    clerk.user = { id: "user_123", publicMetadata: { tier: "pro" } };
-    expect(makeRequest().get("unlock")).toBe("1");
-    form.dataset.resultLock = "false";
-    expect(makeRequest().has("unlock")).toBe(false);
-  });
-
-  it("keeps requesting unlocked results after a stale page shows lock cards", async () => {
-    await import("./classifier");
-    const form = getClassifierForm();
-    form.dataset.resultLock = "false";
-    const clerk = window.Clerk;
-    if (!clerk) throw new Error("Missing Clerk");
-    clerk.user = { id: "user_123", publicMetadata: { tier: "pro" } };
-    const results = document.getElementById("results-container");
-    if (!results) throw new Error("Missing results container");
-    results.innerHTML = "<div data-result-lock></div>";
-
     const makeRequest = () => {
       const detail = createConfigRequestDetail(form);
       document.body.dispatchEvent(
@@ -236,9 +205,12 @@ describe("classifier.ts", () => {
       return detail.ctx.request.body;
     };
 
-    expect(makeRequest().get("unlock")).toBe("1");
-    results.innerHTML = "<ul><li>Every rank</li></ul>";
-    expect(makeRequest().get("unlock")).toBe("1");
+    expect(makeRequest().has("unlock")).toBe(false);
+    clerk.user = { id: "user_123", publicMetadata: { tier: "pro" } };
+    setResultsMarkup(
+      '<ul data-result-key-id="k"><li data-sealed="x"><div data-result-lock></div></li></ul>',
+    );
+    expect(makeRequest().has("unlock")).toBe(false);
   });
 
   it("restores the beta switch from a shared URL on browser navigation", async () => {

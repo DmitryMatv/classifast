@@ -17,6 +17,7 @@ from .classifier import get_classification_cache_headers
 from .classifier_config import CLASSIFIER_CONFIG, ClassifierConfig
 from .dependencies import templates
 from .rate_limit import lookup_rate_limit_exceeded
+from .result_seal import ResultSeal
 
 logger = logging.getLogger(__name__)
 
@@ -411,10 +412,12 @@ def build_classification_results_context(
     unlocked: bool = False,
 ) -> dict[str, object]:
     """Build the template context used to render classification results."""
+    results = outcome.results if unlocked else lock_results(outcome.results)
     return {
         "query": query,
-        "results_for_query": (
-            outcome.results if unlocked else lock_results(outcome.results)
+        "results_for_query": results,
+        "result_seal": (
+            ResultSeal() if any(result.get("locked") for result in results) else None
         ),
         "base_url": outcome.version_config.get("base_url", ""),
         "append_code_to_url": outcome.version_config.get("append_code_to_url", True),
@@ -432,13 +435,11 @@ def is_example_query(query: str, example: str) -> bool:
 
 
 def lock_results(results: list[dict]) -> list[dict]:
-    """Replace Pro-only ranks with score-only placeholders so cached HTML omits them."""
+    """Mark Pro-only ranks; results.html renders them as sealed lock cards."""
     if not RESULT_LOCK_ENABLED:
         return results
     return [
-        {"locked": True, "score": result.get("score")}
-        if rank in LOCKED_RESULT_RANKS
-        else result
+        {**result, "locked": True} if rank in LOCKED_RESULT_RANKS else result
         for rank, result in enumerate(results, start=1)
     ]
 
@@ -545,7 +546,6 @@ def build_classifier_page_context(
         "default_example_prefill": default_example_prefill,
         "trigger_search_on_load": trigger_search_on_load,
         "results_loaded": results_loaded,
-        "result_lock_enabled": RESULT_LOCK_ENABLED,
         "default_top_k": default_top_k,
         "first_version": first_version,
         "canonical_url": canonical_url,

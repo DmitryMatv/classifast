@@ -10,9 +10,9 @@ function redirectToPaywallUrl(url: string): void {
   else window.location.assign(url);
 }
 
-// The page's Clerk user keeps the tier it loaded with. Lookups request
-// unlock=1 only for a Pro tier, so refresh it wherever an upgrade may have
-// happened since the page loaded.
+// The page's Clerk user keeps the tier it loaded with. Only a Pro tier opens
+// sealed results, so refresh it wherever an upgrade may have happened since
+// the page loaded.
 async function reloadClerkUser(): Promise<void> {
   try {
     await window.Clerk?.user?.reload?.();
@@ -108,11 +108,6 @@ if (!window.__paywallScriptParsed) {
           this.refresh();
           this.authChanged(window.Clerk ?? {});
         },
-        options,
-      );
-      document.body.addEventListener(
-        "clerk:loaded",
-        () => this.refresh(),
         options,
       );
       document.body.addEventListener(
@@ -595,7 +590,9 @@ if (!window.__paywallScriptParsed) {
             target:
               recovery.form.getAttribute("hx-target") ?? "#results-container",
             event,
-            values: { push_url: "false" },
+            // Recovery ends when the server confirms Pro by returning every
+            // rank unlocked, so only recovery requests send unlock.
+            values: { push_url: "false", unlock: "1" },
           },
         );
       } catch {

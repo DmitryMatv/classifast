@@ -1,4 +1,5 @@
 import { ShareLink } from "./common";
+import { unsealResults } from "./result-unseal";
 
 const BASE_SCORE_BAR_DELAY_MS = 0;
 const SCORE_BAR_STAGGER_MS = 100;
@@ -65,6 +66,7 @@ class ClassifierPage {
     this.attachShareButtonListener();
     this.animateScoreBars(document);
     this.ensureResultsSectionVisible();
+    this.setupResultUnsealing();
   }
 
   dispose(): void {
@@ -490,6 +492,23 @@ class ClassifierPage {
   private handleResultsSwap(): void {
     this.ensureResultsSectionVisible();
     this.attachShareButtonListener();
+    this.unsealResults();
+  }
+
+  // Server-rendered lock cards exist before Clerk loads, so opening them
+  // runs again once auth is ready.
+  private setupResultUnsealing(): void {
+    this.unsealResults();
+    document.body.addEventListener(
+      "htmx:authReady",
+      () => this.unsealResults(),
+      { signal: this.lifecycle.signal },
+    );
+  }
+
+  private unsealResults(): void {
+    const resultsContainer = document.getElementById("results-container");
+    if (resultsContainer) void unsealResults(resultsContainer);
   }
 
   private handleResultsSettle(): void {
@@ -590,20 +609,6 @@ class ClassifierPage {
         } else {
           htmxEvent.detail.ctx.request.body.delete("enhance_query");
         }
-        if (document.querySelector("#results-container [data-result-lock]")) {
-          form.dataset.resultLock = "true";
-        }
-        // Only Pro callers get anything from unlock=1, and every such
-        // response skips the CDN cache. The server still decides access.
-        if (
-          form.dataset.resultLock === "true" &&
-          window.Clerk?.user?.publicMetadata?.tier === "pro"
-        ) {
-          htmxEvent.detail.ctx.request.body.set("unlock", "1");
-        } else {
-          htmxEvent.detail.ctx.request.body.delete("unlock");
-        }
-
         if (!this.pendingAutoloadRequestConfig) {
           return;
         }
