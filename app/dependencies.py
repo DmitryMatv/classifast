@@ -13,6 +13,17 @@ DEFINITION_BULLET_LEVELS = {"-": 1, "*": 2, "•": 2, "◦": 3}
 # ISIC marks some sub-items with a repeated marker ("- - item", "** item").
 _DEFINITION_BULLET_LINE = re.compile(r"^\s*([-*•◦])((?:\s*[-*•◦])*)\s+(.+)$")
 _DEFINITION_MARKER = re.compile(r"[-*•◦]")
+# Eurostat's CN self-texts spell "at least" as ">=" or "=>", and the Inter
+# font draws "=>" as an arrow that reads as "implies".
+_COMPARISON_SYMBOLS = {">=": "≥", "=>": "≥", "<=": "≤"}
+_COMPARISON_OPERATOR = re.compile("|".join(map(re.escape, _COMPARISON_SYMBOLS)))
+
+
+def format_comparisons(text: object) -> str:
+    """Show ASCII comparison operators as the symbols ≥ and ≤."""
+    return _COMPARISON_OPERATOR.sub(
+        lambda match: _COMPARISON_SYMBOLS[match.group()], str(text or "")
+    )
 
 
 def format_definition(definition: object) -> Markup:
@@ -111,6 +122,7 @@ APP_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=APP_DIR / "templates")
 templates.env.filters["group_original_id_tokens"] = group_original_id_tokens
 templates.env.filters["format_definition"] = format_definition
+templates.env.filters["format_comparisons"] = format_comparisons
 
 # Content-hash versioning for static assets. Appending ?v=<hash> to built
 # js/css URLs keeps Cloudflare's cache key per deploy, so freshly deployed

@@ -20,6 +20,22 @@ def _build_test_app() -> FastAPI:
     return app
 
 
+def _code_events(html: str, char_pattern: str) -> list[str]:
+    """Return a card's code characters in order, with "|" at each spacer.
+
+    The code sits between the copy button and the card title, so the slice
+    does not depend on the classes that style either of them.
+    """
+    code_start = html.index("data-copy-original-id=")
+    code_html = html[code_start : html.index("<h3", code_start)]
+    return [
+        match.group(1) or "|"
+        for match in re.finditer(
+            rf">({char_pattern})</span>|code-spacer-halves", code_html
+        )
+    ]
+
+
 class GroupOriginalIdTokensTests(unittest.TestCase):
     @staticmethod
     def gap_indexes(tokens: list[dict[str, object]]) -> list[int]:
@@ -163,21 +179,7 @@ class ResultsOriginalIdFormattingFragmentTests(unittest.IsolatedAsyncioTestCase)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.text.count("code-spacer-halves"), 2)
-        code_start = response.text.index(
-            '<span class="text-gray-600 text-2xl font-bold font-mono">'
-        )
-        code_end = response.text.index(
-            '<span class="ml-auto text-gray-600">',
-            code_start,
-        )
-        code_html = response.text[code_start:code_end]
-        events = [
-            match.group(1) or "|"
-            for match in re.finditer(
-                r">([0-9])</span>|code-spacer-halves",
-                code_html,
-            )
-        ]
+        events = _code_events(response.text, r"[0-9]")
         self.assertEqual(events, ["1", "|", "2", "3", "|", "4", "5"])
 
     async def test_cpv_code_renders_with_spacing_markers(self) -> None:
@@ -199,21 +201,7 @@ class ResultsOriginalIdFormattingFragmentTests(unittest.IsolatedAsyncioTestCase)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.text.count("code-spacer-halves"), 5)
-        code_start = response.text.index(
-            '<span class="text-gray-600 text-2xl font-bold font-mono">'
-        )
-        code_end = response.text.index(
-            '<span class="ml-auto text-gray-600">',
-            code_start,
-        )
-        code_html = response.text[code_start:code_end]
-        events = [
-            match.group(1) or "|"
-            for match in re.finditer(
-                r">([A-Z0-9])</span>|code-spacer-halves",
-                code_html,
-            )
-        ]
+        events = _code_events(response.text, r"[A-Z0-9]")
         self.assertEqual(
             events,
             [

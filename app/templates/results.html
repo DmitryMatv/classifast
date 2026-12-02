@@ -96,13 +96,14 @@ else result.payload.original_id %}
 
             {% if result.payload.class_name and result.payload.class_name.strip() %}
             <div class="flex items-baseline gap-x-2 flex-wrap">
-                <h3 class="text-gray-800 text-lg font-semibold">{{ result.payload.class_name | e }}</h3>
+                <h3 class="text-gray-800 text-lg font-semibold">{{ result.payload.class_name | format_comparisons | e }}
+                </h3>
             </div>
             {% endif %}
             <div class="definition text-gray-600">{{ result.payload.definition | format_definition }}</div>
             {% if result.payload.supplementary_unit %}
             <p class="text-gray-500 mt-2">Supplementary unit:
-                <span class="font-mono text-gray-700">{{ result.payload.supplementary_unit | e }}</span>
+                <span class="text-gray-700">{{ result.payload.supplementary_unit | e }}</span>
                 {%- if result.payload.supplementary_unit_name %} ({{ result.payload.supplementary_unit_name | e }}){%
                 endif %}
             </p>

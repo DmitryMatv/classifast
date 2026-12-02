@@ -457,6 +457,12 @@ class ClassifierPage {
         ? Math.min(Math.max(rawScoreWidth, 0), 100)
         : 0;
       bar.style.width = `${scoreWidth}%`;
+      // Stretch the gradient over the whole card, so the bar ends at the
+      // shade its score reaches and only a 100% bar shows the darkest one.
+      bar.style.backgroundSize =
+        scoreWidth > 0
+          ? `${Number((10000 / scoreWidth).toFixed(3))}% 100%`
+          : "";
     });
 
     const prefersReducedMotion = window.matchMedia(

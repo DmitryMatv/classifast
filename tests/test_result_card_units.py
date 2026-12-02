@@ -1,3 +1,4 @@
+import re
 import unittest
 from types import SimpleNamespace
 
@@ -28,9 +29,7 @@ class ResultCardSupplementaryUnitTests(unittest.TestCase):
 
         self.assertIn('data-unit="p/st (Number of items)"', html)
         self.assertIn("Supplementary unit:", html)
-        self.assertIn(
-            '<span class="font-mono text-gray-700">p/st</span> (Number of items)', html
-        )
+        self.assertIn('<span class="text-gray-700">p/st</span> (Number of items)', html)
 
     def test_card_without_a_unit_shows_no_unit_line(self) -> None:
         html = _render_card(
@@ -43,6 +42,23 @@ class ResultCardSupplementaryUnitTests(unittest.TestCase):
 
         self.assertNotIn("data-unit", html)
         self.assertNotIn("Supplementary unit", html)
+
+    def test_title_shows_comparison_operators_as_symbols(self) -> None:
+        html = _render_card(
+            {
+                "original_id": "31031100",
+                "class_name": 'Superphosphates containing by weight => 35 % of "P2O5" '
+                "(excl. packages with a gross weight of <= 10 kg), length >= 2 m",
+                "definition": "Mineral or chemical fertilisers, phosphatic",
+            }
+        )
+
+        title = re.search(r"<h3[^>]*>(.*?)</h3>", html, re.DOTALL).group(1).strip()
+        self.assertEqual(
+            title,
+            "Superphosphates containing by weight ≥ 35 % of &#34;P2O5&#34; "
+            "(excl. packages with a gross weight of ≤ 10 kg), length ≥ 2 m",
+        )
 
 
 if __name__ == "__main__":

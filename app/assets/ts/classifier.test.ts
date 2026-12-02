@@ -366,6 +366,26 @@ describe("classifier.ts", () => {
     expect(window.htmx?.trigger).not.toHaveBeenCalled();
   });
 
+  it("sizes each score bar gradient to the full card width", async () => {
+    setResultsMarkup(
+      [100, 60, 25, 0]
+        .map(
+          (width) =>
+            `<div class="score-bar" data-score-bar data-score-width="${width}"></div>`,
+        )
+        .join(""),
+    );
+
+    await import("./classifier");
+
+    expect(getScoreBars().map((bar) => bar.style.backgroundSize)).toEqual([
+      "100% 100%",
+      "166.667% 100%",
+      "400% 100%",
+      "",
+    ]);
+  });
+
   it("staggers score bar animations starting with the second result", async () => {
     const animationFrameController = createAnimationFrameController();
     setResultsMarkup(createScoreBarsMarkup());
