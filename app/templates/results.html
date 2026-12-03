@@ -100,12 +100,37 @@ else result.payload.original_id %}
                 </h3>
             </div>
             {% endif %}
-            <div class="definition text-gray-600">{{ result.payload.definition | format_definition }}</div>
+            {% if result.payload.hierarchy %}
+            {#- CN's hierarchy, stored as the nomenclature's raw levels: 1 section, 2 chapter,
+            3 heading, then one level per official dash. One size throughout; the indent and
+            its dash mark depth, and the chapter is darker. Sections and
+            chapters are all capitals in the source, so they render in sentence case. -#}
+            {%- set labels = {1: 'Section ', 2: 'Chapter '} -%}
+            {#- Literal classes, so Tailwind generates them; CN goes 8 levels below a heading. -#}
+            {%- set indents = ['', 'pl-0', 'pl-4', 'pl-8', 'pl-12', 'pl-16', 'pl-20', 'pl-24', 'pl-28'] -%}
+            <ol class="text-gray-600 mt-1" aria-label="Hierarchy" data-hierarchy>
+                {% for level in result.payload.hierarchy %}
+                {%- set depth = [level.level - 3, 0] | max -%}
+                <li class="flex gap-3{{ ' text-gray-800' if level.level == 2 }}">
+                    <span class="w-28 shrink-0 tabular-nums">{{ labels.get(level.level, '') }}{{ level.code | e
+                        }}</span>
+                    <span class="flex gap-1.5 {{ indents[[depth, indents | length - 1] | min] }}">
+                        {%- if depth %}<span aria-hidden="true" class="shrink-0 text-gray-400">–</span>{% endif -%}
+                        <span>{{ (level.title | capitalize if level.level < 3 else level.title) | format_comparisons | e
+                                }}</span>
+                        </span>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <div class="definition text-gray-600 mt-1">{{ result.payload.definition | format_definition }}</div>
+            {% endif %}
             {% if result.payload.supplementary_unit %}
-            <p class="text-gray-400 mt-2">Supplementary unit:
-                <span class="text-gray-700">{{ result.payload.supplementary_unit | e }}</span>
-                {%- if result.payload.supplementary_unit_name %} ({{ result.payload.supplementary_unit_name | e }}){%
-                endif %}
+            <p class="text-gray-600 mt-3">Supplementary unit:
+                <span class="text-gray-800">{{ result.payload.supplementary_unit | e }}
+                    {%- if result.payload.supplementary_unit_name %} ({{ result.payload.supplementary_unit_name | e }})
+                    {% endif %}
+                </span>
             </p>
             {% endif %}
         </div>
@@ -165,7 +190,7 @@ else result.payload.original_id %}
                     class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-semibold px-4 py-1 rounded transition-all duration-150 ease-in-out transform">
                     Unlock with Pro
                 </button>
-                <span class="ml-auto text-gray-600">{{ "%.1f"|format(score_pct) }}%</span>
+                <span class="ml-auto text-gray-700">{{ "%.1f"|format(score_pct) }}%</span>
             </div>
         </li>
         {% else %}
@@ -178,7 +203,7 @@ else result.payload.original_id %}
         <span>Finished in {{ "%.2f"|format(total_request_time) }} seconds.</span>
         {% endif %}
     </div>
-    <div class="mt-4 text-gray-500">
+    <div class="mt-2 text-gray-500">
         <p>
             Results can be wrong. Check the code against the official {{ classifier_type | default('', true) | e }}
             source before you use it in a customs declaration, tender, or report.
