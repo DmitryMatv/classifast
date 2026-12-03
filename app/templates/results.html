@@ -89,7 +89,7 @@ else result.payload.original_id %}
                 {% if result.payload.id_level %}
                 <span class="text-gray-600 text-lg">{{ result.payload.id_level | e }}</span>
                 {% endif %}
-                <span class="ml-auto text-gray-700">
+                <span class="ml-auto text-gray-600">
                     {{ "%.1f"|format(score_pct) }}%
                 </span>
             </div>
@@ -102,7 +102,7 @@ else result.payload.original_id %}
             {% endif %}
             <div class="definition text-gray-600">{{ result.payload.definition | format_definition }}</div>
             {% if result.payload.supplementary_unit %}
-            <p class="text-gray-500 mt-2">Supplementary unit:
+            <p class="text-gray-400 mt-2">Supplementary unit:
                 <span class="text-gray-700">{{ result.payload.supplementary_unit | e }}</span>
                 {%- if result.payload.supplementary_unit_name %} ({{ result.payload.supplementary_unit_name | e }}){%
                 endif %}
@@ -165,7 +165,7 @@ else result.payload.original_id %}
                     class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-semibold px-4 py-1 rounded transition-all duration-150 ease-in-out transform">
                     Unlock with Pro
                 </button>
-                <span class="ml-auto text-gray-700">{{ "%.1f"|format(score_pct) }}%</span>
+                <span class="ml-auto text-gray-600">{{ "%.1f"|format(score_pct) }}%</span>
             </div>
         </li>
         {% else %}
@@ -178,12 +178,15 @@ else result.payload.original_id %}
         <span>Finished in {{ "%.2f"|format(total_request_time) }} seconds.</span>
         {% endif %}
     </div>
-    <div class="mt-4 prose max-w-none">
-        <p id="description-pro-tip" class="text-gray-600">
-            Classifast can make mistakes. Double-check important data.
-            For best results, provide the most relevant and accurate description (in any language).
-            Product specifications, raw unformatted text, tables, and lists; any input data is acceptable
-            as long as it clearly and unambiguously defines what exactly you want to classify.
+    <div class="mt-4 text-gray-500">
+        <p>
+            Results can be wrong. Check the code against the official {{ classifier_type | default('', true) | e }}
+            source before you use it in a customs declaration, tender, or report.
+        </p>
+        <p id="description-pro-tip" class="mt-2">
+            For the best match, name the product or service and add the details that set it apart, such as
+            material, function, or intended use. Any language works, and so do specifications, tables, lists,
+            and raw pasted text. To look up a known code, enter the code itself.
         </p>
     </div>
 

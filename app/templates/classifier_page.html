@@ -349,8 +349,8 @@
             {
                 "@type": "HowToStep",
                 "position": 2,
-                "name": "Submit",
-                "text": "Press the 'Submit' button to submit your description. The search will process your query in about 1 second."
+                "name": "Find {{ classifier_type.upper() }} code",
+                "text": "Press the 'Find {{ classifier_type.upper() }} code' button. Results appear in about 1 second."
             },
             {
                 "@type": "HowToStep",
@@ -900,12 +900,12 @@
                     <a href="https://taxation-customs.ec.europa.eu/customs/common-customs-tariff-cct/tariff-classification-goods/eu-customs-tariff-taric_en"
                         class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
                         target="_blank" rel="noopener noreferrer">EU TARIC{{ external_link_icon() }}</a>
+                    <a href="https://showvoc.op.europa.eu/#/datasets/ESTAT_CN2027/CN2027/data"
+                        class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
+                        target="_blank" rel="noopener noreferrer">CN 2027 ShowVoc{{ external_link_icon() }}</a>
                     <a href="https://www.tariffnumber.com/"
                         class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
                         target="_blank" rel="noopener noreferrer">Tariffnumber{{ external_link_icon() }}</a>
-                    <a href="https://en.wikipedia.org/wiki/Combined_Nomenclature"
-                        class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
-                        target="_blank" rel="noopener noreferrer">Wiki{{ external_link_icon() }}</a>
                 </div>
             </div>
             {% endif %}
@@ -939,9 +939,10 @@
                 <div class="flex justify-between items-center">
                     <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
                         <div class="flex items-center gap-x-2">
-                            <button type="submit" role="button" aria-label="Lookup code for product description"
+                            <button type="submit" role="button"
+                                aria-label="Find {{ classifier_type.upper() }} code for product description"
                                 class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-medium px-10 py-2 rounded text-base transition-all duration-150 ease-in-out transform">
-                                <span class="hidden md:inline">Submit</span>
+                                <span class="hidden md:inline">Find {{ classifier_type.upper() }} code</span>
                                 <span class="md:hidden">🔍︎</span>
                             </button>
                             <select name="top_k" id="show_top_k_categories" role="combobox"
@@ -959,7 +960,7 @@
                                 class="sr-only peer">
                             <span aria-hidden="true"
                                 class="relative h-6 w-11 shrink-0 rounded-full bg-gray-300 transition-colors duration-150 peer-checked:bg-sky-700 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform after:duration-150 after:content-[''] peer-checked:after:translate-x-5 motion-reduce:transition-none motion-reduce:after:transition-none"></span>
-                            <span>Enhance query</span>
+                            <span>Enhance query (beta)</span>
                         </label>
                         <div id="loading-indicator" class="htmx-indicator justify-center items-center" role="status"
                             aria-label="Processing request" aria-live="polite">

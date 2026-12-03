@@ -30,15 +30,17 @@ def _is_transient_embedding_error(error: BaseException) -> bool:
 
 def _provider_routing(provider: str) -> dict[str, Any]:
     if provider == AUTO_PROVIDER:
-        return {"sort": "latency"}
+        return {"sort": "latency", "require_parameters": True}
     return {"only": [provider], "allow_fallbacks": False}
 
 
 class OpenRouterEmbedder:
     """Embed one text through OpenRouter's /embeddings endpoint.
 
-    ``provider`` is ``"auto"`` for OpenRouter's latency-sorted routing, or one
-    provider name pinned without fallbacks.
+    ``provider`` is ``"auto"`` for OpenRouter's latency-sorted routing among
+    providers that honor every request parameter (a provider that ignored
+    ``dimensions`` would return vectors Qdrant rejects), or one provider name
+    pinned without fallbacks.
     """
 
     def __init__(

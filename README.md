@@ -64,7 +64,8 @@ classification and `/health` are unavailable.
 Relevant embedding environment variables:
 
 - `OPENROUTER_EMBEDDING_PROVIDER` defaults to `auto`, which lets OpenRouter
-  route each request to the lowest-latency provider. Any other value is a
+  route each request to the lowest-latency provider that supports every
+  request parameter, including `dimensions`. Any other value is a
   provider name, such as `deepinfra`, that serves every request with no
   fallback to other providers.
 - `OPENROUTER_EMBEDDING_MODEL` defaults to `qwen/qwen3-embedding-8b`

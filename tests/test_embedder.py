@@ -65,7 +65,7 @@ class OpenRouterEmbedderTests(unittest.TestCase):
                 "input": "pump",
                 "dimensions": 2,
                 "encoding_format": "float",
-                "provider": {"sort": "latency"},
+                "provider": {"sort": "latency", "require_parameters": True},
             },
         )
 
