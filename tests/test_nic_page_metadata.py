@@ -1,4 +1,5 @@
 import html
+import json
 import re
 import unittest
 from pathlib import Path
@@ -91,44 +92,64 @@ class NicPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_lookup_page_title_and_social_meta_are_unique(self) -> None:
-        html = await self._get("/NIC/papad_manufacturing/")
+        html_doc = await self._get("/NIC/papad_manufacturing/")
 
-        expected = "NIC code for &#39;Papad Manufacturing&#39; (India)"
+        expected = "NIC code for &#39;papad manufacturing&#39; (India)"
         self.assertEqual(
-            self._head(html, r'<title id="page-title">([^<]*)</title>'),
+            self._head(html_doc, r'<title id="page-title">([^<]*)</title>'),
             [expected],
         )
         self.assertEqual(
-            self._head(html, r'property="og:title" content="([^"]*)"'),
+            self._head(html_doc, r'property="og:title" content="([^"]*)"'),
             [expected],
         )
         self.assertEqual(
-            self._head(html, r'name="twitter:title" content="([^"]*)"'),
+            self._head(html_doc, r'name="twitter:title" content="([^"]*)"'),
             [expected],
         )
         self.assertEqual(
-            len(self._head(html, r'property="og:description"\s+content="([^"]*)"')),
+            len(self._head(html_doc, r'property="og:description"\s+content="([^"]*)"')),
             1,
         )
         self.assertEqual(
-            len(self._head(html, r'name="twitter:description"\s+content="([^"]*)"')),
+            len(
+                self._head(html_doc, r'name="twitter:description"\s+content="([^"]*)"')
+            ),
             1,
         )
+
+    async def test_base_page_includes_valid_nic_faq_json_ld(self) -> None:
+        html_doc = await self._get("/NIC/")
+        scripts = re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>',
+            html_doc[: html_doc.index("</head>")],
+            re.DOTALL,
+        )
+        faqs = [
+            data
+            for raw in scripts
+            if (data := json.loads(raw)).get("@type") == "FAQPage"
+        ]
+        self.assertEqual(len(faqs), 1)
+        questions = [item["name"] for item in faqs[0]["mainEntity"]]
+        self.assertEqual(len(questions), 3)
+        self.assertTrue(any("Udyam" in q and "MCA" in q for q in questions))
+        self.assertTrue(any("NIC 2008" in q and "NIC 2025" in q for q in questions))
 
     async def test_other_classifiers_keep_their_lookup_title(self) -> None:
-        html = await self._get("/ISIC/pharmacy/")
+        html_doc = await self._get("/ISIC/pharmacy/")
 
-        expected = "ISIC codes for &#39;Pharmacy&#39;"
+        expected = "ISIC codes for &#39;pharmacy&#39;"
         self.assertEqual(
-            self._head(html, r'<title id="page-title">([^<]*)</title>'),
+            self._head(html_doc, r'<title id="page-title">([^<]*)</title>'),
             [expected],
         )
         self.assertEqual(
-            self._head(html, r'property="og:title" content="([^"]*)"'),
+            self._head(html_doc, r'property="og:title" content="([^"]*)"'),
             [expected],
         )
         self.assertEqual(
-            self._head(html, r'name="twitter:title" content="([^"]*)"'),
+            self._head(html_doc, r'name="twitter:title" content="([^"]*)"'),
             [expected],
         )
 
@@ -198,7 +219,7 @@ class NicPageMetadataTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(
                     '<title id="page-title" hx-swap-oob="true">'
-                    "NIC code for &#39;Papad Manufacturing&#39; (India)</title>",
+                    "NIC code for &#39;papad manufacturing&#39; (India)</title>",
                     response.text,
                 )
                 self.assertIn(version_config["tooltip"], html.unescape(response.text))

@@ -538,6 +538,57 @@ class SameNodeOrderingTests(unittest.TestCase):
 
         self.assertEqual(ids, ["segment", "semantic"])
 
+    def test_two_char_normalized_id_runs_partial_search_but_one_char_skips(
+        self,
+    ) -> None:
+        classifier_type, version = _first_classifier_with_version()
+        for query, expected_normalized in (("62", "62"), ("6200", "62")):
+            with (
+                self.subTest(query=query),
+                patch("app.classifier.perform_exact_id_search", return_value=([], [])),
+                patch(
+                    "app.classifier.perform_partial_id_search", return_value=[]
+                ) as partial,
+                patch("app.classifier.get_embedding", return_value=[0.1]),
+                patch("app.classifier.perform_semantic_search", return_value=[]),
+            ):
+                perform_classification(
+                    embed_client=object(),
+                    qdrant_client=object(),
+                    query=query,
+                    classifier_type=classifier_type,
+                    version=version,
+                    top_k=5,
+                    quantization_cache={},
+                    reranker=None,
+                )
+            partial.assert_called_once()
+            self.assertEqual(
+                partial.call_args.kwargs["normalized_query"], expected_normalized
+            )
+
+        for query in ("10", "01", "0100"):
+            with (
+                self.subTest(query=query),
+                patch("app.classifier.perform_exact_id_search", return_value=([], [])),
+                patch(
+                    "app.classifier.perform_partial_id_search", return_value=[]
+                ) as partial,
+                patch("app.classifier.get_embedding", return_value=[0.1]),
+                patch("app.classifier.perform_semantic_search", return_value=[]),
+            ):
+                perform_classification(
+                    embed_client=object(),
+                    qdrant_client=object(),
+                    query=query,
+                    classifier_type=classifier_type,
+                    version=version,
+                    top_k=5,
+                    quantization_cache={},
+                    reranker=None,
+                )
+            partial.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

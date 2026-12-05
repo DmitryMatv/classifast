@@ -12825,6 +12825,62 @@
         <loc>https://classifast.com/NIC/real_estate_agent/</loc>
         <priority>0.64</priority>
     </url>
+    <url>
+        <loc>https://classifast.com/NIC/e_commerce/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/digital_marketing/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/wholesale_trading/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/grocery_store/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/bakery/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/catering/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/cloud_kitchen/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/beauty_parlour/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/tailoring/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/printing_press/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/flour_mill/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/clinic/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/logistics/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/import_export/</loc>
+        <priority>0.64</priority>
+    </url>
     <!-- CPV common queries -->
     <url>
         <loc>https://classifast.com/CPV/office_supplies/</loc>

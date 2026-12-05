@@ -579,7 +579,7 @@ def build_fragment_page_title(classifier_type: str, query: str) -> str:
     template = (
         config.get("query_page_title") if config else None
     ) or f"{upper_type} codes for '{{query}}'"
-    return template.format(query=query.title())
+    return template.format(query=query)
 
 
 def render_empty_results_fragment(

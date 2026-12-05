@@ -296,6 +296,31 @@
                     "text": "HS codes provide the 6-digit international standard, while customs tariff codes include country-specific extensions. For example, the US uses HTS codes (10 digits), EU uses TARIC codes (8-10 digits), and other countries add their own extensions to the base 6-digit HS code for detailed tariff schedules."
                 }
             }
+            {% elif classifier_type == 'NIC' %}
+            {
+                "@type": "Question",
+                "name": "Which NIC code edition do Udyam and MCA forms use — NIC 2008 or NIC 2025?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Company and LLP registrations with the Ministry of Corporate Affairs (MCA) and MSME registrations on the Udyam portal currently ask for 5-digit NIC 2008 codes. NIC 2025 is the newer national statistical standard released by MoSPI in November 2025 and is being adopted by registration portals in phases, so check which edition your form specifies."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Can I convert a 5-digit NIC 2008 code directly to a 6-digit NIC 2025 code?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "No. NIC 2008 follows ISIC Rev. 4 while NIC 2025 follows ISIC Rev. 5, and many classes were split, merged, or moved to new divisions. Codes do not convert digit for digit, so look up your business activity directly in the edition your form requires."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "How are NIC codes structured in India?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "NIC organizes economic activities hierarchically from broad sections down to detailed sub-classes: Section (letter), Division (2 digits), Group (3 digits), Class (4 digits), and Sub-class (5 digits in NIC 2008 with 1,304 sub-classes, or 6 digits in NIC 2025 with 1,887 sub-classes). Classify a business by its principal activity: growing, manufacturing, trading, and services fall into separate classes."
+                }
+            }
             {% else %}
             {
                 "@type": "Question",

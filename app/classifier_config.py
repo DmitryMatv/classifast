@@ -189,7 +189,7 @@ class ClassifierConfig(TypedDict):
     # DEFAULT_RERANK_CANDIDATE_LIMIT. A larger top_k always raises it.
     rerank_candidate_limit: NotRequired[int]
     query_subject: str
-    # Title of a lookup's page, with {query} in title case; defaults to
+    # Title of a lookup's page, with {query} preserved as entered; defaults to
     # "<TYPE> codes for '{query}'".
     query_page_title: NotRequired[str]
     versions: dict[str, VersionConfig]

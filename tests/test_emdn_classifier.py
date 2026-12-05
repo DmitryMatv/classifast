@@ -163,9 +163,13 @@ async def test_emdn_page_navigation_resources_and_no_logo() -> None:
             page = await client.get("/EMDN/")
             lowercase_redirect = await client.get("/emdn")
             other_classifier_page = await client.get("/ETIM/")
+            mapping_index = await client.get("/mapping/")
 
     assert homepage.status_code == 200
-    assert homepage.text.count('href="http://testserver/EMDN/"') >= 2
+    assert homepage.text.count('href="http://testserver/EMDN/"') >= 3
+
+    assert mapping_index.status_code == 200
+    assert 'href="http://testserver/EMDN/"' in mapping_index.text
 
     assert page.status_code == 200
     assert "EMDN Code Finder" in page.text
