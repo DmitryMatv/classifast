@@ -170,6 +170,16 @@ POPULAR_LOOKUP_CATALOG: dict[str, tuple[tuple[str, str], ...]] = {
         ("Education", "/NACE/education/"),
         ("Financial services", "/NACE/financial_services/"),
     ),
+    "NIC": (
+        ("Pharmacies", "/NIC/pharmacy/"),
+        ("Software development", "/NIC/software_development/"),
+        ("Construction", "/NIC/construction/"),
+        ("Retail", "/NIC/retail/"),
+        ("Restaurants", "/NIC/restaurant/"),
+        ("Dairy farming", "/NIC/dairy_farming/"),
+        ("Garment manufacturing", "/NIC/garment_manufacturing/"),
+        ("IT services", "/NIC/IT_services/"),
+    ),
     "CPV": (
         ("Office supplies", "/CPV/office_supplies/"),
         ("IT services", "/CPV/IT_services/"),
@@ -554,12 +564,22 @@ def build_classifier_page_context(
         "current_year": today.year,
         "current_month_name": today.strftime("%B"),
         "popular_lookup_links": get_popular_lookup_links(classifier_type),
+        "query_page_title": (
+            build_fragment_page_title(classifier_type, decoded_query)
+            if decoded_query
+            else ""
+        ),
         **results_data,
     }
 
 
 def build_fragment_page_title(classifier_type: str, query: str) -> str:
-    return f"{classifier_type} codes for '{query.title()}'"
+    upper_type = classifier_type.strip().upper()
+    config = CLASSIFIER_CONFIG.get(upper_type)
+    template = (
+        config.get("query_page_title") if config else None
+    ) or f"{upper_type} codes for '{{query}}'"
+    return template.format(query=query.title())
 
 
 def render_empty_results_fragment(

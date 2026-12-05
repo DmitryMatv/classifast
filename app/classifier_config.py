@@ -48,6 +48,11 @@ NACE_QUERY_INSTRUCTION = (
     "Growing or extracting, manufacturing, trade, and services are separate classes."
 )
 
+NIC_QUERY_INSTRUCTION = (
+    "Given a description of a business or economic activity, retrieve the NIC sub-class that covers that activity. "
+    "Growing or extracting, manufacturing, trade, and services are separate classes."
+)
+
 HS_QUERY_INSTRUCTION = (
     "Given a description of traded goods, retrieve the HS subheading that classifies them for customs. "
     "Material, processing state, and function identify the subheading."
@@ -119,6 +124,14 @@ NACE_RERANK_INSTRUCTION = (
     "growing or extracting, manufacturing, trade, and services are separate classes."
 )
 
+NIC_RERANK_INSTRUCTION = (
+    "Documents are NIC sub-classes, the most detailed level of India's National Industrial Classification of economic activities, "
+    "each with its division, group, and class. "
+    "Queries describe a business or the activity it performs. "
+    "Rank highest the sub-class for the main activity, and match its kind: "
+    "growing or extracting, manufacturing, trade, and services are separate classes."
+)
+
 HS_RERANK_INSTRUCTION = (
     "Documents are 6-digit Harmonized System subheadings used for customs classification. "
     "Queries describe traded goods. "
@@ -176,6 +189,9 @@ class ClassifierConfig(TypedDict):
     # DEFAULT_RERANK_CANDIDATE_LIMIT. A larger top_k always raises it.
     rerank_candidate_limit: NotRequired[int]
     query_subject: str
+    # Title of a lookup's page, with {query} in title case; defaults to
+    # "<TYPE> codes for '{query}'".
+    query_page_title: NotRequired[str]
     versions: dict[str, VersionConfig]
 
 
@@ -346,6 +362,28 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
             "NACE Rev. 2.1": {
                 "collection_name": "NACE_Rev2_1_Qwen3-8B_v3",
                 "base_url": "https://showvoc.op.europa.eu/#/datasets/ESTAT_Statistical_Classification_of_Economic_Activities_in_the_European_Community_Rev._2.1._%28NACE_2.1%29/data?resId=http:%2F%2Fdata.europa.eu%2Fux2%2Fnace2.1%2F",
+            },
+        },
+    },
+    "NIC": {
+        "title": "NIC Code Finder (India)",
+        "heading": "Find NIC codes for business activities in India.",
+        "description": "The National Industrial Classification (NIC) is India's standard classification of economic activities, maintained by the Ministry of Statistics and Programme Implementation (MoSPI). NIC 2008 follows the UN's ISIC Rev. 4 and has 1,304 five-digit sub-classes; company (MCA) and MSME (Udyam) registration forms use these codes. NIC 2025 replaces it in official statistics: it follows ISIC Rev. 5 down to the 4-digit class and adds 1,887 six-digit sub-classes for activities specific to India. The two editions' codes do not convert digit for digit, so search the edition your form asks for.",
+        "example": "Basmati rice farming",
+        "embed_model_name": DEFAULT_EMBEDDING_MODEL,
+        "embed_dims": DEFAULT_EMBEDDING_DIMS,
+        "query_instruction": NIC_QUERY_INSTRUCTION,
+        "rerank_instruction": NIC_RERANK_INSTRUCTION,
+        "query_subject": "a business or the economic activity it performs",
+        "query_page_title": "NIC code for '{query}' (India)",
+        "versions": {
+            "NIC 2008": {
+                "collection_name": "NIC_2008_Qwen3-8B_v1",
+                "tooltip": "NIC 2008 five-digit codes, used by company (MCA) and MSME (Udyam) registration forms.",
+            },
+            "NIC 2025": {
+                "collection_name": "NIC_2025_Qwen3-8B_v1",
+                "tooltip": "NIC 2025 six-digit codes, India's current statistical standard. Check that your form accepts them before you use one.",
             },
         },
     },

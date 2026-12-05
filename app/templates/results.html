@@ -49,6 +49,11 @@ else result.payload.original_id %}
                     <span class="text-gray-600 text-2xl font-bold font-mono">
                         {% endif %}
                         {%- set id_tokens = result.payload.original_id | group_original_id_tokens -%}
+                        {%- set exclude_spacers = ['ETIM', 'HTS', 'NSN'] -%}
+                        {#- Do not split 5-digit NIC 2008 codes; right-aligned pairs would split the 2-digit division.
+                        -#}
+                        {%- set skip_spacers = classifier_type in exclude_spacers or (classifier_type == 'NIC' and
+                        id_tokens | length == 5) -%}
                         {%- set digit_colors = {
                         '0': 'text-[#1f77b4]',
                         '1': 'text-[#17becf]',
@@ -69,8 +74,7 @@ else result.payload.original_id %}
                         {%- endif -%}
                         {# Insert a small visual-only separator at a letter-to-digit boundary and between
                         numeric groups. The copy button and links still use the raw original_id. #}
-                        {%- set exclude_spacers = ['ETIM', 'HTS', 'NSN'] -%}
-                        {%- if token.gap_after and classifier_type not in exclude_spacers -%}
+                        {%- if token.gap_after and not skip_spacers -%}
                         <span aria-hidden="true" class="code-spacer-halves"></span>
                         {%- endif -%}
                         {%- endfor -%}
@@ -100,24 +104,35 @@ else result.payload.original_id %}
                 </h3>
             </div>
             {% endif %}
-            {% if result.payload.hierarchy %}
-            {#- CN's hierarchy, stored as the nomenclature's raw levels: 1 section, 2 chapter,
-            3 heading, then one level per official dash. One size and color throughout; the indent and
-            its dash mark depth. Sections and
-            chapters are all capitals in the source, so they render in sentence case. -#}
-            {%- set labels = {1: 'Section ', 2: 'Chapter '} -%}
+            {#- The classification's raw levels, from the section down. One size and color
+            throughout. CN: 1 section, 2 chapter, 3 heading, then one level per official dash, which
+            the indent and its dash mark; sections and chapters are all capitals in the source, so
+            they render in sentence case. NIC: 1 section, 2 division, 3 group, 4 class, 5 sub-class;
+            the sub-class is the card's own code and title, so its row is left out. Other
+            classifiers keep their definition: EMDN's hierarchy is text, not levels. -#}
+            {%- set trees = {
+            'CN': {'labels': {1: 'Section ', 2: 'Chapter '}, 'sentence_case_below': 3, 'indent_below': 3,
+            'show_leaf': true},
+            'NIC': {'labels': {1: 'Section ', 2: 'Division '}, 'sentence_case_below': 0, 'indent_below': 0,
+            'show_leaf': false},
+            } -%}
+            {%- set tree = trees.get(classifier_type) -%}
+            {%- set hierarchy = result.payload.get('hierarchy') -%}
+            {%- set raw_hierarchy = hierarchy if tree and hierarchy is sequence and hierarchy is not string else [] -%}
+            {%- set levels = raw_hierarchy if tree and tree.show_leaf else raw_hierarchy[:-1] -%}
+            {% if levels %}
             {#- Literal classes, so Tailwind generates them; CN goes 8 levels below a heading. -#}
             {%- set indents = ['', 'pl-0', 'pl-4', 'pl-8', 'pl-12', 'pl-16', 'pl-20', 'pl-24', 'pl-28'] -%}
             <ol class="text-gray-600 mt-1" aria-label="Hierarchy" data-hierarchy>
-                {% for level in result.payload.hierarchy %}
-                {%- set depth = [level.level - 3, 0] | max -%}
+                {% for level in levels %}
+                {%- set depth = [level.level - tree.indent_below, 0] | max if tree.indent_below else 0 -%}
                 <li class="flex gap-3">
-                    <span class="w-28 shrink-0 tabular-nums">{{ labels.get(level.level, '') }}{{ level.code | e
+                    <span class="w-28 shrink-0 tabular-nums">{{ tree.labels.get(level.level, '') }}{{ level.code | e
                         }}</span>
                     <span class="flex gap-1.5 {{ indents[[depth, indents | length - 1] | min] }}">
                         {%- if depth %}<span aria-hidden="true" class="shrink-0 text-gray-400">–</span>{% endif -%}
-                        <span>{{ (level.title | capitalize if level.level < 3 else level.title) | format_comparisons | e
-                                }}</span>
+                        <span>{{ (level.title | capitalize if level.level < tree.sentence_case_below else level.title) |
+                                format_comparisons | e }}</span>
                         </span>
                 </li>
                 {% endfor %}

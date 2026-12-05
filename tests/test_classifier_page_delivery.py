@@ -128,6 +128,16 @@ class UrlPolicyMatrixTests(unittest.TestCase):
             "UNSPSC codes for 'Industrial Pump'",
         )
 
+    def test_nic_lookup_title_names_country(self) -> None:
+        self.assertEqual(
+            build_fragment_page_title("NIC", "papad manufacturing"),
+            "NIC code for 'Papad Manufacturing' (India)",
+        )
+        self.assertEqual(
+            build_fragment_page_title("nic", "papad manufacturing"),
+            "NIC code for 'Papad Manufacturing' (India)",
+        )
+
     def test_decode_search_query_replaces_separators(self) -> None:
         self.assertEqual(
             decode_search_query("property_management"), "property management"

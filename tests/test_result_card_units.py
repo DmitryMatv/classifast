@@ -5,11 +5,11 @@ from types import SimpleNamespace
 from app.dependencies import templates
 
 
-def _render_card(payload: dict) -> str:
+def _render_card(payload: dict, classifier_type: str = "CN") -> str:
     return templates.env.get_template("results.html").render(
-        request=SimpleNamespace(url=SimpleNamespace(path="/cn")),
+        request=SimpleNamespace(url=SimpleNamespace(path=f"/{classifier_type}/")),
         query="lithium cell",
-        classifier_type="CN",
+        classifier_type=classifier_type,
         results_for_query=[{"payload": payload, "score": 0.91}],
         total_request_time=0.5,
     )
@@ -118,6 +118,113 @@ class ResultCardHierarchyTests(unittest.TestCase):
             'data-definition="Wood in the rough &gt; Other, of tropical wood &gt; Dark red meranti"',
             html,
         )
+
+    def test_nic_card_labels_divisions_and_leaves_out_its_own_sub_class(self) -> None:
+        html = _render_card(
+            {
+                "original_id": "108001",
+                "class_name": "Manufacture of cattle feed",
+                "definition": "Manufacture of food products > Manufacture of prepared animal feeds",
+                "hierarchy": [
+                    {"level": 1, "code": "C", "title": "Manufacturing"},
+                    {"level": 2, "code": "10", "title": "Manufacture of food products"},
+                    {
+                        "level": 3,
+                        "code": "108",
+                        "title": "Manufacture of prepared animal feeds",
+                    },
+                    {
+                        "level": 4,
+                        "code": "1080",
+                        "title": "Manufacture of prepared animal feeds",
+                    },
+                    {
+                        "level": 5,
+                        "code": "108001",
+                        "title": "Manufacture of cattle feed",
+                    },
+                ],
+            },
+            classifier_type="NIC",
+        )
+
+        tree = re.search(r"<ol[^>]*>(.*?)</ol>", html, re.DOTALL).group(1)
+        rows = [
+            self._text(item)
+            for item in re.findall(r"<li[^>]*>(.*?)</li>", tree, re.DOTALL)
+        ]
+        self.assertEqual(
+            rows,
+            [
+                "Section C Manufacturing",
+                "Division 10 Manufacture of food products",
+                "108 Manufacture of prepared animal feeds",
+                "1080 Manufacture of prepared animal feeds",
+            ],
+        )
+        self.assertNotIn("–", tree)
+
+    def test_nic_five_digit_code_has_no_spacers_and_six_digit_keeps_pairs(
+        self,
+    ) -> None:
+        html_2008 = _render_card(
+            {
+                "original_id": "62011",
+                "class_name": "Writing, modifying, testing of computer program",
+                "definition": "Computer programming, consultancy and related activities",
+            },
+            classifier_type="NIC",
+        )
+        self.assertNotIn("code-spacer-halves", html_2008)
+        self.assertIn('data-copy-original-id="62011"', html_2008)
+
+        html_2025 = _render_card(
+            {
+                "original_id": "108001",
+                "class_name": "Manufacture of cattle feed",
+                "definition": "Manufacture of food products > Manufacture of prepared animal feeds",
+            },
+            classifier_type="NIC",
+        )
+        self.assertEqual(html_2025.count("code-spacer-halves"), 2)
+
+    def test_nic_single_level_hierarchy_falls_back_to_definition(self) -> None:
+        html = _render_card(
+            {
+                "original_id": "62011",
+                "class_name": "Writing, modifying, testing of computer program",
+                "definition": "Computer programming, consultancy and related activities",
+                "hierarchy": [
+                    {
+                        "level": 5,
+                        "code": "62011",
+                        "title": "Writing, modifying, testing of computer program",
+                    }
+                ],
+            },
+            classifier_type="NIC",
+        )
+
+        self.assertNotIn("data-hierarchy", html)
+        self.assertIn("Computer programming, consultancy and related activities", html)
+
+    def test_emdn_card_shows_its_definition_although_its_hierarchy_is_text(
+        self,
+    ) -> None:
+        # EMDN stores its hierarchy as "Category: ...\nLevel 2: ..." text; the tree
+        # once iterated it and failed every EMDN results fragment.
+        html = _render_card(
+            {
+                "original_id": "A01030102",
+                "class_name": "EPIDURAL ANAESTHESIA NEEDLES AND KITS",
+                "definition": "NEEDLES > ANAESTHESIA NEEDLES AND KITS",
+                "hierarchy": "Category: DEVICES FOR ADMINISTRATION\nLevel 2: NEEDLES",
+            },
+            classifier_type="EMDN",
+        )
+
+        self.assertNotIn("data-hierarchy", html)
+        self.assertIn("NEEDLES &gt; ANAESTHESIA NEEDLES AND KITS", html)
 
     def test_card_without_a_hierarchy_shows_the_definition(self) -> None:
         html = _render_card(

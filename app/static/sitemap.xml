@@ -56,6 +56,10 @@
         <priority>0.8</priority>
     </url>
     <url>
+        <loc>https://classifast.com/NIC/</loc>
+        <priority>0.8</priority>
+    </url>
+    <url>
         <loc>https://classifast.com/HTS/</loc>
         <priority>0.8</priority>
     </url>
@@ -12722,6 +12726,103 @@
     </url>
     <url>
         <loc>https://classifast.com/NACE/household_employer/</loc>
+        <priority>0.64</priority>
+    </url>
+    <!-- NIC common queries -->
+    <url>
+        <loc>https://classifast.com/NIC/pharmacy/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/software_development/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/construction/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/retail/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/restaurant/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/dairy_farming/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/garment_manufacturing/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/IT_services/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/basmati_rice_farming/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/tea_plantation/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/papad_manufacturing/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/handloom_weaving/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/gold_jewellery_manufacturing/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/ayurvedic_medicine_manufacturing/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/kirana_store/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/mobile_phone_repair/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/call_centre/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/hotel/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/poultry_farming/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/solar_power_plant/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/truck_transport/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/coaching_centre/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/chartered_accountant/</loc>
+        <priority>0.64</priority>
+    </url>
+    <url>
+        <loc>https://classifast.com/NIC/real_estate_agent/</loc>
         <priority>0.64</priority>
     </url>
     <!-- CPV common queries -->
