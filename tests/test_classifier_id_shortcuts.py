@@ -245,7 +245,7 @@ class PartialOriginalIdSearchTests(unittest.TestCase):
 
         self.assertEqual(sorted(result["id"] for result in results), ["p1", "p2"])
 
-    def test_results_rank_prefix_matches_first_then_shallower_codes(self) -> None:
+    def test_results_rank_prefix_matches_first_then_ascending_codes(self) -> None:
         client = SimpleNamespace(
             scroll=lambda **kwargs: (
                 [
@@ -264,6 +264,29 @@ class PartialOriginalIdSearchTests(unittest.TestCase):
         self.assertEqual(
             [result["id"] for result in results],
             ["family", "sibling-class", "class", "commodity", "suffix"],
+        )
+
+    def test_same_length_codes_rank_in_ascending_order(self) -> None:
+        # Stripping trailing zeros must not reorder equal-depth codes: CN
+        # 01013000 normalizes shorter than 01012100 yet sorts after it.
+        client = SimpleNamespace(
+            scroll=lambda **kwargs: (
+                [
+                    self._point("0101 90 00", "01019000"),
+                    self._point("0101 30 00", "01013000"),
+                    self._point("0101 29 90", "01012990"),
+                    self._point("0101 21 00", "01012100"),
+                    self._point("0101 29 10", "01012910"),
+                ],
+                None,
+            )
+        )
+
+        results = perform_partial_id_search(client, "products", "101")
+
+        self.assertEqual(
+            [result["id"] for result in results],
+            ["0101 21 00", "0101 29 10", "0101 29 90", "0101 30 00", "0101 90 00"],
         )
 
     def test_malformed_normalized_payload_does_not_drop_later_matches(self) -> None:
@@ -353,6 +376,13 @@ class ExactOriginalIdSearchTests(unittest.TestCase):
         self.assertEqual(exact, [])
         self.assertEqual([r["id"] for r in same_node], ["segment"])
         self.assertEqual([r["score"] for r in same_node], [0.9])
+
+    def test_same_node_matches_come_in_ascending_code_order(self) -> None:
+        client = self._client({"padded": "43000000", "short": "4300"}, {})
+
+        _, same_node = perform_exact_id_search(client, "products", "43")
+
+        self.assertEqual([r["id"] for r in same_node], ["short", "padded"])
 
     def test_dropped_leading_zero_is_same_node(self) -> None:
         client = self._client({"heading": "0101"}, {})

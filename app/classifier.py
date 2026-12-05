@@ -412,7 +412,17 @@ def perform_exact_id_search(
             and len(compact_id) - len(stored_core) >= query_leading_zeros
         ):
             same_node_results.append(_point_result(point, 0.90))
-    return exact_results, same_node_results
+    # Matches share one score; show them in ascending code order.
+    return _by_code(exact_results), _by_code(same_node_results)
+
+
+def _by_code(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(
+        results,
+        key=lambda result: compact_original_id(
+            (result["payload"] or {}).get(ORIGINAL_ID_FIELD, "")
+        ),
+    )
 
 
 def perform_partial_id_search(
@@ -431,7 +441,7 @@ def perform_partial_id_search(
 
     Returns:
         Partial match results with score=0.90, prefix matches before
-        suffix matches, shallower codes first
+        suffix matches, each in ascending code order
     """
     try:
         partial_filter = models.Filter(
@@ -474,13 +484,10 @@ def perform_partial_id_search(
                 is_prefix = normalized_original_id.startswith(normalized_query)
                 if is_prefix or normalized_original_id.endswith(normalized_query):
                     # Qdrant filters return arbitrary order: rank hierarchy
-                    # (prefix) matches first, then shallower codes first.
-                    depth_key = (
-                        not is_prefix,
-                        len(normalized_original_id),
-                        normalized_original_id,
-                    )
-                    partial_results.append((depth_key, _point_result(point, 0.90)))
+                    # (prefix) matches first, then ascending codes, which
+                    # puts each zero-padded parent before its children.
+                    order_key = (not is_prefix, compact_original_id(original_id_value))
+                    partial_results.append((order_key, _point_result(point, 0.90)))
                     seen_ids.add(point.id)
 
         partial_results.sort(key=lambda item: item[0])

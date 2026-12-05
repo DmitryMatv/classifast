@@ -102,8 +102,8 @@ else result.payload.original_id %}
             {% endif %}
             {% if result.payload.hierarchy %}
             {#- CN's hierarchy, stored as the nomenclature's raw levels: 1 section, 2 chapter,
-            3 heading, then one level per official dash. One size throughout; the indent and
-            its dash mark depth, and the chapter is darker. Sections and
+            3 heading, then one level per official dash. One size and color throughout; the indent and
+            its dash mark depth. Sections and
             chapters are all capitals in the source, so they render in sentence case. -#}
             {%- set labels = {1: 'Section ', 2: 'Chapter '} -%}
             {#- Literal classes, so Tailwind generates them; CN goes 8 levels below a heading. -#}
@@ -111,7 +111,7 @@ else result.payload.original_id %}
             <ol class="text-gray-600 mt-1" aria-label="Hierarchy" data-hierarchy>
                 {% for level in result.payload.hierarchy %}
                 {%- set depth = [level.level - 3, 0] | max -%}
-                <li class="flex gap-3{{ ' text-gray-800' if level.level == 2 }}">
+                <li class="flex gap-3">
                     <span class="w-28 shrink-0 tabular-nums">{{ labels.get(level.level, '') }}{{ level.code | e
                         }}</span>
                     <span class="flex gap-1.5 {{ indents[[depth, indents | length - 1] | min] }}">
