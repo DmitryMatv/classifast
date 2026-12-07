@@ -1,3 +1,4 @@
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -8,6 +9,8 @@ from app.reranker import (
     OpenRouterReranker,
     RerankerResponseError,
 )
+
+REAL_SLEEP = time.sleep
 
 
 class OpenRouterRerankerTests(unittest.TestCase):
@@ -148,7 +151,7 @@ class OpenRouterRerankerTests(unittest.TestCase):
             api_key="test-token", model_name="model", client=client
         )
 
-        with patch("app.reranker.tenacity.nap.sleep"):
+        with patch("tenacity.nap.time.sleep"):
             self.assertEqual(reranker.rerank("query", ["document"]), [0.6])
 
         self.assertEqual(client.post.call_count, 2)
@@ -217,7 +220,7 @@ class OpenRouterRerankerTests(unittest.TestCase):
             api_key="test-token", model_name="model", client=client
         )
 
-        with patch("app.reranker.tenacity.nap.sleep"):
+        with patch("tenacity.nap.time.sleep"):
             scores = reranker.rerank("query", ["document"], timeout_seconds=8.0)
 
         self.assertEqual(scores, [0.6])
@@ -248,8 +251,6 @@ class OpenRouterRerankerTests(unittest.TestCase):
         self.assertEqual(client.post.call_args.kwargs["timeout"], 0.1)
 
     def test_budgeted_retry_timeout_shrinks_to_remaining_budget(self) -> None:
-        import time as real_time
-
         request = httpx.Request("POST", OPENROUTER_RERANK_URL)
         unavailable = httpx.Response(503, request=request)
         recovered = Mock()
@@ -262,7 +263,7 @@ class OpenRouterRerankerTests(unittest.TestCase):
         def post(*args, **kwargs):
             timeouts.append(kwargs["timeout"])
             if len(timeouts) == 1:
-                real_time.sleep(0.15)
+                REAL_SLEEP(0.15)
                 raise httpx.HTTPStatusError(
                     "unavailable", request=request, response=unavailable
                 )
@@ -277,14 +278,43 @@ class OpenRouterRerankerTests(unittest.TestCase):
             timeout_seconds=30.0,
         )
 
-        with patch("app.reranker.tenacity.nap.sleep"):
+        with patch("tenacity.nap.time.sleep"):
             scores = reranker.rerank("query", ["document"], timeout_seconds=2.0)
 
         self.assertEqual(scores, [0.6])
         self.assertEqual(len(timeouts), 2)
         self.assertEqual(timeouts[0], 2.0)
         self.assertLess(timeouts[1], 1.9)
-        self.assertGreaterEqual(timeouts[1], 0.1)
+        self.assertGreater(timeouts[1], 1.0)
+
+    def test_budgeted_retry_wait_is_capped_by_remaining_budget(self) -> None:
+        request = httpx.Request("POST", OPENROUTER_RERANK_URL)
+        unavailable = httpx.Response(503, request=request)
+        recovered = Mock()
+        recovered.raise_for_status.return_value = None
+        recovered.json.return_value = {
+            "results": [{"index": 0, "relevance_score": 0.6}]
+        }
+        client = Mock()
+        client.post.side_effect = [
+            httpx.HTTPStatusError("unavailable", request=request, response=unavailable),
+            recovered,
+        ]
+        reranker = OpenRouterReranker(
+            api_key="test-token",
+            model_name="model",
+            client=client,
+            timeout_seconds=30.0,
+        )
+
+        with patch("tenacity.nap.time.sleep") as sleep_mock:
+            scores = reranker.rerank("query", ["document"], timeout_seconds=0.5)
+
+        self.assertEqual(scores, [0.6])
+        sleep_mock.assert_called_once()
+        sleep_seconds = sleep_mock.call_args.args[0]
+        self.assertGreaterEqual(sleep_seconds, 0.0)
+        self.assertLessEqual(sleep_seconds, 0.4)
 
 
 if __name__ == "__main__":

@@ -339,6 +339,8 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('id="desktop-auth-container"', response.text)
         self.assertIn('data-auth-slot="mobile"', response.text)
         self.assertIn('id="mobile-auth-container"', response.text)
+        self.assertIn('aria-describedby="description-help"', response.text)
+        self.assertIn('id="description-help"', response.text)
 
     async def test_search_page_gates_initial_loader_on_auth_ready(self):
         transport = httpx.ASGITransport(app=self.app)

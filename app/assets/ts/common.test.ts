@@ -679,6 +679,27 @@ describe("common.ts", () => {
     expect(desktopTriggerClasses).toContain("focus-visible:ring-0");
     expect(desktopTriggerClasses).not.toContain("focus-visible:ring-2");
     expect(desktopTriggerClasses).not.toContain("ring-offset");
+    expect(desktopOptions?.appearance?.elements?.userButtonPopoverRootBox).toBe(
+      "z-[80]",
+    );
+    expect(desktopOptions?.appearance?.elements?.userButtonPopoverCard).toBe(
+      "z-[80]",
+    );
+  });
+
+  it("renders mobile auth controls without trailing bottom margin or conflicting display classes", async () => {
+    document.body.innerHTML = `
+      <div id="desktop-auth-container"></div>
+      <div id="mobile-auth-container"></div>
+    `;
+
+    await import("./common");
+    await flushAsyncWork();
+
+    const mobileSignIn = document.getElementById("clerk-sign-in-button-mobile");
+    const mobileSignUp = document.getElementById("clerk-sign-up-button-mobile");
+    expect(mobileSignIn?.classList.contains("mb-2")).toBe(true);
+    expect(mobileSignUp?.classList.contains("mb-2")).toBe(false);
   });
 
   it("dispatches htmx:authReady when Clerk falls back", async () => {
@@ -697,6 +718,15 @@ describe("common.ts", () => {
     expect(authReadyListener).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain("Sign In");
     expect(document.body.textContent).toContain("Sign Up");
+
+    const mobileLinks = document.querySelectorAll<HTMLAnchorElement>(
+      "#mobile-auth-container a",
+    );
+    expect(mobileLinks).toHaveLength(2);
+    expect(mobileLinks[0]?.classList.contains("mb-2")).toBe(true);
+    expect(mobileLinks[0]?.classList.contains("block")).toBe(false);
+    expect(mobileLinks[1]?.classList.contains("mb-2")).toBe(false);
+    expect(mobileLinks[1]?.classList.contains("block")).toBe(false);
   });
 
   it("falls back when Clerk.load hangs and still signals auth ready once", async () => {

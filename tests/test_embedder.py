@@ -226,7 +226,21 @@ class OpenRouterEmbedderTests(unittest.TestCase):
         self.assertEqual(len(timeouts), 2)
         self.assertEqual(timeouts[0], 2.0)
         self.assertLess(timeouts[1], 1.9)
-        self.assertGreaterEqual(timeouts[1], 0.1)
+        self.assertGreater(timeouts[1], 1.0)
+
+    def test_retry_wait_is_capped_by_remaining_budget(self) -> None:
+        handler = RecordingHandler(httpx.Response(503), ok([0.5]))
+
+        with patch("tenacity.nap.time.sleep") as sleep_mock:
+            vector = embedder_for(handler, timeout_seconds=20.0).embed(
+                "pump", model=MODEL, max_seconds=0.5
+            )
+
+        self.assertEqual(vector, [0.5])
+        sleep_mock.assert_called_once()
+        sleep_seconds = sleep_mock.call_args.args[0]
+        self.assertGreaterEqual(sleep_seconds, 0.0)
+        self.assertLessEqual(sleep_seconds, 0.4)
 
 
 if __name__ == "__main__":

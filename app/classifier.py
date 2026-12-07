@@ -33,7 +33,7 @@ SEARCH_SANITIZE_PATTERN = re.compile(
 )
 WHITESPACE_PATTERN = re.compile(r"\s+")
 PURE_NUMERIC_CODE_PATTERN = re.compile(r"^[\d\s\.\-]+$")
-REPEATED_URL_ENCODING_PATTERN = re.compile(r"(?:%25){3,}")
+REPEATED_URL_ENCODING_PATTERN = re.compile(r"(?:%25){3,}|%25(?:25){2,}")
 HEX_SEQUENCE_PATTERN = re.compile(
     r"(?<![0-9A-Za-z])(?:0[xX])?(?=[0-9A-Fa-f]*[A-Fa-f])(?=[0-9A-Fa-f]*\d)[0-9A-Fa-f]{4,}(?![0-9A-Za-z])"
 )

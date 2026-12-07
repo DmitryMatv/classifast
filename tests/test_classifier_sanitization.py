@@ -56,6 +56,7 @@ class SanitizeQueryTextTests(unittest.TestCase):
             "beef 2",
             "decaf 1",
             "face 3d",
+            "25% off",
             "discount %25%25 off",
         ):
             with self.subTest(query=query):
@@ -70,11 +71,13 @@ class SanitizeQueryTextTests(unittest.TestCase):
         self.assertEqual(sanitize_query_text(spec), spec)
 
     def test_rejects_suspicious_percent_encoding_pattern(self) -> None:
-        with self.assertRaises(HTTPException) as ctx:
-            sanitize_query_text("foo%25%25%25bar")
+        for query in ("foo%25%25%25bar", "foo%252525bar", "foo%25252520bar"):
+            with self.subTest(query=query):
+                with self.assertRaises(HTTPException) as ctx:
+                    sanitize_query_text(query)
 
-        self.assertEqual(ctx.exception.status_code, 400)
-        self.assertIn("suspicious URL encoding patterns", ctx.exception.detail)
+                self.assertEqual(ctx.exception.status_code, 400)
+                self.assertIn("suspicious URL encoding patterns", ctx.exception.detail)
 
     def test_rejects_repeated_mixed_hex_sequences(self) -> None:
         query = " ".join(

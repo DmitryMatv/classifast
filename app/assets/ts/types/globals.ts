@@ -110,6 +110,8 @@ declare global {
       elements?: {
         userButtonAvatarBox?: string;
         userButtonBox?: string;
+        userButtonPopoverCard?: string;
+        userButtonPopoverRootBox?: string;
         userButtonTrigger?: string;
       };
     };

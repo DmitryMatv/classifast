@@ -4,6 +4,7 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 import redis.asyncio as redis
 
 from app import usage_tracker
@@ -22,6 +23,7 @@ from app.usage_tracker import (
     TierResolution,
     UsageStatus,
     check_usage,
+    fetch_clerk_user_tier,
     get_cached_user_tier,
     get_client_ip,
     get_or_create_tracking_id,
@@ -1090,6 +1092,90 @@ class UsageTrackerAsyncTests(unittest.IsolatedAsyncioTestCase):
                     str(caught.exception), "Usage tracking is temporarily unavailable"
                 )
                 self.assertIs(caught.exception.__cause__, cause)
+
+    async def test_fetch_clerk_user_tier_uses_pooled_client_and_latest_api_version(
+        self,
+    ) -> None:
+        captured: dict[str, object] = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            captured["url"] = str(request.url)
+            captured["auth"] = request.headers["authorization"]
+            captured["version"] = request.headers["clerk-api-version"]
+            captured["timeout"] = request.extensions["timeout"]["read"]
+            return httpx.Response(200, json={"public_metadata": {"tier": "pro"}})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with (
+                patch.dict("os.environ", {"CLERK_SECRET_KEY": "sk_test"}),
+                patch(
+                    "app.usage_tracker.get_clerk_http_client",
+                    return_value=client,
+                ),
+            ):
+                resolution = await fetch_clerk_user_tier("user-123")
+
+        self.assertEqual(resolution, TierResolution(status="confirmed_pro", tier="pro"))
+        self.assertEqual(captured["url"], "https://api.clerk.com/v1/users/user-123")
+        self.assertEqual(captured["auth"], "Bearer sk_test")
+        self.assertEqual(captured["version"], "2026-08-20")
+        self.assertEqual(captured["timeout"], 5.0)
+
+    async def test_fetch_clerk_user_tier_handles_null_metadata_and_error_responses(
+        self,
+    ) -> None:
+        cases = [
+            (
+                httpx.Response(200, json={"public_metadata": None}),
+                TierResolution(status="confirmed_non_pro"),
+            ),
+            (
+                httpx.Response(200, json={"public_metadata": {"tier": "free"}}),
+                TierResolution(status="confirmed_non_pro", tier="free"),
+            ),
+            (
+                httpx.Response(404, json={"errors": []}),
+                TierResolution(status="explicit_negative"),
+            ),
+            (
+                httpx.Response(503, json={"errors": []}),
+                TierResolution(status="transient_unavailable"),
+            ),
+        ]
+
+        for response, expected in cases:
+            with self.subTest(status=response.status_code, body=response.text):
+                async with httpx.AsyncClient(
+                    transport=httpx.MockTransport(lambda _request, resp=response: resp)
+                ) as client:
+                    with (
+                        patch.dict("os.environ", {"CLERK_SECRET_KEY": "sk_test"}),
+                        patch(
+                            "app.usage_tracker.get_clerk_http_client",
+                            return_value=client,
+                        ),
+                    ):
+                        resolution = await fetch_clerk_user_tier("user-123")
+
+                self.assertEqual(resolution, expected)
+
+    async def test_fetch_clerk_user_tier_maps_timeout_to_transient_unavailable(
+        self,
+    ) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("timed out", request=request)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with (
+                patch.dict("os.environ", {"CLERK_SECRET_KEY": "sk_test"}),
+                patch(
+                    "app.usage_tracker.get_clerk_http_client",
+                    return_value=client,
+                ),
+            ):
+                resolution = await fetch_clerk_user_tier("user-123")
+
+        self.assertEqual(resolution, TierResolution(status="transient_unavailable"))
 
 
 if __name__ == "__main__":

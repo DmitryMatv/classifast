@@ -246,7 +246,12 @@ async def fetch_clerk_user_tier(user_id: str) -> TierResolution:
 
         if response.status_code == 200:
             data = response.json()
-            tier = data.get("public_metadata", {}).get("tier")
+            public_metadata = data.get("public_metadata")
+            tier = (
+                public_metadata.get("tier")
+                if isinstance(public_metadata, dict)
+                else None
+            )
             if tier == "pro":
                 return TierResolution(status="confirmed_pro", tier="pro")
             if isinstance(tier, str) and tier:
