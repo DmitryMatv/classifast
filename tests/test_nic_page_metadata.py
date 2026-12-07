@@ -32,10 +32,7 @@ def _empty_result(version: str = "NIC 2008") -> dict:
     version_config = CLASSIFIER_CONFIG["NIC"]["versions"][version]
     return {
         "results": [],
-        "version_config": {
-            "base_url": version_config.get("base_url", ""),
-            "tooltip": version_config.get("tooltip", ""),
-        },
+        "version_config": dict(version_config),
         "version_name": version,
         "collection_name": version_config["collection_name"],
         "query": "test query",
@@ -162,11 +159,41 @@ class NicPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         options = re.findall(r'<option value="([^"]+)"\s*(selected)?', picker)
         self.assertEqual(options, [("NIC 2008", "selected"), ("NIC 2025", "")])
 
-    async def test_fragment_sets_oob_title_and_renders_edition_tooltip(self) -> None:
+    async def test_base_page_displays_mospi_and_data_for_development_logos(
+        self,
+    ) -> None:
         transport = httpx.ASGITransport(app=_build_test_app())
-        for version, code in (("NIC 2008", "10799"), ("NIC 2025", "107909")):
+        with patch(
+            "app.classification_service.perform_classification",
+            return_value=_empty_result(),
+        ):
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://test"
+            ) as client:
+                page = await client.get("/NIC/")
+                emblem = await client.get("/static/images/cats-150.jpg")
+                badge = await client.get("/static/images/image001A5QD.png")
+
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('data-classifier-logo="true"', page.text)
+        self.assertIn('src="http://test/static/images/cats-150.jpg"', page.text)
+        self.assertIn('src="http://test/static/images/image001A5QD.png"', page.text)
+        self.assertEqual(emblem.status_code, 200)
+        self.assertEqual(badge.status_code, 200)
+
+    async def test_fragment_sets_oob_title_and_renders_edition_tooltip_and_links(
+        self,
+    ) -> None:
+        transport = httpx.ASGITransport(app=_build_test_app())
+        cases = (
+            ("NIC 2008", "10799", "https://www.mospi.gov.in/new-nic-2008-codefinder"),
+            ("NIC 2025", "107909", "https://www.mospi.gov.in/CODEFINDER2025"),
+        )
+        for version, code, expected_url in cases:
             with self.subTest(version=version):
                 version_config = CLASSIFIER_CONFIG["NIC"]["versions"][version]
+                self.assertEqual(version_config["base_url"], expected_url)
+                self.assertFalse(version_config["append_code_to_url"])
                 result = {
                     "results": [
                         {
@@ -178,10 +205,7 @@ class NicPageMetadataTests(unittest.IsolatedAsyncioTestCase):
                             },
                         }
                     ],
-                    "version_config": {
-                        "base_url": "",
-                        "tooltip": version_config.get("tooltip", ""),
-                    },
+                    "version_config": dict(version_config),
                     "version_name": version,
                     "collection_name": version_config["collection_name"],
                     "query": "papad manufacturing",
@@ -223,3 +247,6 @@ class NicPageMetadataTests(unittest.IsolatedAsyncioTestCase):
                     response.text,
                 )
                 self.assertIn(version_config["tooltip"], html.unescape(response.text))
+                self.assertIn(f'href="{expected_url}"', response.text)
+                self.assertIn(f'data-url="{expected_url}"', response.text)
+                self.assertNotIn(f"{expected_url}{code}", response.text)

@@ -816,6 +816,16 @@
                 <img src="{{ url_for('static', path='images/hts-logo.jpg') }}" alt="HTS classification standard logo"
                     data-classifier-logo="true"
                     class="hidden lg:block pointer-events-none absolute right-8 top-0 h-24 w-auto" fetchpriority="high">
+                {% elif classifier_type == 'NIC' %}
+                <div data-classifier-logo="true"
+                    class="hidden lg:flex items-center gap-3 pointer-events-none absolute right-8 top-0">
+                    <img src="{{ url_for('static', path='images/cats-150.jpg') }}"
+                        alt="Ministry of Statistics and Programme Implementation, Government of India logo"
+                        class="h-28 w-auto" fetchpriority="high">
+                    <span aria-hidden="true" class="h-16 w-px bg-gray-200"></span>
+                    <img src="{{ url_for('static', path='images/image001A5QD.png') }}"
+                        alt="MoSPI Data for Development logo" class="h-28 w-auto" fetchpriority="high">
+                </div>
                 {% endif %}
             </div>
 
@@ -907,13 +917,15 @@
             {% elif classifier_type == 'NIC' %}
             <div class="text-gray-800" aria-label="NIC resources">
                 <div class="flex flex-wrap items-center gap-x-3">
-                    <a href="https://www.mospi.gov.in/classification/national-industrial-classification"
+                    <a href="https://www.mospi.gov.in/"
                         class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
-                        target="_blank" rel="noopener noreferrer">MoSPI{{ external_link_icon() }}</a>
+                        target="_blank" rel="noopener noreferrer">MoSPI{{ external_link_icon() }}
+                    </a>
                     <a href="https://unstats.un.org/unsd/classifications/Econ"
                         class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
                         target="_blank" rel="noopener noreferrer">ISIC (UN Statistics Division){{ external_link_icon()
-                        }}</a>
+                        }}
+                    </a>
                 </div>
             </div>
             {% elif classifier_type == 'ETIM' %}

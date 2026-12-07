@@ -379,10 +379,14 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
         "versions": {
             "NIC 2008": {
                 "collection_name": "NIC_2008_Qwen3-8B_v1",
+                "base_url": "https://www.mospi.gov.in/new-nic-2008-codefinder",
+                "append_code_to_url": False,
                 "tooltip": "NIC 2008 five-digit codes, used by company (MCA) and MSME (Udyam) registration forms.",
             },
             "NIC 2025": {
                 "collection_name": "NIC_2025_Qwen3-8B_v1",
+                "base_url": "https://www.mospi.gov.in/CODEFINDER2025",
+                "append_code_to_url": False,
                 "tooltip": "NIC 2025 six-digit codes, India's current statistical standard. Check that your form accepts them before you use one.",
             },
         },
