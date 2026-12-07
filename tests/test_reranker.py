@@ -247,6 +247,45 @@ class OpenRouterRerankerTests(unittest.TestCase):
 
         self.assertEqual(client.post.call_args.kwargs["timeout"], 0.1)
 
+    def test_budgeted_retry_timeout_shrinks_to_remaining_budget(self) -> None:
+        import time as real_time
+
+        request = httpx.Request("POST", OPENROUTER_RERANK_URL)
+        unavailable = httpx.Response(503, request=request)
+        recovered = Mock()
+        recovered.raise_for_status.return_value = None
+        recovered.json.return_value = {
+            "results": [{"index": 0, "relevance_score": 0.6}]
+        }
+        timeouts: list[float] = []
+
+        def post(*args, **kwargs):
+            timeouts.append(kwargs["timeout"])
+            if len(timeouts) == 1:
+                real_time.sleep(0.15)
+                raise httpx.HTTPStatusError(
+                    "unavailable", request=request, response=unavailable
+                )
+            return recovered
+
+        client = Mock()
+        client.post.side_effect = post
+        reranker = OpenRouterReranker(
+            api_key="test-token",
+            model_name="model",
+            client=client,
+            timeout_seconds=30.0,
+        )
+
+        with patch("app.reranker.tenacity.nap.sleep"):
+            scores = reranker.rerank("query", ["document"], timeout_seconds=2.0)
+
+        self.assertEqual(scores, [0.6])
+        self.assertEqual(len(timeouts), 2)
+        self.assertEqual(timeouts[0], 2.0)
+        self.assertLess(timeouts[1], 1.9)
+        self.assertGreaterEqual(timeouts[1], 0.1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -159,25 +159,22 @@ class ClerkAuthTests(unittest.IsolatedAsyncioTestCase):
             503,
             request=httpx.Request("GET", "https://api.clerk.com/v1/sessions/sess_123"),
         )
+        captured_headers: dict[str, str] = {}
 
         class DummyClient:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, exc_type, exc, tb):
-                return False
-
             async def get(self, *args, **kwargs):
+                captured_headers.update(kwargs.get("headers", {}))
                 return response
 
         with (
             patch("app.clerk_auth.CLERK_SECRET_KEY", "sk_test"),
-            patch("app.clerk_auth.httpx.AsyncClient", return_value=DummyClient()),
+            patch("app.clerk_auth.get_clerk_http_client", return_value=DummyClient()),
         ):
             with self.assertRaises(ClerkInfrastructureError) as ctx:
                 await verify_clerk_session_active("sess_123")
 
         self.assertEqual(ctx.exception.detail, "Auth service unavailable now")
+        self.assertEqual(captured_headers["Clerk-API-Version"], "2026-08-20")
 
     async def test_verify_clerk_session_active_maps_429_to_infrastructure_error(
         self,
@@ -188,18 +185,12 @@ class ClerkAuthTests(unittest.IsolatedAsyncioTestCase):
         )
 
         class DummyClient:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, exc_type, exc, tb):
-                return False
-
             async def get(self, *args, **kwargs):
                 return response
 
         with (
             patch("app.clerk_auth.CLERK_SECRET_KEY", "sk_test"),
-            patch("app.clerk_auth.httpx.AsyncClient", return_value=DummyClient()),
+            patch("app.clerk_auth.get_clerk_http_client", return_value=DummyClient()),
         ):
             with self.assertRaises(ClerkInfrastructureError):
                 await verify_clerk_session_active("sess_123")
@@ -210,18 +201,12 @@ class ClerkAuthTests(unittest.IsolatedAsyncioTestCase):
         request = httpx.Request("GET", "https://api.clerk.com/v1/sessions/sess_123")
 
         class DummyClient:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, exc_type, exc, tb):
-                return False
-
             async def get(self, *args, **kwargs):
                 raise httpx.ConnectError("boom", request=request)
 
         with (
             patch("app.clerk_auth.CLERK_SECRET_KEY", "sk_test"),
-            patch("app.clerk_auth.httpx.AsyncClient", return_value=DummyClient()),
+            patch("app.clerk_auth.get_clerk_http_client", return_value=DummyClient()),
         ):
             with self.assertRaises(ClerkInfrastructureError):
                 await verify_clerk_session_active("sess_123")
@@ -235,18 +220,12 @@ class ClerkAuthTests(unittest.IsolatedAsyncioTestCase):
         )
 
         class DummyClient:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, exc_type, exc, tb):
-                return False
-
             async def get(self, *args, **kwargs):
                 return response
 
         with (
             patch("app.clerk_auth.CLERK_SECRET_KEY", "sk_test"),
-            patch("app.clerk_auth.httpx.AsyncClient", return_value=DummyClient()),
+            patch("app.clerk_auth.get_clerk_http_client", return_value=DummyClient()),
         ):
             with self.assertRaises(ClerkAuthenticationError) as ctx:
                 await verify_clerk_session_active("sess_123")
@@ -261,23 +240,33 @@ class ClerkAuthTests(unittest.IsolatedAsyncioTestCase):
         )
 
         class DummyClient:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, exc_type, exc, tb):
-                return False
-
             async def get(self, *args, **kwargs):
                 return response
 
         with (
             patch("app.clerk_auth.CLERK_SECRET_KEY", "sk_test"),
-            patch("app.clerk_auth.httpx.AsyncClient", return_value=DummyClient()),
+            patch("app.clerk_auth.get_clerk_http_client", return_value=DummyClient()),
         ):
             with self.assertRaises(ClerkAuthenticationError) as ctx:
                 await verify_clerk_session_active("sess_123")
 
         self.assertEqual(ctx.exception.detail, "Session is not active")
+
+    async def test_shared_clerk_http_client_is_reused_and_closed(self) -> None:
+        from app.dependencies import close_clerk_http_client, get_clerk_http_client
+
+        await close_clerk_http_client()
+        first = get_clerk_http_client()
+        second = get_clerk_http_client()
+        self.assertIs(first, second)
+        self.assertFalse(first.is_closed)
+
+        await close_clerk_http_client()
+        self.assertTrue(first.is_closed)
+
+        third = get_clerk_http_client()
+        self.assertIsNot(third, first)
+        await close_clerk_http_client()
 
 
 if __name__ == "__main__":

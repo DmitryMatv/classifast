@@ -652,6 +652,10 @@
             transform: rotate(45deg) translate(-5px, -6px);
         }
 
+        .mobile-auth-section {
+            display: none;
+        }
+
         @media (max-width: 768px) {
             .desktop-nav {
                 display: none;
@@ -659,6 +663,12 @@
 
             .mobile-hidden {
                 display: none;
+            }
+
+            .mobile-auth-section {
+                display: block;
+                padding-bottom: 0.75rem;
+                border-bottom: 1px solid #e2e8f0;
             }
 
             .mobile-menu {
@@ -722,6 +732,10 @@
 
         <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
             <div class="menu-panel">
+                <section class="mobile-auth-section" data-auth-slot="mobile">
+                    <p class="menu-section-title">Account</p>
+                    <div id="mobile-auth-container"><!-- Clerk authentication will be mounted here --></div>
+                </section>
                 <section>
                     <p class="menu-section-title">Current page</p>
                     <a href="{{ url_for('show_classifier_page', classifier_type=classifier_type) }}"

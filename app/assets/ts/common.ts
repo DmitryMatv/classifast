@@ -73,13 +73,22 @@ export class MobileMenu {
       { signal: this.signal },
     );
 
-    // Close on link click
-    const links = this.menu.querySelectorAll("a");
-    links.forEach((link) => {
-      link.addEventListener("click", () => this.close(), {
-        signal: this.signal,
-      });
-    });
+    // Close on link or auth modal trigger click (delegated so dynamically
+    // rendered mobile auth controls are covered too)
+    this.menu.addEventListener(
+      "click",
+      (event) => {
+        if (!(event.target instanceof Element)) return;
+        if (
+          event.target.closest(
+            "a, #clerk-sign-in-button-mobile, #clerk-sign-up-button-mobile",
+          )
+        ) {
+          this.close();
+        }
+      },
+      { signal: this.signal },
+    );
 
     // Close on outside click
     document.addEventListener(

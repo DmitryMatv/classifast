@@ -16,6 +16,11 @@ from .clerk_auth import (
     authenticate_clerk_token_local,
     should_validate_clerk_azp,
 )
+from .dependencies import (
+    CLERK_API_BASE_URL,
+    build_clerk_api_headers,
+    get_clerk_http_client,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -224,44 +229,42 @@ async def fetch_clerk_user_tier(user_id: str) -> TierResolution:
         return TierResolution(status="explicit_negative")
 
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            api_start = time.perf_counter()
-            response = await client.get(
-                f"https://api.clerk.com/v1/users/{user_id}",
-                headers={
-                    "Authorization": f"Bearer {clerk_secret}",
-                    "Clerk-API-Version": "2025-11-10",
-                },
-            )
-            api_duration = time.perf_counter() - api_start
-            logger.debug(
-                "Clerk API tier check: %.3fs, user_id=%s, status=%d",
-                api_duration,
-                user_id,
-                response.status_code,
-            )
+        client = get_clerk_http_client()
+        api_start = time.perf_counter()
+        response = await client.get(
+            f"{CLERK_API_BASE_URL}/users/{user_id}",
+            headers=build_clerk_api_headers(clerk_secret),
+            timeout=5.0,
+        )
+        api_duration = time.perf_counter() - api_start
+        logger.debug(
+            "Clerk API tier check: %.3fs, user_id=%s, status=%d",
+            api_duration,
+            user_id,
+            response.status_code,
+        )
 
-            if response.status_code == 200:
-                data = response.json()
-                tier = data.get("public_metadata", {}).get("tier")
-                if tier == "pro":
-                    return TierResolution(status="confirmed_pro", tier="pro")
-                if isinstance(tier, str) and tier:
-                    return TierResolution(status="confirmed_non_pro", tier=tier)
-                return TierResolution(status="confirmed_non_pro")
+        if response.status_code == 200:
+            data = response.json()
+            tier = data.get("public_metadata", {}).get("tier")
+            if tier == "pro":
+                return TierResolution(status="confirmed_pro", tier="pro")
+            if isinstance(tier, str) and tier:
+                return TierResolution(status="confirmed_non_pro", tier=tier)
+            return TierResolution(status="confirmed_non_pro")
 
-            if response.status_code in {401, 403, 404}:
-                return TierResolution(status="explicit_negative")
-
-            if response.status_code in {429, 500, 502, 503, 504}:
-                return TierResolution(status="transient_unavailable")
-
-            logger.warning(
-                "Unexpected Clerk tier response status: user_id=%s, status=%d",
-                user_id,
-                response.status_code,
-            )
+        if response.status_code in {401, 403, 404}:
             return TierResolution(status="explicit_negative")
+
+        if response.status_code in {429, 500, 502, 503, 504}:
+            return TierResolution(status="transient_unavailable")
+
+        logger.warning(
+            "Unexpected Clerk tier response status: user_id=%s, status=%d",
+            user_id,
+            response.status_code,
+        )
+        return TierResolution(status="explicit_negative")
     except (httpx.TimeoutException, httpx.RequestError) as e:
         elapsed = time.perf_counter() - start_time
         logger.warning(f"Failed to fetch tier from Clerk API: {e} ({elapsed:.3f}s)")

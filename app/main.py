@@ -30,6 +30,7 @@ from .cache_profiles import (
 from .classification_executor import ClassificationExecutor
 from .classification_service import ClassificationService
 from .classifier_page_delivery import RESULT_LOCK_ENABLED
+from .dependencies import close_clerk_http_client
 from .embedder import AUTO_PROVIDER, OpenRouterEmbedder
 from .qdrant_connection import create_qdrant_client, resolve_qdrant_url
 from .qdrant_schema import (
@@ -307,8 +308,14 @@ async def lifespan(app: FastAPI):
         try:
             await classification_executor.close()
         finally:
-            if clients is not None:
-                await close_startup_clients(clients)
+            try:
+                if clients is not None:
+                    await close_startup_clients(clients)
+            finally:
+                try:
+                    await close_clerk_http_client()
+                except Exception as exc:
+                    logger.error("Error closing Clerk HTTP client: %s", exc)
 
 
 app = FastAPI(lifespan=lifespan)

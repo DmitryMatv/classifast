@@ -163,6 +163,40 @@ describe("common.ts", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("closes mobile menu on mobile auth modal buttons but keeps it open for user button", async () => {
+    document.body.innerHTML = `
+      <button id="mobile-menu-button" class="hamburger" aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+      <div id="mobile-menu">
+        <div id="mobile-auth-container"></div>
+      </div>
+    `;
+    await import("./common");
+    const button = document.getElementById("mobile-menu-button") as HTMLElement;
+    const menu = document.getElementById("mobile-menu") as HTMLElement;
+    const mobileAuth = document.getElementById(
+      "mobile-auth-container",
+    ) as HTMLElement;
+
+    const signIn = document.createElement("button");
+    signIn.id = "clerk-sign-in-button-mobile";
+    const userButton = document.createElement("div");
+    userButton.id = "clerk-user-button-mobile";
+    mobileAuth.append(signIn, userButton);
+
+    button.click();
+    expect(menu.classList.contains("active")).toBe(true);
+
+    userButton.click();
+    expect(menu.classList.contains("active")).toBe(true);
+
+    signIn.click();
+    expect(menu.classList.contains("active")).toBe(false);
+  });
+
   it("submits textarea form on Enter but not Shift+Enter", async () => {
     document.body.dataset["authUi"] = "disabled";
     document.body.innerHTML = `

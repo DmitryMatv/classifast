@@ -1,6 +1,5 @@
 import os
 import unittest
-from functools import partial
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -158,7 +157,10 @@ class CheckoutRouteTests(unittest.IsolatedAsyncioTestCase):
         polar_class.assert_not_called()
 
     async def test_clerk_user_details_include_public_tier(self) -> None:
+        captured_headers: dict[str, str] = {}
+
         def handler(request: httpx.Request) -> httpx.Response:
+            captured_headers.update(dict(request.headers))
             return httpx.Response(
                 200,
                 json={
@@ -169,14 +171,42 @@ class CheckoutRouteTests(unittest.IsolatedAsyncioTestCase):
                 },
             )
 
-        mock_client = partial(httpx.AsyncClient, transport=httpx.MockTransport(handler))
-        with (
-            patch("app.payments.CLERK_SECRET_KEY", "sk_test"),
-            patch("app.payments.httpx.AsyncClient", mock_client),
-        ):
-            details = await payments.get_clerk_user_details("user_123")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with (
+                patch("app.payments.CLERK_SECRET_KEY", "sk_test"),
+                patch("app.payments.get_clerk_http_client", return_value=client),
+            ):
+                details = await payments.get_clerk_user_details("user_123")
 
         self.assertEqual(details, {"email": "a@b.c", "name": "Ada", "tier": "pro"})
+        self.assertEqual(captured_headers["clerk-api-version"], "2026-08-20")
+
+    async def test_update_clerk_user_metadata_uses_pooled_client_and_latest_api_version(
+        self,
+    ) -> None:
+        captured: dict[str, object] = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            captured["method"] = request.method
+            captured["url"] = str(request.url)
+            captured["version"] = request.headers["clerk-api-version"]
+            return httpx.Response(200, json={"id": "user_123"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with (
+                patch("app.payments.CLERK_SECRET_KEY", "sk_test"),
+                patch("app.payments.get_clerk_http_client", return_value=client),
+            ):
+                updated = await payments.update_clerk_user_metadata(
+                    "user_123", {"tier": "pro"}
+                )
+
+        self.assertTrue(updated)
+        self.assertEqual(captured["method"], "PATCH")
+        self.assertEqual(
+            captured["url"], "https://api.clerk.com/v1/users/user_123/metadata"
+        )
+        self.assertEqual(captured["version"], "2026-08-20")
 
     async def test_create_checkout_skips_azp_when_permitted_origins_not_configured(
         self,

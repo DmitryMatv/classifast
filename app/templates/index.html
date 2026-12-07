@@ -781,9 +781,19 @@
             color: var(--ink);
         }
 
+        .mobile-auth-section {
+            display: none;
+        }
+
         @media (max-width: 768px) {
             .desktop-nav {
                 display: none;
+            }
+
+            .mobile-auth-section {
+                display: block;
+                padding-bottom: 0.75rem;
+                border-bottom: 1px solid #e2e8f0;
             }
 
             .mobile-menu {
@@ -871,6 +881,10 @@
 
         <nav class="mobile-menu" id="mobile-menu" role="navigation" aria-label="Mobile navigation">
             <div class="menu-panel">
+                <section class="mobile-auth-section" data-auth-slot="mobile">
+                    <p class="menu-section-title">Account</p>
+                    <div id="mobile-auth-container"><!-- Clerk authentication will be mounted here --></div>
+                </section>
                 <section>
                     <p class="menu-section-title">Explore</p>
                     <a href="{{ url_for('show_mapping_index') }}" class="menu-feature-link">

@@ -321,6 +321,8 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('class="auth-slot"', response.text)
         self.assertIn('data-auth-slot="desktop"', response.text)
         self.assertIn('id="desktop-auth-container"', response.text)
+        self.assertIn('data-auth-slot="mobile"', response.text)
+        self.assertIn('id="mobile-auth-container"', response.text)
 
     async def test_classifier_page_renders_stable_desktop_auth_slot(self):
         transport = httpx.ASGITransport(app=self.app)
@@ -335,6 +337,8 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('class="auth-slot"', response.text)
         self.assertIn('data-auth-slot="desktop"', response.text)
         self.assertIn('id="desktop-auth-container"', response.text)
+        self.assertIn('data-auth-slot="mobile"', response.text)
+        self.assertIn('id="mobile-auth-container"', response.text)
 
     async def test_search_page_gates_initial_loader_on_auth_ready(self):
         transport = httpx.ASGITransport(app=self.app)
