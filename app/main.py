@@ -550,9 +550,12 @@ app.add_middleware(RequestPolicyMiddleware)
 # Mount static files with cache-profile-based browser and Cloudflare TTLs.
 def get_static_cache_profile(path: str) -> CacheProfile:
     """Map a static asset path to the cache profile used for the response."""
-    if path.endswith((".png", ".jpg", ".ico", ".pdf", ".zip", ".xlsx")):
+    normalized_path = path.lower()
+    if normalized_path.endswith(
+        (".png", ".jpg", ".gif", ".svg", ".ico", ".pdf", ".zip", ".xlsx")
+    ):
         return STATIC_MEDIA
-    if path.endswith((".css", ".js")):
+    if normalized_path.endswith((".css", ".js")):
         return STATIC_CODE
     return STATIC_TEXT
 

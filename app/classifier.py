@@ -33,10 +33,13 @@ SEARCH_SANITIZE_PATTERN = re.compile(
 )
 WHITESPACE_PATTERN = re.compile(r"\s+")
 PURE_NUMERIC_CODE_PATTERN = re.compile(r"^[\d\s\.\-]+$")
-REPEATED_URL_ENCODING_PATTERN = re.compile(r"(?:25){2,}")
-HEX_SEQUENCE_PATTERN = re.compile(r"[0-9A-Fa-f]{4,}")
+REPEATED_URL_ENCODING_PATTERN = re.compile(r"(?:%25){3,}")
+HEX_SEQUENCE_PATTERN = re.compile(
+    r"(?<![0-9A-Za-z])(?:0[xX])?(?=[0-9A-Fa-f]*[A-Fa-f])(?=[0-9A-Fa-f]*\d)[0-9A-Fa-f]{4,}(?![0-9A-Za-z])"
+)
 HEX_LETTER_PATTERN = re.compile(r"[A-Fa-f]")
 DIGIT_PATTERN = re.compile(r"\d")
+MIN_ENCODED_GARBAGE_LENGTH = 32
 ALLOWED_QUERY_PATTERN = re.compile(
     r"^[\w\s\-\.\,\:\;\(\)\[\]\{\}\/\\\&\@\#\%\+\=\*\?\!\~\`\'\"\<\>\u00A0-\uFFFF]+$"
 )
@@ -104,8 +107,12 @@ def _reject_suspicious_encoding(query: str, is_pure_numeric: bool) -> None:
 
     hex_letters = len(HEX_LETTER_PATTERN.findall(query))
     has_digits = bool(DIGIT_PATTERN.search(query))
-    non_space_chars = len(query.replace(" ", ""))
-    if has_digits and non_space_chars > 0 and hex_letters / non_space_chars > 0.7:
+    non_space_chars = len(WHITESPACE_PATTERN.sub("", query))
+    if (
+        has_digits
+        and non_space_chars >= MIN_ENCODED_GARBAGE_LENGTH
+        and hex_letters / non_space_chars > 0.7
+    ):
         raise HTTPException(
             status_code=400,
             detail="Query appears to be encoded garbage",

@@ -723,7 +723,7 @@ class UsageTrackerAsyncTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(QuotaUnavailableError):
             await _resolve_and_reserve(request, None)
 
-    async def test_redis_unavailable_short_circuits_before_tier_or_grace_checks(
+    async def test_redis_unavailable_still_resolves_confirmed_pro_via_clerk(
         self,
     ) -> None:
         request = _build_request(headers={"authorization": "Bearer token"})
@@ -738,15 +738,54 @@ class UsageTrackerAsyncTests(unittest.IsolatedAsyncioTestCase):
                 new=AsyncMock(side_effect=AssertionError("should not check grace")),
             ) as grace_mock,
             patch(
-                "app.usage_tracker.get_cached_user_tier",
-                new=AsyncMock(side_effect=AssertionError("should not resolve tier")),
-            ) as tier_mock,
+                "app.usage_tracker.fetch_clerk_user_tier",
+                new=AsyncMock(
+                    return_value=TierResolution(status="confirmed_pro", tier="pro")
+                ),
+            ) as clerk_mock,
         ):
-            with self.assertRaises(QuotaUnavailableError):
-                await _resolve_and_reserve(request, None)
+            caller = await resolve_signed_in_caller(request, None)
+            checked = await check_usage(request, None, caller)
+            reserved = await reserve_usage(request, None, caller)
 
+        self.assertEqual(caller, SignedInCaller(user_id="user-123", is_pro=True))
+        self.assertTrue(checked.allowed)
+        self.assertTrue(checked.is_pro)
+        self.assertTrue(reserved.allowed)
+        self.assertTrue(reserved.is_pro)
         grace_mock.assert_not_called()
-        tier_mock.assert_not_called()
+        clerk_mock.assert_awaited_once_with("user-123")
+
+    async def test_redis_unavailable_denies_signed_in_non_pro_quota_checks(
+        self,
+    ) -> None:
+        request = _build_request(headers={"authorization": "Bearer token"})
+
+        with (
+            patch(
+                "app.usage_tracker.authenticate_clerk_token_local",
+                new=AsyncMock(return_value=("user-123", "free")),
+            ),
+            patch(
+                "app.usage_tracker.has_active_grace",
+                new=AsyncMock(side_effect=AssertionError("should not check grace")),
+            ) as grace_mock,
+            patch(
+                "app.usage_tracker.fetch_clerk_user_tier",
+                new=AsyncMock(
+                    return_value=TierResolution(status="confirmed_non_pro", tier="free")
+                ),
+            ) as clerk_mock,
+        ):
+            caller = await resolve_signed_in_caller(request, None)
+            with self.assertRaises(QuotaUnavailableError):
+                await check_usage(request, None, caller)
+            with self.assertRaises(QuotaUnavailableError):
+                await reserve_usage(request, None, caller)
+
+        self.assertEqual(caller, SignedInCaller(user_id="user-123", is_pro=False))
+        grace_mock.assert_not_called()
+        clerk_mock.assert_awaited_once_with("user-123")
 
     async def test_checkout_grace_allows_verified_user(self) -> None:
         request = _build_request(headers={"authorization": "Bearer token"})

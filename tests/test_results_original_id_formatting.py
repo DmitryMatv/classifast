@@ -264,6 +264,56 @@ class ResultsOriginalIdFormattingFragmentTests(unittest.IsolatedAsyncioTestCase)
             'href="https://webgate.ec.europa.eu/dyna2/emdn/F02020201#title"',
             response.text,
         )
+        self.assertIn(
+            'data-url="https://webgate.ec.europa.eu/dyna2/emdn/F02020201#title"',
+            response.text,
+        )
+
+    async def test_nace_strips_dots_consistently_in_href_and_export_data_url(
+        self,
+    ) -> None:
+        version = next(iter(CLASSIFIER_CONFIG["NACE"]["versions"]))
+        response = await self._request_fragment(
+            "nace",
+            version,
+            "45.11",
+            base_url="https://showvoc.op.europa.eu/nace2.1/",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('href="https://showvoc.op.europa.eu/nace2.1/4511"', response.text)
+        self.assertIn(
+            'data-url="https://showvoc.op.europa.eu/nace2.1/4511"', response.text
+        )
+
+    async def test_non_nace_preserves_dots_even_if_request_path_contains_nace(
+        self,
+    ) -> None:
+        from types import SimpleNamespace
+
+        from app.dependencies import templates
+
+        html = templates.env.get_template("results.html").render(
+            request=SimpleNamespace(url=SimpleNamespace(path="/UNSPSC/NACE_guide/")),
+            query="NACE guide",
+            classifier_type="UNSPSC",
+            base_url="https://example.com/",
+            append_code_to_url=True,
+            results_for_query=[
+                {
+                    "payload": {
+                        "original_id": "45.11",
+                        "class_name": "Sample",
+                        "definition": "Sample",
+                    },
+                    "score": 0.91,
+                }
+            ],
+            total_request_time=0.5,
+        )
+
+        self.assertIn('href="https://example.com/45.11"', html)
+        self.assertIn('data-url="https://example.com/45.11"', html)
 
 
 if __name__ == "__main__":

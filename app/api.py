@@ -13,6 +13,7 @@ from .cache_profiles import NO_STORE, build_cache_headers
 from .classification_executor import ClassificationQueueFull
 from .classifier import get_classification_cache_headers
 from .classifier_config import CLASSIFIER_CONFIG
+from .dependencies import build_code_detail_url
 
 logger = logging.getLogger(__name__)
 
@@ -126,17 +127,22 @@ async def rapid_classify(
         formatted_results = []
         for r in classification_results:
             payload = r.get("payload", {})
-            base_url = outcome.version_config.get("base_url", "")
-            append_code_to_url = outcome.version_config.get("append_code_to_url", True)
             code = payload.get("original_id", "")
+            detail_url = build_code_detail_url(
+                outcome.version_config.get("base_url", ""),
+                code,
+                normalized_standard,
+                append_code_to_url=outcome.version_config.get(
+                    "append_code_to_url", True
+                ),
+                code_url_suffix=outcome.version_config.get("code_url_suffix", ""),
+            )
 
             formatted_result = ClassificationResult(
                 code=code,
                 name=payload.get("class_name", ""),
                 score=r.get("score", 0.0),
-                url=(f"{base_url}{code}" if append_code_to_url else base_url)
-                if base_url and code
-                else None,
+                url=detail_url or None,
             )
             formatted_results.append(formatted_result)
 

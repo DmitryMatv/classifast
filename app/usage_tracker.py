@@ -442,9 +442,9 @@ def _unlimited_pro_usage(user_id: str) -> UsageStatus:
 async def _resolve_authenticated_pro_status(
     user_id: str,
     jwt_tier_hint: str | None,
-    redis_client: redis.Redis,
+    redis_client: redis.Redis | None,
 ) -> bool:
-    if await has_active_grace(user_id, redis_client):
+    if redis_client is not None and await has_active_grace(user_id, redis_client):
         logger.info(
             f"Checkout grace period active for user {user_id} - allowing unlimited access"
         )
@@ -526,9 +526,7 @@ async def resolve_signed_in_caller(
     if not user_id:
         return None
 
-    is_pro = redis_client is not None and await _resolve_authenticated_pro_status(
-        user_id, tier, redis_client
-    )
+    is_pro = await _resolve_authenticated_pro_status(user_id, tier, redis_client)
     return SignedInCaller(user_id=user_id, is_pro=is_pro)
 
 
@@ -542,12 +540,12 @@ async def check_usage(
 
     The charge in reserve_usage stays authoritative for concurrent requests.
     """
+    if caller is not None and caller.is_pro:
+        return _unlimited_pro_usage(caller.user_id)
+
     if not redis_client:
         logger.warning("Redis not available, denying metered request")
         raise QuotaUnavailableError("Usage tracking is temporarily unavailable")
-
-    if caller is not None and caller.is_pro:
-        return _unlimited_pro_usage(caller.user_id)
 
     counters = _usage_counters(request, caller)
     try:
@@ -570,12 +568,12 @@ async def reserve_usage(
 
     Returns UsageStatus with the admission result and post-reservation quota.
     """
+    if caller is not None and caller.is_pro:
+        return _unlimited_pro_usage(caller.user_id)
+
     if not redis_client:
         logger.warning("Redis not available, denying metered request")
         raise QuotaUnavailableError("Usage tracking is temporarily unavailable")
-
-    if caller is not None and caller.is_pro:
-        return _unlimited_pro_usage(caller.user_id)
 
     counters = _usage_counters(request, caller)
     try:

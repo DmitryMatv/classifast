@@ -215,6 +215,16 @@ class StaticHeaderTests(unittest.TestCase):
             get_static_cache_profile("mapping_samples/example.csv"), STATIC_TEXT
         )
 
+    def test_svg_and_gif_assets_use_static_media_profile(self) -> None:
+        for path in (
+            "images/ETIM-International_logo.svg",
+            "images/unspsc-logo.gif",
+            "images/LOGO.SVG",
+            "images/ANIMATION.GIF",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(get_static_cache_profile(path), STATIC_MEDIA)
+
     def test_binary_downloads_use_static_media_profile(self) -> None:
         for path in (
             "exports/example.xlsx",

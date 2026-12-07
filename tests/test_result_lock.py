@@ -394,6 +394,36 @@ class ResultKeyEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(base64.b64decode(response.json()["key"])), 32)
         self._assert_not_stored(response)
 
+    async def test_pro_caller_still_gets_a_key_when_redis_is_unavailable(
+        self,
+    ) -> None:
+        from app.usage_tracker import TierResolution, resolve_signed_in_caller
+
+        self.resolve_caller.side_effect = resolve_signed_in_caller
+        previous_redis = getattr(main.app.state, "redis_client", None)
+        main.app.state.redis_client = None
+        try:
+            with (
+                patch(
+                    "app.usage_tracker.extract_user_info_from_token",
+                    new=AsyncMock(return_value=("u1", "pro")),
+                ),
+                patch(
+                    "app.usage_tracker.fetch_clerk_user_tier",
+                    new=AsyncMock(
+                        return_value=TierResolution(status="confirmed_pro", tier="pro")
+                    ),
+                ) as clerk_mock,
+            ):
+                response = await _get(main.app, "/api/result-key", id=self.key_id)
+        finally:
+            main.app.state.redis_client = previous_redis
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(base64.b64decode(response.json()["key"])), 32)
+        self._assert_not_stored(response)
+        clerk_mock.assert_awaited_once_with("u1")
+
     async def test_malformed_key_ids_get_400_without_a_pro_check(self) -> None:
         self.resolve_caller.return_value = SignedInCaller(user_id="u1", is_pro=True)
         # The last character carries 2 bits, so another low nibble decodes to

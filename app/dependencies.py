@@ -117,6 +117,32 @@ def group_original_id_tokens(original_id: object) -> list[dict[str, object]]:
     return tokens
 
 
+def build_code_detail_url(
+    base_url: object,
+    original_id: object,
+    classifier_type: object = "",
+    *,
+    append_code_to_url: bool = True,
+    code_url_suffix: object = "",
+) -> str:
+    """Build the external reference URL for a classification code."""
+    normalized_base_url = str(base_url or "")
+    if not normalized_base_url.strip():
+        return ""
+
+    code = str(original_id or "")
+    if not code:
+        return ""
+
+    if str(classifier_type or "").strip().upper() == "NACE":
+        code = code.replace(".", "")
+
+    suffix = str(code_url_suffix or "")
+    if append_code_to_url:
+        return f"{normalized_base_url}{code}{suffix}"
+    return f"{normalized_base_url}{suffix}"
+
+
 # Setup Jinja2 templates
 APP_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=APP_DIR / "templates")
@@ -158,6 +184,7 @@ def asset_url(path: str) -> str:
 
 env_globals: dict[str, Any] = templates.env.globals
 env_globals["asset_url"] = asset_url
+env_globals["build_code_detail_url"] = build_code_detail_url
 
 # Clerk Authentication Configuration
 CLERK_SECRET_KEY = os.getenv("CLERK_SECRET_KEY")
