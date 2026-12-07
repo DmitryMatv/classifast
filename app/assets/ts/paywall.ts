@@ -378,8 +378,9 @@ if (!window.__paywallScriptParsed) {
         const url = await Promise.race([
           cancelled,
           (async () => {
-            // A tab opened before an upgrade still holds the old tier, and
-            // the checkout endpoint does not reject existing subscribers.
+            // Refresh before checkout so a stale tab does not start a
+            // duplicate checkout; the endpoint also returns 409 for existing
+            // Pro subscribers as a server-side guard.
             await reloadClerkUser();
             if (window.Clerk?.user?.publicMetadata?.tier === "pro") return null;
             const token = await session.getToken();
@@ -399,6 +400,10 @@ if (!window.__paywallScriptParsed) {
               signal: operation.controller.signal,
               body: JSON.stringify({ return_url: returnUrl }),
             });
+            if (response.status === 409) {
+              await reloadClerkUser();
+              return null;
+            }
             if (!response.ok) throw new Error("Checkout creation failed");
             const data: unknown = await response.json();
             if (

@@ -355,7 +355,8 @@ ATTACK_PATTERNS = re.compile(
     r"|"
     r"%3c%3c|%3e%3e"  # HTML injection attempts
     r"|"
-    r"(?<![a-zA-Z0-9])[0-9A-Fa-f]{64,}(?![a-zA-Z0-9])"  # 64+ hex chars at word boundaries
+    r"(?<![a-zA-Z0-9])[0-9A-Fa-f]{64,}(?![a-zA-Z0-9])",  # 64+ hex chars at word boundaries
+    re.IGNORECASE,
 )
 
 QUERY_WHITESPACE_RE = re.compile(r"\s+")
@@ -482,8 +483,12 @@ def _policy_response(url: URL, query_params: QueryParams) -> Response | None:
         )
         return _rejected_url_response()
 
-    pattern_checked_content = "".join(
-        [url.path or "", url.query or "", *query_params.values()]
+    pattern_checked_content = " ".join(
+        [
+            url.path or "",
+            url.query or "",
+            *(value for _, value in query_params.multi_items()),
+        ]
     )
     if ATTACK_PATTERNS.search(pattern_checked_content):
         logger.warning(

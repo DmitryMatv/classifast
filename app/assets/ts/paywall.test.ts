@@ -309,6 +309,43 @@ describe("paywall.ts", () => {
     expect(unlock.disabled).toBe(false);
   });
 
+  it("reruns the lookup and refreshes Clerk when checkout returns 409 for an existing Pro user", async () => {
+    const target = document.getElementById("results-container");
+    if (!target) throw new Error("Missing results target");
+    target.innerHTML = LOCKED_RESULTS;
+    const user: ClerkUser = {
+      id: "user_123",
+      publicMetadata: { tier: "free" },
+    };
+    let reloads = 0;
+    user.reload = vi.fn(async () => {
+      reloads += 1;
+      if (reloads === 1) throw new Error("transient Clerk reload error");
+      user.publicMetadata = { tier: "pro" };
+    });
+    notify(user, { getToken: vi.fn(async () => "token") });
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Already subscribed to Pro" }), {
+        status: 409,
+      }),
+    );
+    window.__paywallNavigate = vi.fn();
+    await initialize();
+    const unlock = target.querySelector("[data-upgrade-button]");
+    if (!(unlock instanceof HTMLButtonElement))
+      throw new Error("Missing unlock");
+
+    unlock.click();
+    await flush();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(user.reload).toHaveBeenCalledTimes(2);
+    expect(window.__paywallNavigate).not.toHaveBeenCalled();
+    expect(form().requestSubmit).toHaveBeenCalledTimes(1);
+    expect(unlock.disabled).toBe(false);
+    expect(unlock.textContent).not.toContain("Error - Try again");
+  });
+
   it("refreshes the Clerk user before each activation check", async () => {
     const clerk = window.Clerk;
     if (!clerk) throw new Error("Missing Clerk");

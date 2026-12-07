@@ -117,23 +117,23 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         {% if url_params.search %}
-        "name": "{{ classifier_type.upper() }} Code for {{ url_params.search }} | Classifast",
-        "description": "Find accurate {{ classifier_type.upper() }} codes for {{ url_params.search }} with fastest classification tool. Semantic search technology for precise results.",
-        "keywords": "{{ classifier_type.upper() }} code {{ url_params.search }}, {{ url_params.search }} {{ classifier_type.upper() }}, find {{ classifier_type.upper() }} code {{ url_params.search }}, {{ classifier_type.lower() }} classification {{ url_params.search }}, semantic search {{ classifier_type.upper() }}",
+        "name": {{ (classifier_type.upper() ~ " Code for " ~ url_params.search ~ " | Classifast") | tojson }},
+        "description": {{ ("Find accurate " ~ classifier_type.upper() ~ " codes for " ~ url_params.search ~ " with fastest classification tool. Semantic search technology for precise results.") | tojson }},
+        "keywords": {{ (classifier_type.upper() ~ " code " ~ url_params.search ~ ", " ~ url_params.search ~ " " ~ classifier_type.upper() ~ ", find " ~ classifier_type.upper() ~ " code " ~ url_params.search ~ ", " ~ classifier_type.lower() ~ " classification " ~ url_params.search ~ ", semantic search " ~ classifier_type.upper()) | tojson }},
         {% elif classifier_type == 'UNSPSC' %}
         "name": "UNSPSC Code Lookup & Classification | Classifast",
         "description": "Find UNSPSC codes quickly with Classifast. Accurate UNSPSC code lookup, search, and classification for products and services. Explore UNSPSC categories and commodity codes.",
-        "keywords": "UNSPSC code, UNSPSC code lookup, UNSPSC codes list, UNSPSC code search, find UNSPSC code, UNSPSC classification, commodity code UNSPSC, UNSPSC categories, {{ title }}, automated classifier, product classification, service classification, semantic search",
+        "keywords": {{ ("UNSPSC code, UNSPSC code lookup, UNSPSC codes list, UNSPSC code search, find UNSPSC code, UNSPSC classification, commodity code UNSPSC, UNSPSC categories, " ~ title ~ ", automated classifier, product classification, service classification, semantic search") | tojson }},
         {% elif classifier_type == 'ETIM' %}
         "name": "ETIM Product Classification & Lookup | Classifast",
         "description": "Accurate ETIM product classification with Classifast. Search and identify ETIM classes for technical and electrical products. Streamline your product data management.",
-        "keywords": "ETIM classification, ETIM product codes, ETIM classes, ETIM lookup, {{ title }}, technical product classification, electrical product data, automated classifier, product data management, semantic search",
+        "keywords": {{ ("ETIM classification, ETIM product codes, ETIM classes, ETIM lookup, " ~ title ~ ", technical product classification, electrical product data, automated classifier, product data management, semantic search") | tojson }},
         {% else %}
-        "name": "Fast {{ classifier_type.upper() }} Classification, Code Lookup, Search | Classifast",
-        "description": "{{ description | e }} Use Classifast for precise and fast product classification with the {{ classifier_type.upper() }} standard.",
-        "keywords": "{{ title }}, {{ classifier_type.upper() }} Lookup, {{ classifier_type.upper() }} Classifier, {{ classifier_type.upper() }} Standard, Data Categorization, Semantic Search, Product Matching, {{ classifier_type.upper() }} Codes, Automated Classification",
+        "name": {{ ("Fast " ~ classifier_type.upper() ~ " Classification, Code Lookup, Search | Classifast") | tojson }},
+        "description": {{ (description ~ " Use Classifast for precise and fast product classification with the " ~ classifier_type.upper() ~ " standard.") | tojson }},
+        "keywords": {{ (title ~ ", " ~ classifier_type.upper() ~ " Lookup, " ~ classifier_type.upper() ~ " Classifier, " ~ classifier_type.upper() ~ " Standard, Data Categorization, Semantic Search, Product Matching, " ~ classifier_type.upper() ~ " Codes, Automated Classification") | tojson }},
         {% endif %}
-        "url": "{{ canonical_url }}",
+        "url": {{ canonical_url | tojson }},
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Web",
         "offers": {
@@ -152,7 +152,7 @@
             "url": "https://classifast.com/"
         },
         "featureList": [
-            "{{ classifier_type.upper() }} code lookup and classification",
+            {{ (classifier_type.upper() ~ " code lookup and classification") | tojson }},
             "Semantic search technology",
             "Bulk classification support",
             "High accuracy matching",
@@ -160,8 +160,8 @@
         ],
         "mainEntity": {
             "@type": "Thing",
-            "name": "{{ classifier_type.upper() }} Classification",
-            "description": "{{ description | e }}"
+            "name": {{ (classifier_type.upper() ~ " Classification") | tojson }},
+            "description": {{ description | tojson }}
         }
     }
     </script>
@@ -324,18 +324,18 @@
             {% else %}
             {
                 "@type": "Question",
-                "name": "What is {{ classifier_type.upper() }} classification?",
+                "name": {{ ("What is " ~ classifier_type.upper() ~ " classification?") | tojson }},
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "{{ description | e }}"
+                    "text": {{ description | tojson }}
                 }
             },
             {
                 "@type": "Question",
-                "name": "How accurate is {{ classifier_type.upper() }} classification?",
+                "name": {{ ("How accurate is " ~ classifier_type.upper() ~ " classification?") | tojson }},
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Our {{ classifier_type.upper() }} classification uses state-of-the-art embedding models to deliver high accuracy results. Each classification includes a confidence score for transparency."
+                    "text": {{ ("Our " ~ classifier_type.upper() ~ " classification uses state-of-the-art embedding models to deliver high accuracy results. Each classification includes a confidence score for transparency.") | tojson }}
                 }
             }
             {% endif %}
@@ -357,8 +357,8 @@
             {
                 "@type": "ListItem",
                 "position": 2,
-                "name": "{{ title }}",
-                "item": "{{ canonical_url }}"
+                "name": {{ title | tojson }},
+                "item": {{ canonical_url | tojson }}
             }
         ]
     }
