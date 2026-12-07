@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -22,6 +23,18 @@ def _is_transient_rerank_error(error: BaseException) -> bool:
     if isinstance(error, httpx.HTTPStatusError):
         return error.response.status_code in TRANSIENT_STATUS_CODES
     return False
+
+
+class _BoundedWait(tenacity.wait.wait_base):
+    """Cap retry backoff so waiting never pushes past a call's deadline."""
+
+    def __init__(self, base_wait: tenacity.wait.wait_base, deadline: float) -> None:
+        self._base_wait = base_wait
+        self._deadline = deadline
+
+    def __call__(self, retry_state: tenacity.RetryCallState) -> float:
+        remaining = max(0.0, self._deadline - time.monotonic())
+        return min(self._base_wait(retry_state), max(0.0, remaining - 0.1))
 
 
 class OpenRouterReranker:
@@ -95,20 +108,27 @@ class OpenRouterReranker:
         if timeout_seconds is None:
             return self._post_with_retry_unbounded(payload)
 
-        request_timeout = self._request_timeout(timeout_seconds)
+        deadline = time.monotonic() + timeout_seconds
+        base_wait = tenacity.wait_exponential(multiplier=1, min=1, max=10)
         retryer = tenacity.Retrying(
             stop=(
                 tenacity.stop_after_attempt(3)
-                | tenacity.stop_after_delay(request_timeout)
+                | tenacity.stop_after_delay(timeout_seconds)
             ),
-            wait=tenacity.wait_exponential(multiplier=1, min=1, max=10),
+            wait=_BoundedWait(base_wait, deadline),
             retry=tenacity.retry_if_exception(_is_transient_rerank_error),
             reraise=True,
         )
+        attempt = 0
 
         def _post() -> Any:
+            nonlocal attempt
+            attempt += 1
+            budget = timeout_seconds if attempt == 1 else deadline - time.monotonic()
             response = self._client.post(
-                OPENROUTER_RERANK_URL, json=payload, timeout=request_timeout
+                OPENROUTER_RERANK_URL,
+                json=payload,
+                timeout=self._request_timeout(budget),
             )
             response.raise_for_status()
             return response.json()

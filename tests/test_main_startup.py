@@ -372,11 +372,12 @@ class MainStartupAsyncClientTests(unittest.IsolatedAsyncioTestCase):
         qdrant_client.close.assert_called_once_with()
         redis_client.aclose.assert_awaited_once_with()
 
+    @patch.object(main, "close_clerk_http_client", new_callable=AsyncMock)
     @patch.object(main, "close_startup_clients", new_callable=AsyncMock)
     @patch.object(main, "initialize_startup_clients", new_callable=AsyncMock)
     @patch.object(main, "ClassificationExecutor")
     async def test_lifespan_closes_clients_when_executor_shutdown_fails(
-        self, executor_class, initialize_clients, close_clients
+        self, executor_class, initialize_clients, close_clients, close_clerk_client
     ):
         clients = main.StartupClients()
         initialize_clients.return_value = clients
@@ -389,11 +390,13 @@ class MainStartupAsyncClientTests(unittest.IsolatedAsyncioTestCase):
                 pass
 
         close_clients.assert_awaited_once_with(clients)
+        close_clerk_client.assert_awaited_once_with()
 
+    @patch.object(main, "close_clerk_http_client", new_callable=AsyncMock)
     @patch.object(main, "initialize_startup_clients", new_callable=AsyncMock)
     @patch.object(main, "ClassificationExecutor")
     async def test_lifespan_shutdown_order_is_executor_qdrant_redis(
-        self, executor_class, initialize_clients
+        self, executor_class, initialize_clients, close_clerk_client
     ):
         events: list[str] = []
         qdrant_client = MagicMock()
@@ -403,7 +406,11 @@ class MainStartupAsyncClientTests(unittest.IsolatedAsyncioTestCase):
         async def close_redis() -> None:
             events.append("redis")
 
+        async def close_clerk() -> None:
+            events.append("clerk")
+
         redis_client.aclose = AsyncMock(side_effect=close_redis)
+        close_clerk_client.side_effect = close_clerk
         clients = main.StartupClients(
             qdrant_client=qdrant_client,
             redis_client=redis_client,
@@ -420,7 +427,7 @@ class MainStartupAsyncClientTests(unittest.IsolatedAsyncioTestCase):
         async with main.lifespan(FastAPI()):
             pass
 
-        self.assertEqual(events, ["executor", "qdrant", "redis"])
+        self.assertEqual(events, ["executor", "qdrant", "redis", "clerk"])
 
     async def test_close_startup_clients_closes_every_client(self):
         embed_client = MagicMock()

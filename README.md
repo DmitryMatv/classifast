@@ -72,10 +72,11 @@ Relevant embedding environment variables:
 - `OPENROUTER_EMBEDDING_TIMEOUT_SECONDS` defaults to `20`
 - `EMBEDDING_DIMS` defaults to `2048`
 
-Relevant reranking environment variables:
+Relevant reranking and budget environment variables:
 
 - `OPENROUTER_RERANK_MODEL` defaults to `voyageai/rerank-3-lite`
 - `OPENROUTER_RERANK_TIMEOUT_SECONDS` defaults to `30`
+- `CLASSIFICATION_OUTBOUND_BUDGET_SECONDS` defaults to `60` (total wall-clock budget shared across outbound embedding and reranking calls)
 
 Embeddings are sent to OpenRouter's `/api/v1/embeddings` endpoint and
 reranking to its `/api/v1/rerank` endpoint.
@@ -100,13 +101,16 @@ Relevant Qdrant environment variables:
   when `QDRANT_URL` is unset.
 - `QDRANT_API_KEY` is optional for unprotected local Qdrant deployments.
 
-Relevant payment and quota environment variables:
+Relevant payment, quota, and result-lock environment variables:
 
 - `POLAR_ACCESS_TOKEN`
 - `POLAR_WEBHOOK_SECRET`
 - `POLAR_PRO_PRODUCT_ID`
-- `QUOTA_FAIL_OPEN` defaults to `true`
 - `CHECKOUT_GRACE_TTL` defaults to `300`
+- `RESULT_LOCK_ENABLED` set to `1` to encrypt and lock extra result cards for non-Pro visitors (off by default)
+- `RESULT_KEY_SECRET` required when `RESULT_LOCK_ENABLED=1` (at least 32 characters)
+
+Quota enforcement fails closed when Redis is unavailable for non-Pro callers; authenticated Pro users still verify against Clerk.
 
 Frontend JS/CSS files under `app/static/` are build artifacts. They are generated from `app/assets/` and are intentionally not committed to git.
 
@@ -155,8 +159,11 @@ and keeps health checks, webhooks, and cached-page handling responsive.
 ## API
 
 - `GET /` Homepage
-- `GET /{classifier_type}` Classification page (unspsc, etim, naics)
-- `POST /{classifier_type}` Submit classification request
+- `GET /{classifier_type}/` Classification page (e.g., `UNSPSC`, `ETIM`, `NAICS`, `ISIC`, `HS`, `CN`, `HTS`, `NACE`, `NIC`, `EMDN`)
+- `GET /{classifier_type}/{search_query}/` Classification page prefilled with a search query
+- `GET /{classifier_type}/fragment` HTMX classification results fragment
+- `GET /api/v1/rapid/classify` RapidAPI JSON classification endpoint
+- `GET /api/v1/rapid/standards` RapidAPI supported standards endpoint
 - `GET /health` Health check endpoint
 
 ## Testing

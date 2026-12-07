@@ -3,7 +3,6 @@ import logging
 import os
 from urllib.parse import urlparse
 
-import httpx
 import redis.asyncio as redis
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -28,7 +27,12 @@ from .clerk_auth import (
     authenticate_clerk_token_with_session,
     should_validate_clerk_azp,
 )
-from .dependencies import CLERK_SECRET_KEY
+from .dependencies import (
+    CLERK_API_BASE_URL,
+    CLERK_SECRET_KEY,
+    build_clerk_api_headers,
+    get_clerk_http_client,
+)
 from .mapping_store import get_mapping_product
 from .rate_limit import enforce_checkout_rate_limit
 from .result_seal import derive_result_key, parse_result_key_id
@@ -416,22 +420,20 @@ async def update_clerk_user_metadata(user_id: str, metadata: dict) -> bool:
         logger.error("CLERK_SECRET_KEY missing, cannot update user metadata")
         return False
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        response = await client.patch(
-            f"https://api.clerk.com/v1/users/{user_id}/metadata",
-            headers={
-                "Authorization": f"Bearer {CLERK_SECRET_KEY}",
-                "Clerk-API-Version": "2025-11-10",
-            },
-            json={"public_metadata": metadata},
-        )
+    client = get_clerk_http_client()
+    response = await client.patch(
+        f"{CLERK_API_BASE_URL}/users/{user_id}/metadata",
+        headers=build_clerk_api_headers(CLERK_SECRET_KEY),
+        json={"public_metadata": metadata},
+        timeout=10.0,
+    )
 
-        if response.status_code == 200:
-            logger.info(f"Successfully updated Clerk metadata for user {user_id}")
-            return True
-        else:
-            logger.error(f"Failed to update Clerk metadata: {response.status_code}")
-            return False
+    if response.status_code == 200:
+        logger.info(f"Successfully updated Clerk metadata for user {user_id}")
+        return True
+    else:
+        logger.error(f"Failed to update Clerk metadata: {response.status_code}")
+        return False
 
 
 async def get_clerk_user_details(user_id: str) -> dict:
@@ -441,41 +443,39 @@ async def get_clerk_user_details(user_id: str) -> dict:
         return {"email": None, "name": None, "tier": None}
 
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(
-                f"https://api.clerk.com/v1/users/{user_id}",
-                headers={
-                    "Authorization": f"Bearer {CLERK_SECRET_KEY}",
-                    "Clerk-API-Version": "2025-11-10",
-                },
+        client = get_clerk_http_client()
+        response = await client.get(
+            f"{CLERK_API_BASE_URL}/users/{user_id}",
+            headers=build_clerk_api_headers(CLERK_SECRET_KEY),
+            timeout=10.0,
+        )
+        if response.status_code == 200:
+            user_data = response.json()
+            email_addresses = user_data.get("email_addresses", [])
+            primary_email_id = user_data.get("primary_email_address_id")
+            primary_email = next(
+                (
+                    e["email_address"]
+                    for e in email_addresses
+                    if e["id"] == primary_email_id
+                ),
+                email_addresses[0]["email_address"] if email_addresses else None,
             )
-            if response.status_code == 200:
-                user_data = response.json()
-                email_addresses = user_data.get("email_addresses", [])
-                primary_email_id = user_data.get("primary_email_address_id")
-                primary_email = next(
-                    (
-                        e["email_address"]
-                        for e in email_addresses
-                        if e["id"] == primary_email_id
-                    ),
-                    email_addresses[0]["email_address"] if email_addresses else None,
-                )
-                first_name = user_data.get("first_name") or ""
-                last_name = user_data.get("last_name") or ""
-                full_name = f"{first_name} {last_name}".strip() or None
+            first_name = user_data.get("first_name") or ""
+            last_name = user_data.get("last_name") or ""
+            full_name = f"{first_name} {last_name}".strip() or None
 
-                public_metadata = user_data.get("public_metadata")
-                tier = (
-                    public_metadata.get("tier")
-                    if isinstance(public_metadata, dict)
-                    else None
-                )
-                return {"email": primary_email, "name": full_name, "tier": tier}
-            else:
-                logger.warning(
-                    f"Failed to fetch Clerk user details: {response.status_code}"
-                )
+            public_metadata = user_data.get("public_metadata")
+            tier = (
+                public_metadata.get("tier")
+                if isinstance(public_metadata, dict)
+                else None
+            )
+            return {"email": primary_email, "name": full_name, "tier": tier}
+        else:
+            logger.warning(
+                f"Failed to fetch Clerk user details: {response.status_code}"
+            )
     except Exception as e:
         logger.error(f"Error fetching Clerk user details: {e}")
 

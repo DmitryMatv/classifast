@@ -16,6 +16,11 @@ from .clerk_auth import (
     authenticate_clerk_token_local,
     should_validate_clerk_azp,
 )
+from .dependencies import (
+    CLERK_API_BASE_URL,
+    build_clerk_api_headers,
+    get_clerk_http_client,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -224,44 +229,47 @@ async def fetch_clerk_user_tier(user_id: str) -> TierResolution:
         return TierResolution(status="explicit_negative")
 
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            api_start = time.perf_counter()
-            response = await client.get(
-                f"https://api.clerk.com/v1/users/{user_id}",
-                headers={
-                    "Authorization": f"Bearer {clerk_secret}",
-                    "Clerk-API-Version": "2025-11-10",
-                },
+        client = get_clerk_http_client()
+        api_start = time.perf_counter()
+        response = await client.get(
+            f"{CLERK_API_BASE_URL}/users/{user_id}",
+            headers=build_clerk_api_headers(clerk_secret),
+            timeout=5.0,
+        )
+        api_duration = time.perf_counter() - api_start
+        logger.debug(
+            "Clerk API tier check: %.3fs, user_id=%s, status=%d",
+            api_duration,
+            user_id,
+            response.status_code,
+        )
+
+        if response.status_code == 200:
+            data = response.json()
+            public_metadata = data.get("public_metadata")
+            tier = (
+                public_metadata.get("tier")
+                if isinstance(public_metadata, dict)
+                else None
             )
-            api_duration = time.perf_counter() - api_start
-            logger.debug(
-                "Clerk API tier check: %.3fs, user_id=%s, status=%d",
-                api_duration,
-                user_id,
-                response.status_code,
-            )
+            if tier == "pro":
+                return TierResolution(status="confirmed_pro", tier="pro")
+            if isinstance(tier, str) and tier:
+                return TierResolution(status="confirmed_non_pro", tier=tier)
+            return TierResolution(status="confirmed_non_pro")
 
-            if response.status_code == 200:
-                data = response.json()
-                tier = data.get("public_metadata", {}).get("tier")
-                if tier == "pro":
-                    return TierResolution(status="confirmed_pro", tier="pro")
-                if isinstance(tier, str) and tier:
-                    return TierResolution(status="confirmed_non_pro", tier=tier)
-                return TierResolution(status="confirmed_non_pro")
-
-            if response.status_code in {401, 403, 404}:
-                return TierResolution(status="explicit_negative")
-
-            if response.status_code in {429, 500, 502, 503, 504}:
-                return TierResolution(status="transient_unavailable")
-
-            logger.warning(
-                "Unexpected Clerk tier response status: user_id=%s, status=%d",
-                user_id,
-                response.status_code,
-            )
+        if response.status_code in {401, 403, 404}:
             return TierResolution(status="explicit_negative")
+
+        if response.status_code in {429, 500, 502, 503, 504}:
+            return TierResolution(status="transient_unavailable")
+
+        logger.warning(
+            "Unexpected Clerk tier response status: user_id=%s, status=%d",
+            user_id,
+            response.status_code,
+        )
+        return TierResolution(status="explicit_negative")
     except (httpx.TimeoutException, httpx.RequestError) as e:
         elapsed = time.perf_counter() - start_time
         logger.warning(f"Failed to fetch tier from Clerk API: {e} ({elapsed:.3f}s)")
@@ -442,9 +450,9 @@ def _unlimited_pro_usage(user_id: str) -> UsageStatus:
 async def _resolve_authenticated_pro_status(
     user_id: str,
     jwt_tier_hint: str | None,
-    redis_client: redis.Redis,
+    redis_client: redis.Redis | None,
 ) -> bool:
-    if await has_active_grace(user_id, redis_client):
+    if redis_client is not None and await has_active_grace(user_id, redis_client):
         logger.info(
             f"Checkout grace period active for user {user_id} - allowing unlimited access"
         )
@@ -526,9 +534,7 @@ async def resolve_signed_in_caller(
     if not user_id:
         return None
 
-    is_pro = redis_client is not None and await _resolve_authenticated_pro_status(
-        user_id, tier, redis_client
-    )
+    is_pro = await _resolve_authenticated_pro_status(user_id, tier, redis_client)
     return SignedInCaller(user_id=user_id, is_pro=is_pro)
 
 
@@ -542,12 +548,12 @@ async def check_usage(
 
     The charge in reserve_usage stays authoritative for concurrent requests.
     """
+    if caller is not None and caller.is_pro:
+        return _unlimited_pro_usage(caller.user_id)
+
     if not redis_client:
         logger.warning("Redis not available, denying metered request")
         raise QuotaUnavailableError("Usage tracking is temporarily unavailable")
-
-    if caller is not None and caller.is_pro:
-        return _unlimited_pro_usage(caller.user_id)
 
     counters = _usage_counters(request, caller)
     try:
@@ -570,12 +576,12 @@ async def reserve_usage(
 
     Returns UsageStatus with the admission result and post-reservation quota.
     """
+    if caller is not None and caller.is_pro:
+        return _unlimited_pro_usage(caller.user_id)
+
     if not redis_client:
         logger.warning("Redis not available, denying metered request")
         raise QuotaUnavailableError("Usage tracking is temporarily unavailable")
-
-    if caller is not None and caller.is_pro:
-        return _unlimited_pro_usage(caller.user_id)
 
     counters = _usage_counters(request, caller)
     try:

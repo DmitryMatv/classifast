@@ -73,13 +73,22 @@ export class MobileMenu {
       { signal: this.signal },
     );
 
-    // Close on link click
-    const links = this.menu.querySelectorAll("a");
-    links.forEach((link) => {
-      link.addEventListener("click", () => this.close(), {
-        signal: this.signal,
-      });
-    });
+    // Close on link or auth modal trigger click (delegated so dynamically
+    // rendered mobile auth controls are covered too)
+    this.menu.addEventListener(
+      "click",
+      (event) => {
+        if (!(event.target instanceof Element)) return;
+        if (
+          event.target.closest(
+            "a, #clerk-sign-in-button-mobile, #clerk-sign-up-button-mobile",
+          )
+        ) {
+          this.close();
+        }
+      },
+      { signal: this.signal },
+    );
 
     // Close on outside click
     document.addEventListener(
@@ -907,6 +916,8 @@ export class ClerkAuth {
               "h-9 w-9 rounded-full overflow-hidden border-0 bg-transparent p-0 shadow-none",
             userButtonBox:
               "h-9 w-9 rounded-full overflow-hidden border-0 bg-transparent p-0 shadow-none",
+            userButtonPopoverRootBox: "z-[80]",
+            userButtonPopoverCard: "z-[80]",
           },
         },
       });
@@ -944,7 +955,7 @@ export class ClerkAuth {
       signUpBtn.className = `${SIGN_UP_CLASS} ${DESKTOP_AUTH_BUTTON_SIZE_CLASS} ml-2`;
     } else {
       signUpBtn.id = "clerk-sign-up-button-mobile";
-      signUpBtn.className = `${SIGN_UP_CLASS} ${MOBILE_AUTH_BUTTON_SIZE_CLASS} w-full text-center mb-2`;
+      signUpBtn.className = `${SIGN_UP_CLASS} ${MOBILE_AUTH_BUTTON_SIZE_CLASS} w-full text-center`;
     }
     signUpBtn.textContent = "Sign Up";
     signUpBtn.addEventListener("click", (e) => {
@@ -979,8 +990,8 @@ export class ClerkAuth {
         signInLink.className = `${SIGN_IN_CLASS} ${DESKTOP_AUTH_BUTTON_SIZE_CLASS}`;
         signUpLink.className = `${SIGN_UP_CLASS} ${DESKTOP_AUTH_BUTTON_SIZE_CLASS} ml-2`;
       } else {
-        signInLink.className = `${SIGN_IN_CLASS} ${MOBILE_AUTH_BUTTON_SIZE_CLASS} w-full text-center mb-2 block`;
-        signUpLink.className = `${SIGN_UP_CLASS} ${MOBILE_AUTH_BUTTON_SIZE_CLASS} w-full text-center mb-2 block`;
+        signInLink.className = `${SIGN_IN_CLASS} ${MOBILE_AUTH_BUTTON_SIZE_CLASS} w-full text-center mb-2`;
+        signUpLink.className = `${SIGN_UP_CLASS} ${MOBILE_AUTH_BUTTON_SIZE_CLASS} w-full text-center`;
       }
 
       return [signInLink, signUpLink];

@@ -5,14 +5,13 @@ so a Pro browser that decrypts it gets exactly what an unlocked render shows. -#
 set score_pct = (([[(result.score * 100), 0] | max, 100] | min) | round(2)
 if result.score is not none else 0)
 -%}
-{% if base_url and base_url.strip() %}
-{% set code_for_url = result.payload.original_id.replace('.', '') if 'NACE' in request.url.path
-else result.payload.original_id %}
-{% set detail_url = base_url ~ (code_for_url if append_code_to_url else '') ~
-(code_url_suffix | default('')) %}
-{% else %}
-{% set detail_url = '' %}
-{% endif %}
+{% set detail_url = build_code_detail_url(
+    base_url | default(''),
+    result.payload.original_id,
+    classifier_type | default(''),
+    append_code_to_url=append_code_to_url | default(true),
+    code_url_suffix=code_url_suffix | default(''),
+) %}
 <li class="rounded shadow border border-gray-200 relative overflow-hidden" role="listitem" data-classification-result
     data-code="{{ result.payload.original_id | e }}" data-name="{{ result.payload.class_name | default('') | e }}"
     data-score="{{ '%.2f'|format(score_pct) }}" data-score-raw="{{ result.score if result.score is not none else 0 }}"
@@ -36,11 +35,7 @@ else result.payload.original_id %}
                         <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
                     </svg>
                 </button>
-                {% if base_url and base_url.strip() %}
-                {% set code_for_url = result.payload.original_id.replace('.', '') if classifier_type == 'NACE'
-                else result.payload.original_id %}
-                {% set detail_url = base_url ~ (code_for_url if append_code_to_url else '') ~
-                (code_url_suffix | default('')) %}
+                {% if detail_url %}
                 <a href="{{ detail_url | e }}" target="_blank"
                     class="text-gray-600 text-2xl font-bold font-mono hover:text-sky-600 hover:underline hover:decoration-sky-600"
                     rel="noopener"
@@ -78,7 +73,7 @@ else result.payload.original_id %}
                         <span aria-hidden="true" class="code-spacer-halves"></span>
                         {%- endif -%}
                         {%- endfor -%}
-                        {% if base_url and base_url.strip() %}<svg xmlns="http://www.w3.org/2000/svg" width="24"
+                        {% if detail_url %}<svg xmlns="http://www.w3.org/2000/svg" width="24"
                             height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                             stroke-linecap="round" stroke-linejoin="round"
                             class="inline align-middle relative -top-0.5 ml-2 lucide lucide-external-link-icon lucide-external-link">

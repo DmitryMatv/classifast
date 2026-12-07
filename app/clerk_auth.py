@@ -6,9 +6,12 @@ import jwt
 from jwt.api_jwk import PyJWK
 
 from .dependencies import (
+    CLERK_API_BASE_URL,
     CLERK_FRONTEND_API,
     CLERK_PERMITTED_ORIGINS,
     CLERK_SECRET_KEY,
+    build_clerk_api_headers,
+    get_clerk_http_client,
     get_jwks_client,
 )
 
@@ -166,14 +169,12 @@ async def verify_clerk_session_active(session_id: str) -> str:
         raise ClerkAuthenticationError("Server configuration error", status_code=500)
 
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(
-                f"https://api.clerk.com/v1/sessions/{session_id}",
-                headers={
-                    "Authorization": f"Bearer {CLERK_SECRET_KEY}",
-                    "Clerk-API-Version": "2025-11-10",
-                },
-            )
+        client = get_clerk_http_client()
+        response = await client.get(
+            f"{CLERK_API_BASE_URL}/sessions/{session_id}",
+            headers=build_clerk_api_headers(CLERK_SECRET_KEY),
+            timeout=10.0,
+        )
     except (httpx.TimeoutException, httpx.RequestError) as exc:
         logger.error(
             "Clerk session verification request failed: %s", type(exc).__name__

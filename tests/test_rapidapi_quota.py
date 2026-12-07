@@ -145,6 +145,68 @@ class RapidApiQuotaBypassTests(unittest.IsolatedAsyncioTestCase):
             top_k=1,
         )
 
+    async def test_rapid_classify_formats_emdn_suffix_and_nace_dotless_urls(
+        self,
+    ) -> None:
+        rapid_app = self.build_app()
+        cases = [
+            (
+                "emdn",
+                "F02020201",
+                {
+                    "base_url": "https://webgate.ec.europa.eu/dyna2/emdn/",
+                    "code_url_suffix": "#title",
+                },
+                "https://webgate.ec.europa.eu/dyna2/emdn/F02020201#title",
+            ),
+            (
+                "nace",
+                "45.11",
+                {"base_url": "https://showvoc.op.europa.eu/nace2.1/"},
+                "https://showvoc.op.europa.eu/nace2.1/4511",
+            ),
+            (
+                "gpc",
+                "10000123",
+                {
+                    "base_url": "https://gpc-browser.gs1.org/",
+                    "append_code_to_url": False,
+                },
+                "https://gpc-browser.gs1.org/",
+            ),
+        ]
+
+        for standard, code, version_config, expected_url in cases:
+            with self.subTest(standard=standard):
+                outcome = build_classification_outcome(
+                    results=[
+                        {
+                            "score": 0.91,
+                            "payload": {
+                                "original_id": code,
+                                "class_name": "Sample class",
+                            },
+                        }
+                    ],
+                    version_config=version_config,
+                    version_name="v1",
+                )
+                request = build_request(rapid_app, "/api/v1/rapid/classify")
+                with patch.object(
+                    rapid_app.state.classification_service,
+                    "classify",
+                    new=AsyncMock(return_value=outcome),
+                ):
+                    response = await api.rapid_classify(
+                        request,
+                        query="sample",
+                        standard=standard,
+                        top_k=1,
+                        version=None,
+                    )
+                payload = json.loads(response.body)
+                self.assertEqual(payload["results"][0]["url"], expected_url)
+
 
 class RapidApiHealthTests(unittest.IsolatedAsyncioTestCase):
     def build_app(self) -> tuple[FastAPI, MagicMock, MagicMock]:

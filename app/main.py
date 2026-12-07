@@ -30,6 +30,7 @@ from .cache_profiles import (
 from .classification_executor import ClassificationExecutor
 from .classification_service import ClassificationService
 from .classifier_page_delivery import RESULT_LOCK_ENABLED
+from .dependencies import close_clerk_http_client
 from .embedder import AUTO_PROVIDER, OpenRouterEmbedder
 from .qdrant_connection import create_qdrant_client, resolve_qdrant_url
 from .qdrant_schema import (
@@ -307,8 +308,14 @@ async def lifespan(app: FastAPI):
         try:
             await classification_executor.close()
         finally:
-            if clients is not None:
-                await close_startup_clients(clients)
+            try:
+                if clients is not None:
+                    await close_startup_clients(clients)
+            finally:
+                try:
+                    await close_clerk_http_client()
+                except Exception as exc:
+                    logger.error("Error closing Clerk HTTP client: %s", exc)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -348,7 +355,8 @@ ATTACK_PATTERNS = re.compile(
     r"|"
     r"%3c%3c|%3e%3e"  # HTML injection attempts
     r"|"
-    r"(?<![a-zA-Z0-9])[0-9A-Fa-f]{64,}(?![a-zA-Z0-9])"  # 64+ hex chars at word boundaries
+    r"(?<![a-zA-Z0-9])[0-9A-Fa-f]{64,}(?![a-zA-Z0-9])",  # 64+ hex chars at word boundaries
+    re.IGNORECASE,
 )
 
 QUERY_WHITESPACE_RE = re.compile(r"\s+")
@@ -475,8 +483,12 @@ def _policy_response(url: URL, query_params: QueryParams) -> Response | None:
         )
         return _rejected_url_response()
 
-    pattern_checked_content = "".join(
-        [url.path or "", url.query or "", *query_params.values()]
+    pattern_checked_content = " ".join(
+        [
+            url.path or "",
+            url.query or "",
+            *(value for _, value in query_params.multi_items()),
+        ]
     )
     if ATTACK_PATTERNS.search(pattern_checked_content):
         logger.warning(
@@ -550,9 +562,12 @@ app.add_middleware(RequestPolicyMiddleware)
 # Mount static files with cache-profile-based browser and Cloudflare TTLs.
 def get_static_cache_profile(path: str) -> CacheProfile:
     """Map a static asset path to the cache profile used for the response."""
-    if path.endswith((".png", ".jpg", ".ico", ".pdf", ".zip", ".xlsx")):
+    normalized_path = path.lower()
+    if normalized_path.endswith(
+        (".png", ".jpg", ".gif", ".svg", ".ico", ".pdf", ".zip", ".xlsx")
+    ):
         return STATIC_MEDIA
-    if path.endswith((".css", ".js")):
+    if normalized_path.endswith((".css", ".js")):
         return STATIC_CODE
     return STATIC_TEXT
 

@@ -1,6 +1,9 @@
+import json
+import re
 import unittest
 from html import escape
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -9,6 +12,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.classifier_config import CLASSIFIER_CONFIG
+from app.classifier_page_delivery import build_classifier_page_context
+from app.dependencies import templates
 from app.main import RequestPolicyMiddleware
 from app.web import router
 from tests.helpers import build_classification_service
@@ -103,9 +108,7 @@ class RequestValidationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_repeated_digit_block_is_rejected(self):
         transport = httpx.ASGITransport(app=self.app)
-        # 32 and 48 digits stay under the separate 50-digit rule. A path is
-        # used because a trailing query value is checked twice back to back,
-        # which doubles its digit run.
+        # 32 and 48 digits stay under the separate 50-digit rule.
         repeated_blocks = ["12" * 16, "123" * 16]
 
         async with httpx.AsyncClient(
@@ -114,9 +117,50 @@ class RequestValidationTests(unittest.IsolatedAsyncioTestCase):
         ) as client:
             for block in repeated_blocks:
                 with self.subTest(block=block):
-                    response = await client.get(f"/echo/{block}")
+                    response = await client.get("/echo", params={"q": block})
                     self.assertEqual(response.status_code, 400)
                     self.assertEqual(response.json()["error"], "INVALID_ENCODING")
+
+    async def test_html_injection_pattern_is_case_insensitive(self):
+        transport = httpx.ASGITransport(app=self.app)
+
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+        ) as client:
+            for encoded in ("%3c%3c", "%3C%3C", "%3c%3C", "%3e%3e", "%3E%3E"):
+                with self.subTest(encoded=encoded):
+                    response = await client.get(f"/echo?q={encoded}")
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(response.json()["error"], "INVALID_ENCODING")
+
+    async def test_query_values_are_not_glued_to_raw_query_in_pattern_check(self):
+        transport = httpx.ASGITransport(app=self.app)
+
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+        ) as client:
+            # 30 digits (< 50) and 36 hex chars (< 64) would exceed the limits
+            # if url.query and decoded values were concatenated without a space.
+            for query in ("1234567890" * 3, "a1b2c3d4e5f6" * 3):
+                with self.subTest(query=query):
+                    response = await client.get("/echo", params={"q": query})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()["q"], query)
+
+    async def test_repeated_query_param_earlier_value_is_checked(self):
+        transport = httpx.ASGITransport(app=self.app)
+        encoded_fifty_ones = "%31" * 50
+
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+        ) as client:
+            response = await client.get(f"/echo?q={encoded_fifty_ones}&q=safe")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "INVALID_ENCODING")
 
     async def test_short_digit_sequences_are_not_rejected(self):
         transport = httpx.ASGITransport(app=self.app)
@@ -289,6 +333,115 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
             response.text,
         )
 
+    async def test_search_page_json_ld_escapes_special_characters(self):
+        transport = httpx.ASGITransport(app=self.app)
+
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+        ) as client:
+            response = await client.get(f"/{self.classifier_type}/men's_pump/")
+
+        self.assertEqual(response.status_code, 200)
+        blocks = re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>',
+            response.text,
+            re.DOTALL,
+        )
+        self.assertGreaterEqual(len(blocks), 4)
+        parsed = [json.loads(block) for block in blocks]
+        web_app = next(item for item in parsed if item.get("@type") == "WebApplication")
+        self.assertEqual(
+            web_app["name"],
+            f"{self.classifier_type} Code for men's pump | Classifast",
+        )
+
+        # Defense-in-depth: template-level JSON-LD serialization handles
+        # backslashes, quotes, and script-closing tags safely.
+        tricky_query = 'pump\\10 "</script><script>alert(1)</script>'
+        tricky_description = 'Desc with "quotes", \\slash, & </script>'
+        tricky_title = 'Title "quoted" \\1'
+        tricky_config = {
+            **self.config,
+            "title": tricky_title,
+            "description": tricky_description,
+        }
+        first_version = next(iter(self.config["versions"]))
+        context = build_classifier_page_context(
+            classifier_type=self.classifier_type,
+            config=tricky_config,
+            display_example="pump",
+            decoded_query=tricky_query,
+            validated_version=first_version,
+            first_version=first_version,
+            top_k=10,
+            default_top_k=10,
+            canonical_url=f"https://classifast.com/{self.classifier_type}/pump/?a=1&b=2",
+            results_data={},
+            default_example_prefill=False,
+            trigger_search_on_load=False,
+            results_loaded=False,
+        )
+        rendered = templates.env.get_template("classifier_page.html").render(
+            request=SimpleNamespace(
+                query_params={},
+                url_for=lambda name, **kw: f"/{name}",
+            ),
+            **context,
+        )
+        rendered_blocks = re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>',
+            rendered,
+            re.DOTALL,
+        )
+        self.assertGreaterEqual(len(rendered_blocks), 4)
+        rendered_parsed = [json.loads(block) for block in rendered_blocks]
+        rendered_web_app = next(
+            item for item in rendered_parsed if item.get("@type") == "WebApplication"
+        )
+        rendered_breadcrumb = next(
+            item for item in rendered_parsed if item.get("@type") == "BreadcrumbList"
+        )
+        self.assertEqual(
+            rendered_web_app["name"],
+            f"{self.classifier_type} Code for {tricky_query} | Classifast",
+        )
+        self.assertEqual(
+            rendered_web_app["mainEntity"]["description"],
+            tricky_description,
+        )
+        self.assertEqual(
+            rendered_breadcrumb["itemListElement"][1]["name"],
+            tricky_title,
+        )
+        for block in rendered_blocks:
+            self.assertNotIn("<script>", block)
+            self.assertNotIn("</script>", block)
+
+    async def test_fallback_classifier_base_page_json_ld_is_valid_json(self):
+        fallback_classifier = next(
+            name
+            for name in CLASSIFIER_CONFIG
+            if name not in {"UNSPSC", "ETIM", "NAICS", "ISIC", "HS", "NIC"}
+        )
+        transport = httpx.ASGITransport(app=self.app)
+
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+        ) as client:
+            response = await client.get(f"/{fallback_classifier}/")
+
+        self.assertEqual(response.status_code, 200)
+        blocks = re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>',
+            response.text,
+            re.DOTALL,
+        )
+        self.assertGreaterEqual(len(blocks), 4)
+        for block in blocks:
+            json.loads(block)
+
     async def test_base_page_keeps_generic_json_ld(self):
         transport = httpx.ASGITransport(app=self.app)
 
@@ -321,6 +474,8 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('class="auth-slot"', response.text)
         self.assertIn('data-auth-slot="desktop"', response.text)
         self.assertIn('id="desktop-auth-container"', response.text)
+        self.assertIn('data-auth-slot="mobile"', response.text)
+        self.assertIn('id="mobile-auth-container"', response.text)
 
     async def test_classifier_page_renders_stable_desktop_auth_slot(self):
         transport = httpx.ASGITransport(app=self.app)
@@ -335,6 +490,10 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('class="auth-slot"', response.text)
         self.assertIn('data-auth-slot="desktop"', response.text)
         self.assertIn('id="desktop-auth-container"', response.text)
+        self.assertIn('data-auth-slot="mobile"', response.text)
+        self.assertIn('id="mobile-auth-container"', response.text)
+        self.assertIn('aria-describedby="description-help"', response.text)
+        self.assertIn('id="description-help"', response.text)
 
     async def test_search_page_gates_initial_loader_on_auth_ready(self):
         transport = httpx.ASGITransport(app=self.app)

@@ -44,14 +44,69 @@ class SanitizeQueryTextTests(unittest.TestCase):
         self.assertEqual(sanitized, query)
 
     def test_accepts_numeric_classification_codes(self) -> None:
-        self.assertEqual(sanitize_query_text("8471.30-0000"), "8471.30-0000")
+        for code in ("8471.30-0000", "2525", "2525.10", "25251000", "25252525"):
+            with self.subTest(code=code):
+                self.assertEqual(sanitize_query_text(code), code)
+
+    def test_accepts_queries_containing_repeated_25_or_short_hex_words(self) -> None:
+        for query in (
+            "CAT 2525",
+            "CAD 3D",
+            "cafe 2",
+            "beef 2",
+            "decaf 1",
+            "face 3d",
+            "25% off",
+            "discount %25%25 off",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(sanitize_query_text(query), query)
+
+    def test_accepts_pasted_specs_with_many_numeric_values(self) -> None:
+        spec = (
+            "Industrial pump 2024 2025 1000W 1200mm 1500mm "
+            "2000 2400 3000 3600 4000 5000 6000 7000 8000"
+        )
+
+        self.assertEqual(sanitize_query_text(spec), spec)
 
     def test_rejects_suspicious_percent_encoding_pattern(self) -> None:
+        for query in ("foo%25%25%25bar", "foo%252525bar", "foo%25252520bar"):
+            with self.subTest(query=query):
+                with self.assertRaises(HTTPException) as ctx:
+                    sanitize_query_text(query)
+
+                self.assertEqual(ctx.exception.status_code, 400)
+                self.assertIn("suspicious URL encoding patterns", ctx.exception.detail)
+
+    def test_rejects_repeated_mixed_hex_sequences(self) -> None:
+        query = " ".join(
+            [
+                "a1b2",
+                "c3d4",
+                "e5f6",
+                "1a2b",
+                "3c4d",
+                "5e6f",
+                "7a8b",
+                "9c0d",
+                "1e2f",
+                "3a4b",
+            ]
+        )
+
         with self.assertRaises(HTTPException) as ctx:
-            sanitize_query_text("25252525")
+            sanitize_query_text(query)
 
         self.assertEqual(ctx.exception.status_code, 400)
-        self.assertIn("suspicious URL encoding patterns", ctx.exception.detail)
+        self.assertIn("suspicious hex encoding patterns", ctx.exception.detail)
+
+    def test_rejects_long_hex_heavy_encoded_garbage(self) -> None:
+        with self.assertRaises(HTTPException) as ctx:
+            sanitize_query_text("abcdefabcdefabcdefabcdefabcdef12")
+
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertIn("encoded garbage", ctx.exception.detail)
 
     def test_rejects_too_short_query(self) -> None:
         with self.assertRaises(HTTPException) as ctx:

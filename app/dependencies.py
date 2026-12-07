@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi.templating import Jinja2Templates
 from jwt.jwks_client import PyJWKClient
 from markupsafe import Markup, escape
@@ -117,6 +118,32 @@ def group_original_id_tokens(original_id: object) -> list[dict[str, object]]:
     return tokens
 
 
+def build_code_detail_url(
+    base_url: object,
+    original_id: object,
+    classifier_type: object = "",
+    *,
+    append_code_to_url: bool = True,
+    code_url_suffix: object = "",
+) -> str:
+    """Build the external reference URL for a classification code."""
+    normalized_base_url = str(base_url or "")
+    if not normalized_base_url.strip():
+        return ""
+
+    code = str(original_id or "")
+    if not code:
+        return ""
+
+    if str(classifier_type or "").strip().upper() == "NACE":
+        code = code.replace(".", "")
+
+    suffix = str(code_url_suffix or "")
+    if append_code_to_url:
+        return f"{normalized_base_url}{code}{suffix}"
+    return f"{normalized_base_url}{suffix}"
+
+
 # Setup Jinja2 templates
 APP_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=APP_DIR / "templates")
@@ -158,6 +185,7 @@ def asset_url(path: str) -> str:
 
 env_globals: dict[str, Any] = templates.env.globals
 env_globals["asset_url"] = asset_url
+env_globals["build_code_detail_url"] = build_code_detail_url
 
 # Clerk Authentication Configuration
 CLERK_SECRET_KEY = os.getenv("CLERK_SECRET_KEY")
@@ -167,9 +195,37 @@ if CLERK_FRONTEND_API:
         CLERK_FRONTEND_API.replace("https://", "").replace("http://", "").rstrip("/")
     )
 CLERK_PERMITTED_ORIGINS = os.getenv("CLERK_PERMITTED_ORIGINS", "")
+CLERK_API_BASE_URL = "https://api.clerk.com/v1"
+CLERK_API_VERSION = "2026-08-20"
 
 # Cached JWKS client for Clerk JWT verification
 _jwks_client = None
+# Shared pooled HTTP client for Clerk Backend API requests
+_clerk_http_client: httpx.AsyncClient | None = None
+
+
+def build_clerk_api_headers(secret_key: str) -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {secret_key}",
+        "Clerk-API-Version": CLERK_API_VERSION,
+    }
+
+
+def get_clerk_http_client() -> httpx.AsyncClient:
+    """Return a shared, pooled AsyncClient for Clerk Backend API calls."""
+    global _clerk_http_client
+    if _clerk_http_client is None or _clerk_http_client.is_closed:
+        _clerk_http_client = httpx.AsyncClient(timeout=10.0)
+    return _clerk_http_client
+
+
+async def close_clerk_http_client() -> None:
+    """Close the shared Clerk AsyncClient during application shutdown."""
+    global _clerk_http_client
+    client = _clerk_http_client
+    _clerk_http_client = None
+    if client is not None and not client.is_closed:
+        await client.aclose()
 
 
 def get_jwks_client() -> PyJWKClient | None:

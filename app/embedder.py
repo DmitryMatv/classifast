@@ -28,6 +28,18 @@ def _is_transient_embedding_error(error: BaseException) -> bool:
     return False
 
 
+class _BoundedWait(tenacity.wait.wait_base):
+    """Cap retry backoff so waiting never pushes past a call's deadline."""
+
+    def __init__(self, base_wait: tenacity.wait.wait_base, deadline: float) -> None:
+        self._base_wait = base_wait
+        self._deadline = deadline
+
+    def __call__(self, retry_state: tenacity.RetryCallState) -> float:
+        remaining = max(0.0, self._deadline - time.monotonic())
+        return min(self._base_wait(retry_state), max(0.0, remaining - 0.1))
+
+
 def _provider_routing(provider: str) -> dict[str, Any]:
     if provider == AUTO_PROVIDER:
         return {"sort": "latency", "require_parameters": True}
@@ -100,18 +112,32 @@ class OpenRouterEmbedder:
         self, payload: dict[str, Any], max_seconds: float | None
     ) -> Any:
         stop: tenacity.stop.stop_base = tenacity.stop_after_attempt(3)
-        request_timeout = self._timeout_seconds
+        wait: tenacity.wait.wait_base = tenacity.wait_exponential(
+            multiplier=1, min=1, max=10
+        )
+        deadline: float | None = None
         if max_seconds is not None:
-            request_timeout = max(0.1, min(max_seconds, self._timeout_seconds))
+            deadline = time.monotonic() + max_seconds
             stop = stop | tenacity.stop_after_delay(max_seconds)
+            wait = _BoundedWait(wait, deadline)
         retryer = tenacity.Retrying(
             stop=stop,
-            wait=tenacity.wait_exponential(multiplier=1, min=1, max=10),
+            wait=wait,
             retry=tenacity.retry_if_exception(_is_transient_embedding_error),
             reraise=True,
         )
+        attempt = 0
 
         def _post() -> Any:
+            nonlocal attempt
+            attempt += 1
+            if max_seconds is None or deadline is None:
+                request_timeout = self._timeout_seconds
+            elif attempt == 1:
+                request_timeout = max(0.1, min(max_seconds, self._timeout_seconds))
+            else:
+                remaining = deadline - time.monotonic()
+                request_timeout = max(0.1, min(remaining, self._timeout_seconds))
             response = self._client.post(
                 OPENROUTER_EMBEDDINGS_URL, json=payload, timeout=request_timeout
             )
