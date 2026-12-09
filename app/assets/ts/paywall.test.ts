@@ -864,4 +864,46 @@ describe("paywall.ts", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(window.htmx?.ajax).toHaveBeenCalledTimes(1);
   });
+
+  it("re-enables upgrade buttons and allows a new checkout after returning from Polar via bfcache", async () => {
+    notify({ id: "user_123" }, { getToken: vi.fn(async () => "token") });
+    vi.mocked(fetch).mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ url: "https://billing.example/checkout" })),
+    );
+    window.__paywallNavigate = vi.fn();
+    const target = document.getElementById("results-container");
+    if (!target) throw new Error("Missing results target");
+    target.innerHTML = LOCKED_RESULTS;
+    await initialize();
+    const unlock = target.querySelector("[data-upgrade-button]");
+    if (!(unlock instanceof HTMLButtonElement))
+      throw new Error("Missing unlock");
+
+    unlock.click();
+    await flush();
+    expect(window.__paywallNavigate).toHaveBeenCalledTimes(1);
+    expect(unlock.disabled).toBe(true);
+    expect(unlock.textContent).toBe("Preparing...");
+
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    );
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+    expect(unlock.disabled).toBe(false);
+    expect(unlock.textContent?.trim()).toBe("Unlock with Pro");
+
+    unlock.click();
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(window.__paywallNavigate).toHaveBeenCalledTimes(2);
+
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+    expect(unlock.disabled).toBe(false);
+    expect(unlock.textContent?.trim()).toBe("Unlock with Pro");
+  });
 });

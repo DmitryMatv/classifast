@@ -38,10 +38,12 @@ beforeEach(() => {
   window.__commonLifecycleAbort?.abort();
   window.__classifierLifecycleAbort?.abort();
   window.__classifierHistoryAbort?.abort();
+  window.__storefrontLifecycleAbort?.abort();
   delete window.__commonLifecycleAbort;
   delete window.__commonController;
   delete window.__classifierLifecycleAbort;
   delete window.__classifierHistoryAbort;
+  delete window.__storefrontLifecycleAbort;
   delete window.__checkoutReturnUrl;
   document.body.innerHTML = "";
   document.head.innerHTML = "";

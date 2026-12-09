@@ -203,6 +203,9 @@ if (!window.__paywallScriptParsed) {
         (event) => {
           const form = this.suspendedForm;
           this.suspendedForm = null;
+          if (this.operation.kind === "redirecting") {
+            this.operation = { kind: "idle" };
+          }
           this.refresh();
           if (
             event.persisted &&
@@ -654,6 +657,8 @@ if (!window.__paywallScriptParsed) {
       this.stopRecovery(true);
       if (this.operation.kind === "creating") {
         this.operation.controller.abort();
+        this.operation = { kind: "idle" };
+      } else if (this.operation.kind === "redirecting") {
         this.operation = { kind: "idle" };
       }
       if (

@@ -1,9 +1,17 @@
 import "./types/globals";
 
-const restoreTimeouts = new WeakMap<
-  HTMLButtonElement,
-  Parameters<typeof clearTimeout>[0]
->();
+const CHECKOUT_TIMEOUT_MS = 30000;
+const ERROR_RESTORE_DELAY_MS = 3000;
+
+type ButtonCheckoutState = {
+  originalHtml: string;
+  originalDisabled: boolean;
+  controller: AbortController | null;
+  restoreTimeout: ReturnType<typeof setTimeout> | null;
+  busy: boolean;
+};
+
+const checkoutStates = new Map<HTMLButtonElement, ButtonCheckoutState>();
 
 function redirectToStorefrontUrl(url: string): void {
   if (window.__storefrontNavigate) {
@@ -14,67 +22,133 @@ function redirectToStorefrontUrl(url: string): void {
   window.location.assign(url);
 }
 
-function restoreButton(
-  button: HTMLButtonElement,
-  originalHtml: string,
-  originalDisabled: boolean,
-): void {
-  button.innerHTML = originalHtml;
-  button.disabled = originalDisabled;
+function restoreButton(button: HTMLButtonElement): void {
+  const state = checkoutStates.get(button);
+  if (!state) return;
+
+  const controller = state.controller;
+  state.controller = null;
+  controller?.abort();
+
+  if (state.restoreTimeout !== null) {
+    clearTimeout(state.restoreTimeout);
+    state.restoreTimeout = null;
+  }
+
+  button.innerHTML = state.originalHtml;
+  button.disabled = state.originalDisabled;
+  checkoutStates.delete(button);
+}
+
+function abortInFlightCheckouts(): void {
+  for (const state of checkoutStates.values()) {
+    if (!state.controller) continue;
+    const controller = state.controller;
+    state.controller = null;
+    controller.abort();
+  }
+}
+
+function restoreAllButtons(): void {
+  for (const button of Array.from(checkoutStates.keys())) {
+    restoreButton(button);
+  }
 }
 
 async function startCheckout(button: HTMLButtonElement): Promise<void> {
   const slug = button.dataset["mappingSlug"];
   if (!slug) return;
 
-  const existingRestoreTimeout = restoreTimeouts.get(button);
-  if (existingRestoreTimeout) {
-    clearTimeout(existingRestoreTimeout);
-    restoreTimeouts.delete(button);
+  let state = checkoutStates.get(button);
+  if (state?.busy) return;
+
+  if (state && state.restoreTimeout !== null) {
+    clearTimeout(state.restoreTimeout);
+    state.restoreTimeout = null;
   }
 
-  const originalHtml = button.innerHTML;
-  const originalDisabled = button.disabled;
+  if (!state) {
+    state = {
+      originalHtml: button.innerHTML,
+      originalDisabled: button.disabled,
+      controller: null,
+      restoreTimeout: null,
+      busy: true,
+    };
+    checkoutStates.set(button, state);
+  } else {
+    state.busy = true;
+  }
+
   const returnUrl = new URL(
     button.dataset["returnUrl"] || window.location.href,
     window.location.origin,
   ).toString();
 
+  const controller = new AbortController();
+  state.controller = controller;
+
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    CHECKOUT_TIMEOUT_MS,
+  );
+  const aborted = new Promise<never>((_resolve, reject) => {
+    controller.signal.addEventListener(
+      "abort",
+      () => reject(new DOMException("Checkout timed out", "AbortError")),
+      { once: true },
+    );
+  });
+
   button.disabled = true;
   button.innerHTML = "Preparing...";
 
   try {
-    const response = await fetch("/api/create-mapping-checkout", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        slug,
-        return_url: returnUrl,
-      }),
-    });
+    const url = await Promise.race([
+      aborted,
+      (async () => {
+        const response = await fetch("/api/create-mapping-checkout", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            slug,
+            return_url: returnUrl,
+          }),
+        });
 
-    if (!response.ok) {
-      throw new Error("Checkout creation failed");
-    }
+        if (!response.ok) {
+          throw new Error("Checkout creation failed");
+        }
 
-    const data = (await response.json()) as { url?: string };
-    if (!data.url) {
-      throw new Error("No checkout URL returned");
-    }
+        const data = (await response.json()) as { url?: string };
+        if (!data.url) {
+          throw new Error("No checkout URL returned");
+        }
 
-    redirectToStorefrontUrl(data.url);
+        return data.url;
+      })(),
+    ]);
+
+    if (state.controller !== controller) return;
+    state.controller = null;
+    redirectToStorefrontUrl(url);
   } catch (error: unknown) {
+    if (state.controller !== controller) return;
+    state.controller = null;
+    state.busy = false;
+
     console.error("Mapping checkout failed:", error);
     button.innerHTML = "Error - Try again";
     button.disabled = false;
 
-    const restoreTimeout = setTimeout(() => {
-      restoreButton(button, originalHtml, originalDisabled);
-      restoreTimeouts.delete(button);
-    }, 3000);
-    restoreTimeouts.set(button, restoreTimeout);
+    state.restoreTimeout = setTimeout(() => {
+      restoreButton(button);
+    }, ERROR_RESTORE_DELAY_MS);
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -125,6 +199,25 @@ function cleanupCheckoutParams(): void {
 export function initStorefront(): void {
   if (window.__storefrontInitialized) return;
   window.__storefrontInitialized = true;
+
+  window.__storefrontLifecycleAbort?.abort();
+  const lifecycle = new AbortController();
+  window.__storefrontLifecycleAbort = lifecycle;
+
+  window.addEventListener(
+    "pagehide",
+    () => {
+      abortInFlightCheckouts();
+    },
+    { signal: lifecycle.signal },
+  );
+  window.addEventListener(
+    "pageshow",
+    () => {
+      restoreAllButtons();
+    },
+    { signal: lifecycle.signal },
+  );
 
   cleanupCheckoutParams();
   initializeBuyButtons();

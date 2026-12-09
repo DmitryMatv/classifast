@@ -27,6 +27,7 @@ declare global {
     __paywallNavigate?: (url: string) => void;
     __paywallScriptParsed?: boolean;
     __storefrontInitialized?: boolean;
+    __storefrontLifecycleAbort?: AbortController;
     __storefrontNavigate?: (url: string) => void;
     htmx?: HtmxInstance;
     ShareLink?: {
