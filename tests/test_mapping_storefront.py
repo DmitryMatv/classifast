@@ -54,10 +54,7 @@ class MappingStorefrontRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('data-auth-slot="desktop"', response.text)
         self.assertNotIn('id="desktop-auth-container"', response.text)
         self.assertIn('data-auth-ui="disabled"', response.text)
-        self.assertIn(
-            "background-image: linear-gradient(180deg, #c6ecff 0%, #ebf8ff 30%, #ffffff 100%);",
-            response.text,
-        )
+        self.assertIn("background-color: #f1f5f9;", response.text)
         self.assertNotIn(
             "background-attachment: scroll, scroll, scroll;", response.text
         )
@@ -78,10 +75,7 @@ class MappingStorefrontRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('data-auth-slot="desktop"', response.text)
         self.assertNotIn('id="desktop-auth-container"', response.text)
         self.assertIn('data-auth-ui="disabled"', response.text)
-        self.assertIn(
-            "background-image: linear-gradient(180deg, #c6ecff 0%, #ebf8ff 30%, #ffffff 100%);",
-            response.text,
-        )
+        self.assertIn("background-color: #f1f5f9;", response.text)
         self.assertNotIn(
             "background-attachment: scroll, scroll, scroll;", response.text
         )

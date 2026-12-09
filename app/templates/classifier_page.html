@@ -482,7 +482,7 @@
         }
 
         .classifier-surface {
-            background-color: #c6ecff;
+            background-color: #f1f5f9;
         }
 
         .js-score-animations [data-score-bar] {
@@ -693,7 +693,7 @@
 
 <body class="classifier-surface text-gray-800 min-h-screen"
     style="font-family: 'Inter', sans-serif; font-feature-settings: 'liga' 1, 'calt' 1;">
-    <header class="bg-white relative z-10">
+    <header class="bg-white border-b border-slate-200 relative z-10">
         <div class="container mx-auto flex min-h-14 justify-between items-center max-w-6xl px-4">
             <a href="{{ url_for('read_root') }}" class="flex items-center">
                 <p class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></p>
@@ -793,7 +793,7 @@
             </ol>
         </nav>
 
-        <section id="classifier-form-section" class="bg-white p-6 rounded-lg shadow mb-4"
+        <section id="classifier-form-section" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4"
             aria-labelledby="classifier-form-heading">
             <div class="relative">
                 <h2 id="classifier-form-heading">{{ heading }}</h2>
@@ -1010,7 +1010,7 @@
 
                 <textarea name="product_description" id="product_description_area" placeholder="{{ example }}" required
                     aria-describedby="description-help" maxlength="4000" role="textbox" aria-label="Product description"
-                    class="w-full px-2 py-2 border border-gray-400 rounded min-h-20 h-20 max-h-200 resize-y mb-2">{%- if query -%}{{ query | escape }}{%- endif -%}</textarea>
+                    class="w-full px-2 py-2 border border-gray-400 rounded min-h-11 h-20 max-h-200 resize-y mb-2">{%- if query -%}{{ query | escape }}{%- endif -%}</textarea>
                 <p id="description-help" class="sr-only">Describe your product or service, or paste a known code. Press
                     Enter to search or Shift+Enter for a new line.</p>
                 <!-- Textarea enhancer is initialized inline at the bottom -->
@@ -1066,7 +1066,8 @@
         {% endif %}
 
         {% if classifier_type == 'ETIM' %}
-        <section id="etim-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="etim-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">ETIM Technical Classification Guide</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1103,7 +1104,8 @@
         {% endif %}
 
         {% if classifier_type == 'NAICS' %}
-        <section id="naics-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="naics-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">NAICS Business Classification System</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1142,7 +1144,8 @@
         {% endif %}
 
         {% if classifier_type == 'ISIC' %}
-        <section id="isic-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="isic-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">ISIC: UN's Global Economic Classification</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1182,7 +1185,7 @@
         {% endif %}
 
         {% if classifier_type == 'HS' %}
-        <section id="hs-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="hs-guide" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">Harmonized System (HS) Code Guide</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1221,7 +1224,7 @@
         {% endif %}
 
         {% if classifier_type == 'CN' %}
-        <section id="cn-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="cn-guide" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">Combined Nomenclature (CN) Code Guide</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1260,7 +1263,8 @@
         {% endif %}
 
         {% if classifier_type == 'NACE' %}
-        <section id="nace-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="nace-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">NACE: EU Economic Activity Classification</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1300,7 +1304,8 @@
         {% endif %}
 
         {% if classifier_type == 'NIC' %}
-        <section id="nic-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="nic-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">NIC: India's Economic Activity Classification</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1337,7 +1342,8 @@
         {% endif %}
 
         {% if classifier_type == 'CPV' %}
-        <section id="cpv-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="cpv-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">CPV: Common Procurement Vocabulary Guide</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1376,7 +1382,8 @@
         {% endif %}
 
         {% if classifier_type == 'NSN' %}
-        <section id="nsn-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4">
+        <section id="nsn-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
             <h2 class="text-xl font-bold text-gray-800 mb-4">NSN: NATO Stock Number Classification Guide</h2>
 
             <div class="grid md:grid-cols-2 gap-4">
@@ -1419,7 +1426,8 @@
         {% endif %}
 
         {% if not url_params.search and popular_lookup_links %}
-        <section id="popular-lookups" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4"
+        <section id="popular-lookups"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4"
             aria-labelledby="popular-lookups-heading">
             <h2 id="popular-lookups-heading" class="text-xl font-bold text-gray-800 mb-4">
                 Popular {{ classifier_type }} code lookups
@@ -1437,7 +1445,8 @@
         {% endif %}
 
         <!-- Cross-standard comparison section for enhanced internal linking -->
-        <section id="comparison-guide" class="bg-white p-6 rounded-lg shadow max-w-5xl mx-auto mt-4"
+        <section id="comparison-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4"
             role="complementary" aria-label="Other Classification Standards">
 
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">

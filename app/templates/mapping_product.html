@@ -416,16 +416,24 @@
 
 <body class="mapping-surface text-gray-800 min-h-screen" data-auth-ui="disabled"
     style="font-family: 'Inter', sans-serif; font-feature-settings: 'liga' 1, 'calt' 1;">
-    <header class="bg-white border-b border-slate-200 relative">
+    <header class="bg-white border-b border-slate-200 relative z-10">
         <div class="container mx-auto flex min-h-14 justify-between items-center max-w-6xl px-4">
-            <a href="{{ url_for('read_root') }}" class="flex items-center">
-                <p class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></p>
+            <div class="flex items-center">
+                <a href="{{ url_for('read_root') }}" class="flex items-center">
+                    <p class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></p>
+                </a>
                 <span class="text-sm md:text-xl font-medium text-slate-600">{{ product.source_standard }} -> {{
                     product.target_standard }}</span>
-            </a>
+            </div>
 
             <nav class="desktop-nav ml-auto mr-8" role="navigation" aria-label="Main navigation">
                 <ul class="flex space-x-6 items-center">
+                    <li><a href="{{ url_for('read_root') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Home">Home</a></li>
+                    <li><a href="{{ url_for('show_mapping_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Mapping Files">Mapping</a></li>
                     <li><a href="{{ url_for('show_classifier_page', classifier_type=product.source_standard) }}"
                             class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">
                             {{ product.source_standard }}</a>
@@ -476,7 +484,8 @@
                         <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}" class="menu-chip">HTS</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='NACE') }}"
                             class="menu-chip">NACE</a>
-                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC
+                            (India)</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
                     </div>

@@ -353,7 +353,7 @@
             position: relative;
             z-index: 2;
             background: var(--paper);
-            border-bottom: none;
+            border-bottom: 1px solid var(--rule);
         }
 
         /* Hero */
@@ -917,7 +917,8 @@
                         <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}" class="menu-chip">HTS</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='NACE') }}"
                             class="menu-chip">NACE</a>
-                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC
+                            (India)</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
                     </div>
@@ -950,7 +951,7 @@
                                 class="cta-primary">Find UNSPSC code</a>
                             <a href="#standards" class="cta-secondary">Browse all classifiers</a>
                         </div>
-                        <p class="hero-note">10 free searches. 30 more with free account. Unlimited for $27.</p>
+                        <p class="hero-note">Free to use. No account needed. Full results for $27.</p>
                     </div>
 
                     <!-- Static sample of a real UNSPSC result, so the visitor sees the product -->
@@ -1039,7 +1040,7 @@
                 <div class="feature-grid mt-8" role="list">
                     <article class="feature" role="listitem">
                         <h3>Cost-effective</h3>
-                        <p>Try free, then go unlimited for a flat $27. No per-match fees.</p>
+                        <p>Free search. Unlock full results for $27 monthly. No per-match fees.</p>
                     </article>
                     <article class="feature" role="listitem">
                         <h3>Almost instant</h3>
