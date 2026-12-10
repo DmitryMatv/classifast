@@ -906,4 +906,31 @@ describe("paywall.ts", () => {
     expect(unlock.disabled).toBe(false);
     expect(unlock.textContent?.trim()).toBe("Unlock with Pro");
   });
+
+  it("recovers upgrade buttons to retry state if redirect throws", async () => {
+    notify({ id: "user_123" }, { getToken: vi.fn(async () => "token") });
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ url: "http://[::1" })),
+    );
+    window.__paywallNavigate = vi.fn(() => {
+      throw new DOMException("Invalid URL", "SyntaxError");
+    });
+    const target = document.getElementById("results-container");
+    if (!target) throw new Error("Missing results target");
+    target.innerHTML = LOCKED_RESULTS;
+    await initialize();
+    const unlock = target.querySelector("[data-upgrade-button]");
+    if (!(unlock instanceof HTMLButtonElement))
+      throw new Error("Missing unlock");
+
+    unlock.click();
+    await flush();
+
+    expect(unlock.disabled).toBe(false);
+    expect(unlock.textContent?.trim()).toBe("Error - Try again");
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(unlock.disabled).toBe(false);
+    expect(unlock.textContent?.trim()).toBe("Unlock with Pro");
+  });
 });

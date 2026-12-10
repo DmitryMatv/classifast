@@ -433,8 +433,10 @@ if (!window.__paywallScriptParsed) {
           ClerkHelpers.submitForm();
           return;
         }
-        this.operation = { kind: "redirecting" };
         redirectToPaywallUrl(url);
+        if (this.operation === operation) {
+          this.operation = { kind: "redirecting" };
+        }
       } catch (error: unknown) {
         if (this.operation !== operation) return;
         console.error("Upgrade failed:", error);

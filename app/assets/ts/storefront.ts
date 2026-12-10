@@ -133,8 +133,10 @@ async function startCheckout(button: HTMLButtonElement): Promise<void> {
     ]);
 
     if (state.controller !== controller) return;
-    state.controller = null;
     redirectToStorefrontUrl(url);
+    if (state.controller === controller) {
+      state.controller = null;
+    }
   } catch (error: unknown) {
     if (state.controller !== controller) return;
     state.controller = null;
