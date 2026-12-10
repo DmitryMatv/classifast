@@ -6,15 +6,16 @@ set score_pct = (([[(result.score * 100), 0] | max, 100] | min) | round(2)
 if result.score is not none else 0)
 -%}
 {% set detail_url = build_code_detail_url(
-    base_url | default(''),
-    result.payload.original_id,
-    classifier_type | default(''),
-    append_code_to_url=append_code_to_url | default(true),
-    code_url_suffix=code_url_suffix | default(''),
+base_url | default(''),
+result.payload.original_id,
+classifier_type | default(''),
+append_code_to_url=append_code_to_url | default(true),
+code_url_suffix=code_url_suffix | default(''),
 ) %}
-<li class="rounded shadow-xs border border-slate-200 relative overflow-hidden" role="listitem" data-classification-result
-    data-code="{{ result.payload.original_id | e }}" data-name="{{ result.payload.class_name | default('') | e }}"
-    data-score="{{ '%.2f'|format(score_pct) }}" data-score-raw="{{ result.score if result.score is not none else 0 }}"
+<li class="rounded shadow-xs border border-slate-200 relative overflow-hidden" role="listitem"
+    data-classification-result data-code="{{ result.payload.original_id | e }}"
+    data-name="{{ result.payload.class_name | default('') | e }}" data-score="{{ '%.2f'|format(score_pct) }}"
+    data-score-raw="{{ result.score if result.score is not none else 0 }}"
     data-definition="{{ result.payload.definition | default('') | e }}" {% if result.payload.id_level
     %}data-level="{{ result.payload.id_level | e }}" {% endif %} {% if result.payload.supplementary_unit
     %}data-unit="{{ result.payload.supplementary_unit | e }}{% if result.payload.supplementary_unit_name %} ({{ result.payload.supplementary_unit_name | e }}){% endif %}"
@@ -44,7 +45,7 @@ if result.score is not none else 0)
                     <span class="text-gray-600 text-2xl font-bold font-mono">
                         {% endif %}
                         {%- set id_tokens = result.payload.original_id | group_original_id_tokens -%}
-                        {%- set exclude_spacers = ['ETIM', 'HTS', 'NSN'] -%}
+                        {%- set exclude_spacers = ['ETIM', 'HTS', 'NSN', 'UK-SIC'] -%}
                         {#- Do not split 5-digit NIC 2008 codes; right-aligned pairs would split the 2-digit division.
                         -#}
                         {%- set skip_spacers = classifier_type in exclude_spacers or (classifier_type == 'NIC' and
@@ -73,8 +74,8 @@ if result.score is not none else 0)
                         <span aria-hidden="true" class="code-spacer-halves"></span>
                         {%- endif -%}
                         {%- endfor -%}
-                        {% if detail_url %}<svg xmlns="http://www.w3.org/2000/svg" width="24"
-                            height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        {% if detail_url %}<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                             stroke-linecap="round" stroke-linejoin="round"
                             class="inline align-middle relative -top-0.5 ml-2 lucide lucide-external-link-icon lucide-external-link">
                             <path d="M15 3h6v6" />
@@ -102,14 +103,17 @@ if result.score is not none else 0)
             {#- The classification's raw levels, from the section down. One size and color
             throughout. CN: 1 section, 2 chapter, 3 heading, then one level per official dash, which
             the indent and its dash mark; sections and chapters are all capitals in the source, so
-            they render in sentence case. NIC: 1 section, 2 division, 3 group, 4 class, 5 sub-class;
-            the sub-class is the card's own code and title, so its row is left out. Other
+            they render in sentence case. NIC and UK-SIC: 1 section, 2 division, 3 group, 4 class,
+            5 sub-class; the leaf is the card's own code and title, so its row is left out, and
+            UK-SIC sets show_notes to render non-path definition notes below the hierarchy. Other
             classifiers keep their definition: EMDN's hierarchy is text, not levels. -#}
             {%- set trees = {
             'CN': {'labels': {1: 'Section ', 2: 'Chapter '}, 'sentence_case_below': 3, 'indent_below': 3,
-            'show_leaf': true},
+            'show_leaf': true, 'show_notes': false},
             'NIC': {'labels': {1: 'Section ', 2: 'Division '}, 'sentence_case_below': 0, 'indent_below': 0,
-            'show_leaf': false},
+            'show_leaf': false, 'show_notes': false},
+            'UK-SIC': {'labels': {1: 'Section ', 2: 'Division '}, 'sentence_case_below': 0, 'indent_below': 0,
+            'show_leaf': false, 'show_notes': true},
             } -%}
             {%- set tree = trees.get(classifier_type) -%}
             {%- set hierarchy = result.payload.get('hierarchy') -%}
@@ -132,6 +136,10 @@ if result.score is not none else 0)
                 </li>
                 {% endfor %}
             </ol>
+            {% if tree.show_notes and result.payload.definition and not
+            is_hierarchy_path_definition(result.payload.definition, raw_hierarchy) %}
+            <div class="definition text-gray-600 mt-2">{{ result.payload.definition | format_definition }}</div>
+            {% endif %}
             {% else %}
             <div class="definition text-gray-600 mt-1">{{ result.payload.definition | format_definition }}</div>
             {% endif %}
@@ -215,13 +223,15 @@ if result.score is not none else 0)
     </div>
     <div class="mt-2 text-gray-500">
         <p>
-            Results can be wrong. Check the code against the official {{ classifier_type | default('', true) | e }}
-            source before you use it in a customs declaration, tender, business registration, or report.
+            Results can be wrong. Check the code against the official {{ classifier_type | default('', true) |
+            replace('-', ' ') | e }}
+            source.
         </p>
         <p id="description-pro-tip" class="mt-2">
-            For the best match, name the product or service and add the details that set it apart, such as
-            material, function, or intended use. Any language works, and so do specifications, tables, lists,
-            and raw pasted text. To look up a known code, enter the code itself.
+            For the best results, provide the most relevant and accurate name and description, as well as the details
+            that set it apart (e.g., material, function, or intended use).
+            Any language works, and so do specifications, tables, lists, and raw pasted text.
+            To look up a known code, enter the code itself.
         </p>
     </div>
 

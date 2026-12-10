@@ -422,7 +422,7 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         fallback_classifier = next(
             name
             for name in CLASSIFIER_CONFIG
-            if name not in {"UNSPSC", "ETIM", "NAICS", "ISIC", "HS", "NIC"}
+            if name not in {"UNSPSC", "ETIM", "NAICS", "ISIC", "HS", "NIC", "UK-SIC"}
         )
         transport = httpx.ASGITransport(app=self.app)
 

@@ -238,6 +238,188 @@ class ResultCardHierarchyTests(unittest.TestCase):
         self.assertNotIn("data-hierarchy", html)
         self.assertIn("Ball or roller bearings &gt; Parts", html)
 
+    def test_uksic_2007_ons_leaf_renders_hierarchy_without_duplicate_definition_or_spacers(
+        self,
+    ) -> None:
+        html = _render_card(
+            {
+                "original_id": "62012",
+                "class_name": "Business and domestic software development",
+                "definition": (
+                    "Computer programming, consultancy and related activities > "
+                    "Computer programming activities"
+                ),
+                "hierarchy": [
+                    {
+                        "level": 1,
+                        "code": "J",
+                        "title": "Information and communication",
+                    },
+                    {
+                        "level": 2,
+                        "code": "62",
+                        "title": "Computer programming, consultancy and related activities",
+                    },
+                    {
+                        "level": 3,
+                        "code": "620",
+                        "title": "Computer programming, consultancy and related activities",
+                    },
+                    {
+                        "level": 4,
+                        "code": "6201",
+                        "title": "Computer programming activities",
+                    },
+                    {
+                        "level": 5,
+                        "code": "62012",
+                        "title": "Business and domestic software development",
+                    },
+                ],
+            },
+            classifier_type="UK-SIC",
+        )
+
+        self.assertIn("data-hierarchy", html)
+        self.assertNotIn('class="definition', html)
+        self.assertNotIn("code-spacer-halves", html)
+        self.assertIn('data-copy-original-id="62012"', html)
+        tree = re.search(r"<ol[^>]*>(.*?)</ol>", html, re.DOTALL).group(1)
+        rows = [
+            self._text(item)
+            for item in re.findall(r"<li[^>]*>(.*?)</li>", tree, re.DOTALL)
+        ]
+        self.assertEqual(
+            rows,
+            [
+                "Section J Information and communication",
+                "Division 62 Computer programming, consultancy and related activities",
+                "620 Computer programming, consultancy and related activities",
+                "6201 Computer programming activities",
+            ],
+        )
+
+    def test_uksic_2007_companies_house_standalone_renders_definition_only(
+        self,
+    ) -> None:
+        html = _render_card(
+            {
+                "original_id": "99999",
+                "class_name": "Dormant Company",
+                "definition": "Companies House filing code for a dormant company.",
+                "hierarchy": [
+                    {"level": 5, "code": "99999", "title": "Dormant Company"}
+                ],
+            },
+            classifier_type="UK-SIC",
+        )
+
+        self.assertNotIn("data-hierarchy", html)
+        self.assertIn('class="definition', html)
+        self.assertIn("Companies House filing code for a dormant company.", html)
+        self.assertNotIn("code-spacer-halves", html)
+
+    def test_uksic_2026_leaf_with_notes_renders_hierarchy_and_formatted_notes(
+        self,
+    ) -> None:
+        html = _render_card(
+            {
+                "original_id": "62131",
+                "class_name": "AI software development",
+                "definition": "Includes:\n- design of AI models\n- training pipelines",
+                "hierarchy": [
+                    {
+                        "level": 1,
+                        "code": "K",
+                        "title": "Telecommunication, computer programming, consulting, computing infrastructure and other information service activities",
+                    },
+                    {
+                        "level": 2,
+                        "code": "62",
+                        "title": "Computer programming, consultancy and related activities",
+                    },
+                    {
+                        "level": 3,
+                        "code": "621",
+                        "title": "Computer programming activities",
+                    },
+                    {
+                        "level": 4,
+                        "code": "6213",
+                        "title": "AI and machine learning software development",
+                    },
+                    {
+                        "level": 5,
+                        "code": "62131",
+                        "title": "AI software development",
+                    },
+                ],
+            },
+            classifier_type="UK-SIC",
+        )
+
+        self.assertIn("data-hierarchy", html)
+        self.assertIn('class="definition', html)
+        self.assertIn(
+            "<p>Includes:</p><ul><li>design of AI models</li><li>training pipelines</li></ul>",
+            html,
+        )
+        self.assertNotIn("code-spacer-halves", html)
+
+    def test_uksic_2026_leaf_without_notes_renders_hierarchy_without_duplicate_definition(
+        self,
+    ) -> None:
+        html = _render_card(
+            {
+                "original_id": "01140",
+                "class_name": "Growing of sugar cane",
+                "definition": (
+                    "Crop and animal production, hunting and related service activities > "
+                    "Growing of non-perennial crops"
+                ),
+                "hierarchy": [
+                    {
+                        "level": 1,
+                        "code": "A",
+                        "title": "Agriculture, forestry and fishing",
+                    },
+                    {
+                        "level": 2,
+                        "code": "01",
+                        "title": "Crop and animal production, hunting and related service activities",
+                    },
+                    {
+                        "level": 3,
+                        "code": "011",
+                        "title": "Growing of non-perennial crops",
+                    },
+                    {
+                        "level": 4,
+                        "code": "01140",
+                        "title": "Growing of sugar cane",
+                    },
+                ],
+            },
+            classifier_type="UK-SIC",
+        )
+
+        self.assertIn("data-hierarchy", html)
+        self.assertNotIn('class="definition', html)
+        self.assertNotIn("code-spacer-halves", html)
+        tree = re.search(r"<ol[^>]*>(.*?)</ol>", html, re.DOTALL).group(1)
+        rows = [
+            self._text(item)
+            for item in re.findall(r"<li[^>]*>(.*?)</li>", tree, re.DOTALL)
+        ]
+        self.assertEqual(
+            rows,
+            [
+                "Section A Agriculture, forestry and fishing",
+                "Division 01 Crop and animal production, hunting and related service activities",
+                "011 Growing of non-perennial crops",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

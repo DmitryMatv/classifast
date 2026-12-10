@@ -138,6 +138,16 @@ class UrlPolicyMatrixTests(unittest.TestCase):
             "NIC code for 'IT services' (India)",
         )
 
+    def test_uksic_lookup_title_uses_readable_label(self) -> None:
+        self.assertEqual(
+            build_fragment_page_title("UK-SIC", "software development"),
+            "UK SIC code for 'software development'",
+        )
+        self.assertEqual(
+            build_fragment_page_title("uk-sic", "dormant company"),
+            "UK SIC code for 'dormant company'",
+        )
+
     def test_decode_search_query_replaces_separators(self) -> None:
         self.assertEqual(
             decode_search_query("property_management"), "property management"

@@ -528,6 +528,155 @@ class ClassificationContractTests(unittest.TestCase):
                 {"class_name": "Valve", "synonyms": "not a list"},
                 "Valve",
             ),
+            "uk sic 2007 ons leaf": (
+                {
+                    "class_name": "Business and domestic software development",
+                    "definition": (
+                        "Computer programming, consultancy and related activities > "
+                        "Computer programming activities"
+                    ),
+                    "hierarchy": [
+                        {
+                            "level": 1,
+                            "code": "J",
+                            "title": "Information and communication",
+                        },
+                        {
+                            "level": 2,
+                            "code": "62",
+                            "title": "Computer programming, consultancy and related activities",
+                        },
+                        {
+                            "level": 3,
+                            "code": "620",
+                            "title": "Computer programming, consultancy and related activities",
+                        },
+                        {
+                            "level": 4,
+                            "code": "6201",
+                            "title": "Computer programming activities",
+                        },
+                        {
+                            "level": 5,
+                            "code": "62012",
+                            "title": "Business and domestic software development",
+                        },
+                    ],
+                },
+                "Business and domestic software development - Hierarchy: "
+                "Computer programming, consultancy and related activities > "
+                "Computer programming activities",
+            ),
+            "uk sic 2007 companies house standalone": (
+                {
+                    "class_name": "Dormant Company",
+                    "definition": "Companies House filing code for a dormant company.",
+                    "hierarchy": [
+                        {"level": 5, "code": "99999", "title": "Dormant Company"}
+                    ],
+                },
+                "Dormant Company - Definition: Companies House filing code for a dormant company.",
+            ),
+            "uk sic 2026 leaf with notes": (
+                {
+                    "class_name": "AI software development",
+                    "definition": "Includes:\n- design of AI models",
+                    "hierarchy": [
+                        {
+                            "level": 1,
+                            "code": "K",
+                            "title": "Information service activities",
+                        },
+                        {
+                            "level": 2,
+                            "code": "62",
+                            "title": "Computer programming, consultancy and related activities",
+                        },
+                        {
+                            "level": 3,
+                            "code": "621",
+                            "title": "Computer programming activities",
+                        },
+                        {
+                            "level": 4,
+                            "code": "6213",
+                            "title": "Computer programming activities",
+                        },
+                        {
+                            "level": 5,
+                            "code": "62131",
+                            "title": "AI software development",
+                        },
+                    ],
+                },
+                "AI software development - Hierarchy: "
+                "Computer programming, consultancy and related activities > "
+                "Computer programming activities - "
+                "Definition: Includes:\n- design of AI models",
+            ),
+            "uk sic 2026 class-level leaf with notes": (
+                {
+                    "class_name": "Growing of cereals, other than rice, leguminous crops and oil seeds",
+                    "definition": "This class includes:\n- growing of cereals",
+                    "hierarchy": [
+                        {
+                            "level": 1,
+                            "code": "A",
+                            "title": "Agriculture, forestry and fishing",
+                        },
+                        {
+                            "level": 2,
+                            "code": "01",
+                            "title": "Crop and animal production, hunting and related service activities",
+                        },
+                        {
+                            "level": 3,
+                            "code": "011",
+                            "title": "Growing of non-perennial crops",
+                        },
+                        {
+                            "level": 4,
+                            "code": "01110",
+                            "title": "Growing of cereals, other than rice, leguminous crops and oil seeds",
+                        },
+                    ],
+                },
+                "Growing of cereals, other than rice, leguminous crops and oil seeds - "
+                "Hierarchy: Crop and animal production, hunting and related service activities > "
+                "Growing of non-perennial crops - "
+                "Definition: This class includes:\n- growing of cereals",
+            ),
+            "structured hierarchy without definition": (
+                {
+                    "class_name": "Growing of sugar cane",
+                    "definition": "",
+                    "hierarchy": [
+                        {
+                            "level": 1,
+                            "code": "A",
+                            "title": "Agriculture, forestry and fishing",
+                        },
+                        {
+                            "level": 2,
+                            "code": "01",
+                            "title": "Crop and animal production, hunting and related service activities",
+                        },
+                        {
+                            "level": 3,
+                            "code": "011",
+                            "title": "Growing of non-perennial crops",
+                        },
+                        {
+                            "level": 4,
+                            "code": "01140",
+                            "title": "Growing of sugar cane",
+                        },
+                    ],
+                },
+                "Growing of sugar cane - "
+                "Hierarchy: Crop and animal production, hunting and related service activities > "
+                "Growing of non-perennial crops",
+            ),
         }
         for name, (payload, expected) in cases.items():
             with self.subTest(name):

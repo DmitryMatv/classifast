@@ -1,3 +1,4 @@
+{%- set classifier_label = classifier_type.upper().replace('-', ' ') -%}
 <!DOCTYPE html>
 <html lang="en">
 
@@ -7,9 +8,9 @@
     <!-- Dynamic SEO for parameterized searches -->
     <title id="page-title">{{ query_page_title }}</title>
     <meta name="description"
-        content="Find {{ classifier_type.upper() }} category codes for {{ url_params.search.upper() }}. Accurate classification results in 1 second. Code search & lookup made easy.">
+        content="Find {{ classifier_label }} category codes for {{ url_params.search.upper() }}. Accurate classification results in 1 second. Code search & lookup made easy.">
     <meta name="keywords"
-        content="{{ classifier_type.upper() }} codes for {{ url_params.search.upper() }}, {{ classifier_type.upper() }} {{ url_params.search.upper() }}, find {{ classifier_type.upper() }} codes {{ url_params.search.upper() }}">
+        content="{{ classifier_label }} codes for {{ url_params.search.upper() }}, {{ classifier_label }} {{ url_params.search.upper() }}, find {{ classifier_label }} codes {{ url_params.search.upper() }}">
     {% else %}
     <!-- Original SEO for regular pages -->
     {% if classifier_type == 'UNSPSC' %}
@@ -24,12 +25,18 @@
         content="Find the right NIC code for any business in India. Search NIC 2008 codes for Udyam and MCA forms, and the new NIC 2025 codes.">
     <meta name="keywords"
         content="NIC code, NIC 2008, NIC 2025, NIC code for Udyam, NIC code list, NIC code search, NIC code lookup, find NIC code, National Industrial Classification, NIC code India, {{ title }}">
-    {% else %}
-    <title id="page-title">{{ classifier_type.upper() }} Code Lookup, Search, Classify, Map | Classifast</title>
+    {% elif classifier_type == 'UK-SIC' %}
+    <title id="page-title">UK SIC Code Finder: UK SIC 2007 and UK SIC 2026 Code Search | Classifast</title>
     <meta name="description"
-        content="Find {{ classifier_type.upper() }} codes quickly. Precise and fast {{ classifier_type.upper() }} standard classification, search, and mapping.">
+        content="Find the right UK SIC code for Companies House and ONS. Search all 731 UK SIC 2007 filing codes and the new UK SIC 2026 classification.">
     <meta name="keywords"
-        content="{{ title }}, {{ classifier_type.upper() }} code, {{ classifier_type.upper() }} code lookup, {{ classifier_type.upper() }} code search, {{ classifier_type.upper() }} lookup, {{ classifier_type.upper() }} codes, number, categories, search">
+        content="UK SIC code, UK SIC 2007, UK SIC 2026, Companies House SIC code, SIC code lookup UK, SIC code list UK, find UK SIC code, Standard Industrial Classification UK, dormant company SIC code, {{ title }}">
+    {% else %}
+    <title id="page-title">{{ classifier_label }} Code Lookup, Search, Classify, Map | Classifast</title>
+    <meta name="description"
+        content="Find {{ classifier_label }} codes quickly. Precise and fast {{ classifier_label }} standard classification, search, and mapping.">
+    <meta name="keywords"
+        content="{{ title }}, {{ classifier_label }} code, {{ classifier_label }} code lookup, {{ classifier_label }} code search, {{ classifier_label }} lookup, {{ classifier_label }} codes, number, categories, search">
     {% endif %}
     {% endif %}
     <meta name="author" content="Dmitry Matv">
@@ -51,7 +58,7 @@
     {% if url_params.search %}
     <meta property="og:title" content="{{ query_page_title }}">
     <meta property="og:description"
-        content="Find {{ classifier_type.upper() }} category codes for {{ url_params.search.upper() }}. Accurate classification results in 1 second. Code search & lookup made easy.">
+        content="Find {{ classifier_label }} category codes for {{ url_params.search.upper() }}. Accurate classification results in 1 second. Code search & lookup made easy.">
     {% elif classifier_type == 'UNSPSC' %}
     <meta property="og:title" content="UNSPSC Code Lookup, Search, Classify, Map | Classifast">
     <meta property="og:description"
@@ -60,23 +67,27 @@
     <meta property="og:title" content="NIC Code Finder (India): NIC 2008 and NIC 2025 Code Search | Classifast">
     <meta property="og:description"
         content="Find the right NIC code for any business in India. Search NIC 2008 codes for Udyam and MCA forms, and the new NIC 2025 codes.">
-    {% else %}
-    <meta property="og:title" content="{{ classifier_type.upper() }} Code Lookup, Search, Classify, Map | Classifast">
+    {% elif classifier_type == 'UK-SIC' %}
+    <meta property="og:title" content="UK SIC Code Finder: UK SIC 2007 and UK SIC 2026 Code Search | Classifast">
     <meta property="og:description"
-        content="Find {{ classifier_type.upper() }} codes quickly. Precise and fast {{ classifier_type.upper() }} standard classification, search, and mapping.">
+        content="Find the right UK SIC code for Companies House and ONS. Search all 731 UK SIC 2007 filing codes and the new UK SIC 2026 classification.">
+    {% else %}
+    <meta property="og:title" content="{{ classifier_label }} Code Lookup, Search, Classify, Map | Classifast">
+    <meta property="og:description"
+        content="Find {{ classifier_label }} codes quickly. Precise and fast {{ classifier_label }} standard classification, search, and mapping.">
     {% endif %}
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:site_name" content="classifast.com">
     <meta property="og:image" content="{{ url_for('static', path='images/preview_classifybox.png') }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="{{ classifier_type.upper() }} Automatic Classification">
+    <meta property="og:image:alt" content="{{ classifier_label }} Automatic Classification">
 
     <meta name="twitter:card" content="summary_large_image">
     {% if url_params.search %}
     <meta name="twitter:title" content="{{ query_page_title }}">
     <meta name="twitter:description"
-        content="Find {{ classifier_type.upper() }} category codes for {{ url_params.search.upper() }}. Accurate classification results in 1 second.">
+        content="Find {{ classifier_label }} category codes for {{ url_params.search.upper() }}. Accurate classification results in 1 second.">
     {% elif classifier_type == 'UNSPSC' %}
     <meta name="twitter:title" content="UNSPSC Code Lookup, Search, Classify | Classifast">
     <meta name="twitter:description"
@@ -85,10 +96,14 @@
     <meta name="twitter:title" content="NIC Code Finder (India): NIC 2008 and NIC 2025 Code Search | Classifast">
     <meta name="twitter:description"
         content="Find the right NIC code for any business in India. Search NIC 2008 codes for Udyam and MCA forms, and the new NIC 2025 codes.">
-    {% else %}
-    <meta name="twitter:title" content="{{ classifier_type.upper() }} Code Lookup, Search, Classify | Classifast">
+    {% elif classifier_type == 'UK-SIC' %}
+    <meta name="twitter:title" content="UK SIC Code Finder: UK SIC 2007 and UK SIC 2026 Code Search | Classifast">
     <meta name="twitter:description"
-        content="Find {{ classifier_type.upper() }} codes quickly. Instant {{ classifier_type.upper() }} classification, search, and mapping.">
+        content="Find the right UK SIC code for Companies House and ONS. Search all 731 UK SIC 2007 filing codes and the new UK SIC 2026 classification.">
+    {% else %}
+    <meta name="twitter:title" content="{{ classifier_label }} Code Lookup, Search, Classify | Classifast">
+    <meta name="twitter:description"
+        content="Find {{ classifier_label }} codes quickly. Instant {{ classifier_label }} classification, search, and mapping.">
     {% endif %}
     <meta name="twitter:image" content="https://classifast.com/static/images/preview_classifybox.png">
     <meta name="twitter:site" content="@DimonBitcoin">
@@ -117,9 +132,9 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         {% if url_params.search %}
-        "name": {{ (classifier_type.upper() ~ " Code for " ~ url_params.search ~ " | Classifast") | tojson }},
-        "description": {{ ("Find accurate " ~ classifier_type.upper() ~ " codes for " ~ url_params.search ~ " with fastest classification tool. Semantic search technology for precise results.") | tojson }},
-        "keywords": {{ (classifier_type.upper() ~ " code " ~ url_params.search ~ ", " ~ url_params.search ~ " " ~ classifier_type.upper() ~ ", find " ~ classifier_type.upper() ~ " code " ~ url_params.search ~ ", " ~ classifier_type.lower() ~ " classification " ~ url_params.search ~ ", semantic search " ~ classifier_type.upper()) | tojson }},
+        "name": {{ (classifier_label ~ " Code for " ~ url_params.search ~ " | Classifast") | tojson }},
+        "description": {{ ("Find accurate " ~ classifier_label ~ " codes for " ~ url_params.search ~ " with fastest classification tool. Semantic search technology for precise results.") | tojson }},
+        "keywords": {{ (classifier_label ~ " code " ~ url_params.search ~ ", " ~ url_params.search ~ " " ~ classifier_label ~ ", find " ~ classifier_label ~ " code " ~ url_params.search ~ ", " ~ classifier_label.lower() ~ " classification " ~ url_params.search ~ ", semantic search " ~ classifier_label) | tojson }},
         {% elif classifier_type == 'UNSPSC' %}
         "name": "UNSPSC Code Lookup & Classification | Classifast",
         "description": "Find UNSPSC codes quickly with Classifast. Accurate UNSPSC code lookup, search, and classification for products and services. Explore UNSPSC categories and commodity codes.",
@@ -129,9 +144,9 @@
         "description": "Accurate ETIM product classification with Classifast. Search and identify ETIM classes for technical and electrical products. Streamline your product data management.",
         "keywords": {{ ("ETIM classification, ETIM product codes, ETIM classes, ETIM lookup, " ~ title ~ ", technical product classification, electrical product data, automated classifier, product data management, semantic search") | tojson }},
         {% else %}
-        "name": {{ ("Fast " ~ classifier_type.upper() ~ " Classification, Code Lookup, Search | Classifast") | tojson }},
-        "description": {{ (description ~ " Use Classifast for precise and fast product classification with the " ~ classifier_type.upper() ~ " standard.") | tojson }},
-        "keywords": {{ (title ~ ", " ~ classifier_type.upper() ~ " Lookup, " ~ classifier_type.upper() ~ " Classifier, " ~ classifier_type.upper() ~ " Standard, Data Categorization, Semantic Search, Product Matching, " ~ classifier_type.upper() ~ " Codes, Automated Classification") | tojson }},
+        "name": {{ ("Fast " ~ classifier_label ~ " Classification, Code Lookup, Search | Classifast") | tojson }},
+        "description": {{ (description ~ " Use Classifast for precise and fast product classification with the " ~ classifier_label ~ " standard.") | tojson }},
+        "keywords": {{ (title ~ ", " ~ classifier_label ~ " Lookup, " ~ classifier_label ~ " Classifier, " ~ classifier_label ~ " Standard, Data Categorization, Semantic Search, Product Matching, " ~ classifier_label ~ " Codes, Automated Classification") | tojson }},
         {% endif %}
         "url": {{ canonical_url | tojson }},
         "applicationCategory": "BusinessApplication",
@@ -152,7 +167,7 @@
             "url": "https://classifast.com/"
         },
         "featureList": [
-            {{ (classifier_type.upper() ~ " code lookup and classification") | tojson }},
+            {{ (classifier_label ~ " code lookup and classification") | tojson }},
             "Semantic search technology",
             "Bulk classification support",
             "High accuracy matching",
@@ -160,7 +175,7 @@
         ],
         "mainEntity": {
             "@type": "Thing",
-            "name": {{ (classifier_type.upper() ~ " Classification") | tojson }},
+            "name": {{ (classifier_label ~ " Classification") | tojson }},
             "description": {{ description | tojson }}
         }
     }
@@ -321,10 +336,35 @@
                     "text": "NIC organizes economic activities hierarchically from broad sections down to detailed sub-classes: Section (letter), Division (2 digits), Group (3 digits), Class (4 digits), and Sub-class (5 digits in NIC 2008 with 1,304 sub-classes, or 6 digits in NIC 2025 with 1,887 sub-classes). Classify a business by its principal activity: growing, manufacturing, trading, and services fall into separate classes."
                 }
             }
+            {% elif classifier_type == 'UK-SIC' %}
+            {
+                "@type": "Question",
+                "name": "Which UK SIC code edition does Companies House use, UK SIC 2007 or UK SIC 2026?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Companies House uses 5-digit UK SIC 2007 codes for company incorporations and confirmation statements, allowing up to four codes per company. UK SIC 2026 is the new ONS statistical classification aligned with ISIC Rev. 5 and NACE Rev. 2.1, so check which edition your filing or dataset requires."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Can I convert a UK SIC 2007 code directly to a UK SIC 2026 code?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "No. UK SIC 2007 follows ISIC Rev. 4 and NACE Rev. 2, while UK SIC 2026 follows ISIC Rev. 5 and NACE Rev. 2.1, with many classes split, merged, or renumbered. Codes do not convert one to one between editions, so search your business activity directly in the edition you need."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "What SIC code do I use for a dormant, non-trading, or residents property management company?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Companies House includes three filing-specific codes in UK SIC 2007 that are not part of the ONS statistical tree: 99999 for a dormant company, 74990 for a non-trading company, and 98000 for residents property management."
+                }
+            }
             {% else %}
             {
                 "@type": "Question",
-                "name": {{ ("What is " ~ classifier_type.upper() ~ " classification?") | tojson }},
+                "name": {{ ("What is " ~ classifier_label ~ " classification?") | tojson }},
                 "acceptedAnswer": {
                     "@type": "Answer",
                     "text": {{ description | tojson }}
@@ -332,10 +372,10 @@
             },
             {
                 "@type": "Question",
-                "name": {{ ("How accurate is " ~ classifier_type.upper() ~ " classification?") | tojson }},
+                "name": {{ ("How accurate is " ~ classifier_label ~ " classification?") | tojson }},
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": {{ ("Our " ~ classifier_type.upper() ~ " classification uses state-of-the-art embedding models to deliver high accuracy results. Each classification includes a confidence score for transparency.") | tojson }}
+                    "text": {{ ("Our " ~ classifier_label ~ " classification uses state-of-the-art embedding models to deliver high accuracy results. Each classification includes a confidence score for transparency.") | tojson }}
                 }
             }
             {% endif %}
@@ -368,12 +408,12 @@
     {
         "@context": "https://schema.org",
         "@type": "HowTo",
-        "name": "How to find {{ classifier_type.upper() }} codes using Classifast",
-        "description": "Use Classifast code finder tool to quickly find correct {{ classifier_type.upper() }} code for any product or service.",
+        "name": "How to find {{ classifier_label }} codes using Classifast",
+        "description": "Use Classifast code finder tool to quickly find correct {{ classifier_label }} code for any product or service.",
         "totalTime": "PT30S",
         "tool": {
             "@type": "HowToTool",
-            "name": "Classifast {{ classifier_type.upper() }} Classifier"
+            "name": "Classifast {{ classifier_label }} Classifier"
         },
         "step": [
             {
@@ -385,14 +425,14 @@
             {
                 "@type": "HowToStep",
                 "position": 2,
-                "name": "Find {{ classifier_type.upper() }} code",
-                "text": "Press the 'Find {{ classifier_type.upper() }} code' button. Results appear in about 1 second."
+                "name": "Find {{ classifier_label }} code",
+                "text": "Press the 'Find {{ classifier_label }} code' button. Results appear in about 1 second."
             },
             {
                 "@type": "HowToStep",
                 "position": 3,
                 "name": "Review ranked results",
-                "text": "Browse the list of matching {{ classifier_type.upper() }} codes, ranked by relevance. Click any result to copy the code or view more details."
+                "text": "Browse the list of matching {{ classifier_label }} codes, ranked by relevance. Click any result to copy the code or view more details."
             }
         ]
     }
@@ -709,8 +749,8 @@
             <h1 class="text-sm md:text-xl font-medium text-slate-600 mobile-hidden">
                 <a href="{{ url_for('show_classifier_page', classifier_type=classifier_type) }}"
                     class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
-                    aria-label="{{ classifier_type.upper() }} classification page">
-                    {{ classifier_type.upper() }}
+                    aria-label="{{ classifier_label }} classification page">
+                    {{ classifier_label }}
                 </a>
             </h1>
 
@@ -748,7 +788,7 @@
                     <p class="menu-section-title">Current page</p>
                     <a href="{{ url_for('show_classifier_page', classifier_type=classifier_type) }}"
                         class="menu-feature-link">
-                        <strong>{{ classifier_type.upper() }}</strong>
+                        <strong>{{ classifier_label }}</strong>
                         <span>Stay on this classifier or jump into mappings and other standards.</span>
                     </a>
                     <div class="menu-link-list mt-3">
@@ -778,6 +818,8 @@
                             class="menu-chip">NACE</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC
                             (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}" class="menu-chip">UK
+                            SIC</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
                         <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
                     </div>
@@ -853,8 +895,8 @@
 
             <button id="description-toggle" type="button" aria-expanded="false"
                 class="cursor-pointer bg-transparent text-sky-700 hover:text-sky-800 rounded-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 hover:underline decoration-sky-700 underline-offset-2"
-                aria-controls="description-content" aria-label="Learn more about {{ classifier_type.upper() }} button"
-                data-classifier-type="{{ classifier_type.upper() }}">
+                aria-controls="description-content" aria-label="Learn more about {{ classifier_label }} button"
+                data-classifier-type="{{ classifier_label }}">
                 Learn more
             </button>
             <!-- Description is completely hidden by default and shown when the button is pressed -->
@@ -950,6 +992,23 @@
                     </a>
                 </div>
             </div>
+            {% elif classifier_type == 'UK-SIC' %}
+            <div class="text-gray-800" aria-label="UK SIC resources">
+                <div class="flex flex-wrap items-center gap-x-3">
+                    <a href="https://resources.companieshouse.gov.uk/sic/"
+                        class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
+                        target="_blank" rel="noopener noreferrer">Companies House SIC list{{ external_link_icon() }}</a>
+                    <a href="https://www.gov.uk/government/publications/standard-industrial-classification-of-economic-activities-sic"
+                        class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
+                        target="_blank" rel="noopener noreferrer">GOV.UK SIC guidance{{ external_link_icon() }}</a>
+                    <a href="https://www.ons.gov.uk/methodology/classificationsandstandards/ukstandardindustrialclassificationofeconomicactivities/uksic2007"
+                        class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
+                        target="_blank" rel="noopener noreferrer">ONS UK SIC 2007{{ external_link_icon() }}</a>
+                    <a href="https://www.ons.gov.uk/methodology/classificationsandstandards/ukstandardindustrialclassificationofeconomicactivities/uksic2026"
+                        class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
+                        target="_blank" rel="noopener noreferrer">ONS UK SIC 2026{{ external_link_icon() }}</a>
+                </div>
+            </div>
             {% elif classifier_type == 'ETIM' %}
             <div class=" text-gray-800" aria-label="ETIM resources">
                 <div class="flex flex-wrap items-center gap-x-3">
@@ -1025,9 +1084,9 @@
                     <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
                         <div class="flex items-center gap-x-2">
                             <button type="submit" role="button"
-                                aria-label="Find {{ classifier_type.upper() }} code for product description"
+                                aria-label="Find {{ classifier_label }} code for product description"
                                 class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-medium px-10 py-2 rounded text-base transition-all duration-150 ease-in-out transform focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2">
-                                <span class="hidden md:inline">Find {{ classifier_type.upper() }} code</span>
+                                <span class="hidden md:inline">Find {{ classifier_label }} code</span>
                                 <span class="md:hidden">🔍︎</span>
                             </button>
                             <select name="top_k" id="show_top_k_categories" aria-label="Number of results to show"
@@ -1347,6 +1406,48 @@
         </section>
         {% endif %}
 
+        {% if classifier_type == 'UK-SIC' %}
+        <section id="uk-sic-guide"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">UK SIC: United Kingdom Economic Activity Classification
+            </h2>
+
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">UK SIC 2007</h3>
+                    <p class="text-gray-600 mb-2">The active filing standard used by Companies House:</p>
+                    <ul class="text-gray-600 space-y-1">
+                        <li>• Company incorporations and confirmation statements (up to 4 codes per company)</li>
+                        <li>• 731 five-digit codes: 728 ONS classes and subclasses plus 3 Companies House filing codes
+                        </li>
+                        <li>• Includes dormant (99999), non-trading (74990), and residents property management (98000)
+                        </li>
+                        <li>• Aligned with ISIC Rev. 4 and NACE Rev. 2</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">UK SIC 2026</h3>
+                    <p class="text-gray-600 mb-2">The new ONS statistical classification:</p>
+                    <ul class="text-gray-600 space-y-1">
+                        <li>• 936 five-digit codes across 22 sections, 87 divisions, 668 classes, and 410 subclasses
+                        </li>
+                        <li>• Aligned with ISIC Rev. 5 and NACE Rev. 2.1</li>
+                        <li>• Updated categories for digital platforms, AI, and green economy activities</li>
+                        <li>• Includes ONS explanatory notes detailing what each code covers</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <h3 class="text-lg font-semibold text-gray-800 mb-2">Choosing a code</h3>
+                <p class="text-gray-600">Select the edition your filing or dataset requires. Codes do not convert one to
+                    one between UK SIC 2007 and UK SIC 2026. Classify a company by its main economic activity: growing
+                    or extracting, manufacturing, trade, and services belong to separate classes.</p>
+            </div>
+        </section>
+        {% endif %}
+
         {% if classifier_type == 'CPV' %}
         <section id="cpv-guide"
             class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
@@ -1436,13 +1537,13 @@
             class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4"
             aria-labelledby="popular-lookups-heading">
             <h2 id="popular-lookups-heading" class="text-xl font-bold text-gray-800 mb-4">
-                Popular {{ classifier_type }} code lookups
+                Popular {{ classifier_label }} code lookups
             </h2>
             <ul class="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3" role="list">
                 {% for item in popular_lookup_links %}
                 <li>
                     <a href="{{ item.url }}" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">
-                        {{ classifier_type }} codes for {{ item.label }}
+                        {{ classifier_label }} codes for {{ item.label }}
                     </a>
                 </li>
                 {% endfor %}
@@ -1575,6 +1676,16 @@
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
                             role="link" aria-label="NIC (India) Classification Tool">NIC (India)</a></h3>
                     <p class="text-gray-600">India's National Industrial Classification of economic activities.</p>
+                </article>
+                {% endif %}
+
+                {% if classifier_type != 'UK-SIC' %}
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
+                    <h3 class="font-semibold text-gray-800 mb-2"><a
+                            href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}"
+                            class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
+                            role="link" aria-label="UK SIC Classification Tool">UK SIC</a></h3>
+                    <p class="text-gray-600">UK Standard Industrial Classification for Companies House and ONS.</p>
                 </article>
                 {% endif %}
 

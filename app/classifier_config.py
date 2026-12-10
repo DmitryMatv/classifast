@@ -53,6 +53,11 @@ NIC_QUERY_INSTRUCTION = (
     "Growing or extracting, manufacturing, trade, and services are separate classes."
 )
 
+UKSIC_QUERY_INSTRUCTION = (
+    "Given a description of a business or economic activity, retrieve the UK SIC code that covers that activity. "
+    "Growing or extracting, manufacturing, trade, and services are separate classes."
+)
+
 HS_QUERY_INSTRUCTION = (
     "Given a description of traded goods, retrieve the HS subheading that classifies them for customs. "
     "Material, processing state, and function identify the subheading."
@@ -129,6 +134,14 @@ NIC_RERANK_INSTRUCTION = (
     "each with its division, group, and class. "
     "Queries describe a business or the activity it performs. "
     "Rank highest the sub-class for the main activity, and match its kind: "
+    "growing or extracting, manufacturing, trade, and services are separate classes."
+)
+
+UKSIC_RERANK_INSTRUCTION = (
+    "Documents are UK SIC 5-digit codes, the most detailed level of the United Kingdom Standard Industrial Classification of economic activities, "
+    "with their ancestor hierarchy, inclusion notes, or Companies House filing notes. "
+    "Queries describe a UK business or the activity it performs. "
+    "Rank highest the code for the main activity, and match its kind: "
     "growing or extracting, manufacturing, trade, and services are separate classes."
 )
 
@@ -388,6 +401,32 @@ CLASSIFIER_CONFIG: dict[str, ClassifierConfig] = {
                 "base_url": "https://www.mospi.gov.in/CODEFINDER2025",
                 "append_code_to_url": False,
                 "tooltip": "NIC 2025 six-digit codes, India's current statistical standard. Check that your form accepts them before you use one.",
+            },
+        },
+    },
+    "UK-SIC": {
+        "title": "UK SIC Code Finder",
+        "heading": "Find UK SIC codes for Companies House and ONS.",
+        "description": "The UK Standard Industrial Classification of Economic Activities (UK SIC) classifies business activities in the United Kingdom. UK SIC 2007 is the active filing standard used by Companies House for company incorporations and confirmation statements. It has 731 five-digit codes, covering all 728 ONS classes and subclasses plus Companies House codes for dormant (99999), non-trading (74990), and residents property management (98000) companies. UK SIC 2026 is the new ONS statistical classification aligned with ISIC Rev. 5 and NACE Rev. 2.1, expanding to 936 five-digit codes with updated digital, AI, and green economy categories. Codes do not convert one to one between editions, so search the edition your filing or dataset requires.",
+        "example": "Software consultancy",
+        "embed_model_name": DEFAULT_EMBEDDING_MODEL,
+        "embed_dims": DEFAULT_EMBEDDING_DIMS,
+        "query_instruction": UKSIC_QUERY_INSTRUCTION,
+        "rerank_instruction": UKSIC_RERANK_INSTRUCTION,
+        "query_subject": "a business or the economic activity it performs",
+        "query_page_title": "UK SIC code for '{query}'",
+        "versions": {
+            "UK SIC 2007": {
+                "collection_name": "UKSIC_2007_Qwen3-8B_v2",
+                "base_url": "https://resources.companieshouse.gov.uk/sic/",
+                "append_code_to_url": False,
+                "tooltip": "UK SIC 2007 five-digit codes, used for Companies House company incorporations and confirmation statements (includes dormant 99999, non-trading 74990, and residents property management 98000).",
+            },
+            "UK SIC 2026": {
+                "collection_name": "UKSIC_2026_Qwen3-8B_v2",
+                "base_url": "https://www.ons.gov.uk/methodology/classificationsandstandards/ukstandardindustrialclassificationofeconomicactivities/uksic2026",
+                "append_code_to_url": False,
+                "tooltip": "UK SIC 2026 five-digit codes, the new ONS statistical classification aligned with ISIC Rev. 5 and NACE Rev. 2.1. Check whether Companies House or your form accepts them before filing.",
             },
         },
     },

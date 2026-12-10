@@ -180,6 +180,16 @@ POPULAR_LOOKUP_CATALOG: dict[str, tuple[tuple[str, str], ...]] = {
         ("Garment manufacturing", "/NIC/garment_manufacturing/"),
         ("IT services", "/NIC/IT_services/"),
     ),
+    "UK-SIC": (
+        ("Software development", "/UK-SIC/software_development/"),
+        ("Management consultancy", "/UK-SIC/management_consultancy/"),
+        ("Dormant company", "/UK-SIC/dormant_company/"),
+        ("Property letting", "/UK-SIC/property_letting/"),
+        ("E-commerce retail", "/UK-SIC/e_commerce_retail/"),
+        ("Construction", "/UK-SIC/construction/"),
+        ("Restaurants", "/UK-SIC/restaurant/"),
+        ("Holding company", "/UK-SIC/holding_company/"),
+    ),
     "CPV": (
         ("Office supplies", "/CPV/office_supplies/"),
         ("IT services", "/CPV/IT_services/"),

@@ -118,6 +118,25 @@ def group_original_id_tokens(original_id: object) -> list[dict[str, object]]:
     return tokens
 
 
+def is_hierarchy_path_definition(definition: object, hierarchy: object) -> bool:
+    """Return True when definition is a ' > '-joined path of titles from hierarchy."""
+    text = str(definition or "").strip()
+    if not text or not isinstance(hierarchy, (list, tuple)):
+        return False
+
+    titles = {
+        str(step.get("title", "")).strip()
+        for step in hierarchy
+        if isinstance(step, dict)
+    }
+    titles.discard("")
+    if not titles:
+        return False
+
+    segments = [segment.strip() for segment in text.split(" > ")]
+    return all(segment in titles for segment in segments)
+
+
 def build_code_detail_url(
     base_url: object,
     original_id: object,
@@ -186,6 +205,7 @@ def asset_url(path: str) -> str:
 env_globals: dict[str, Any] = templates.env.globals
 env_globals["asset_url"] = asset_url
 env_globals["build_code_detail_url"] = build_code_detail_url
+env_globals["is_hierarchy_path_definition"] = is_hierarchy_path_definition
 
 # Clerk Authentication Configuration
 CLERK_SECRET_KEY = os.getenv("CLERK_SECRET_KEY")

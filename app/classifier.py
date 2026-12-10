@@ -13,6 +13,7 @@ from qdrant_client import QdrantClient, models
 
 from .cache_profiles import CLASSIFICATION_RESULT, add_vary, build_cache_headers
 from .classifier_config import CLASSIFIER_CONFIG
+from .dependencies import is_hierarchy_path_definition
 from .embedder import OpenRouterEmbedder
 from .id_lookup import (
     ORIGINAL_ID_FIELD,
@@ -550,6 +551,27 @@ def _payload_synonyms(payload: dict[str, Any], class_name: str) -> list[str]:
     return synonyms
 
 
+def _build_hierarchy_ancestor_path(hierarchy: list[Any] | tuple[Any, ...]) -> str:
+    """Build a ' > '-joined ancestor title path from level >= 2 hierarchy entries."""
+    if len(hierarchy) <= 1:
+        return ""
+
+    ancestors: list[str] = []
+    for step in hierarchy[:-1]:
+        if not isinstance(step, dict):
+            continue
+        try:
+            level = int(step.get("level", 0))
+        except (TypeError, ValueError):
+            continue
+        if level < 2:
+            continue
+        title = str(step.get("title", "")).strip()
+        if title and (not ancestors or ancestors[-1] != title):
+            ancestors.append(title)
+    return " > ".join(ancestors)
+
+
 def _default_rerank_document(candidate: dict[str, Any]) -> str:
     payload = candidate.get("payload", {})
     class_name = payload.get("class_name", "")
@@ -563,7 +585,16 @@ def _default_rerank_document(candidate: dict[str, Any]) -> str:
         parts.append(f"Group: {group}")
     if synonyms := _payload_synonyms(payload, class_name):
         parts.append(f"Also known as: {'; '.join(synonyms)}")
-    if definition:
+    hierarchy = payload.get("hierarchy")
+    if isinstance(hierarchy, (list, tuple)):
+        if definition and is_hierarchy_path_definition(definition, hierarchy):
+            parts.append(f"Hierarchy: {definition}")
+        else:
+            if ancestor_path := _build_hierarchy_ancestor_path(hierarchy):
+                parts.append(f"Hierarchy: {ancestor_path}")
+            if definition:
+                parts.append(f"Definition: {definition}")
+    elif definition:
         # EMDN stores the ancestor path in ``definition`` and sets ``hierarchy``.
         label = "Hierarchy" if "hierarchy" in payload else "Definition"
         parts.append(f"{label}: {definition}")
