@@ -477,6 +477,14 @@
             opacity: 1;
         }
 
+        #results-container {
+            transition: opacity 150ms ease-out;
+        }
+
+        #results-container[aria-busy="true"] {
+            opacity: 0.55;
+        }
+
         .score-bar {
             background: linear-gradient(to right, #f9fafb, #e5e7eb);
         }
@@ -502,6 +510,10 @@
                 transform: none;
                 transition: none;
                 will-change: auto;
+            }
+
+            #results-container {
+                transition: none;
             }
         }
 
@@ -840,7 +852,7 @@
             </div>
 
             <button id="description-toggle" type="button" aria-expanded="false"
-                class="cursor-pointer bg-transparent text-sky-700 hover:text-sky-800 focus:outline-none hover:underline decoration-sky-700 underline-offset-2"
+                class="cursor-pointer bg-transparent text-sky-700 hover:text-sky-800 rounded-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 hover:underline decoration-sky-700 underline-offset-2"
                 aria-controls="description-content" aria-label="Learn more about {{ classifier_type.upper() }} button"
                 data-classifier-type="{{ classifier_type.upper() }}">
                 Learn more
@@ -864,7 +876,7 @@
             {%- endmacro %}
             {% if classifier_type == 'UNSPSC' %}
             <div class=" text-gray-800" aria-label="UNSPSC resources">
-                <div class="flex flex-wrap items-center gap-x-3 mb-6">
+                <div class="flex flex-wrap items-center gap-x-3">
                     <a href="https://www.undp.org/unspsc"
                         class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
                         target="_blank" rel="noopener noreferrer">UNDP{{ external_link_icon() }}</a>
@@ -993,9 +1005,8 @@
 
                 {% if versions %}
                 <div class="flex items-center justify-start mb-1 mt-6">
-                    <select name="version" id="version_selector" role="combobox" aria-label="Classification version"
-                        aria-expanded="false" aria-haspopup="listbox"
-                        class="border border-gray-400 rounded text-left px-1 py-1 mb-1">
+                    <select name="version" id="version_selector" aria-label="Classification version"
+                        class="border border-gray-400 rounded text-left px-1 py-1 mb-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
                         {% for v in versions %}
                         <option value="{{ v }}" {% if v==(url_params.version if url_params.version else first_version)
                             %}selected{% endif %}>{{ v }}</option>
@@ -1006,7 +1017,7 @@
 
                 <textarea name="product_description" id="product_description_area" placeholder="{{ example }}" required
                     aria-describedby="description-help" maxlength="4000" role="textbox" aria-label="Product description"
-                    class="w-full px-2 py-2 border border-gray-400 rounded min-h-20 max-h-64 field-sizing-content resize-y mb-2">{%- if query -%}{{ query | escape }}{%- endif -%}</textarea>
+                    class="w-full px-2 py-2 border border-gray-400 rounded min-h-20 max-h-64 field-sizing-content resize-y mb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">{%- if query -%}{{ query | escape }}{%- endif -%}</textarea>
                 <p id="description-help" class="sr-only">Describe your product or service, or paste a known code. Press
                     Enter to search or Shift+Enter for a new line.</p>
                 <!-- Textarea enhancer is initialized inline at the bottom -->
@@ -1015,13 +1026,12 @@
                         <div class="flex items-center gap-x-2">
                             <button type="submit" role="button"
                                 aria-label="Find {{ classifier_type.upper() }} code for product description"
-                                class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-medium px-10 py-2 rounded text-base transition-all duration-150 ease-in-out transform">
+                                class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-medium px-10 py-2 rounded text-base transition-all duration-150 ease-in-out transform focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2">
                                 <span class="hidden md:inline">Find {{ classifier_type.upper() }} code</span>
                                 <span class="md:hidden">🔍︎</span>
                             </button>
-                            <select name="top_k" id="show_top_k_categories" role="combobox"
-                                aria-label="Number of results to show" aria-expanded="false" aria-haspopup="listbox"
-                                class="border border-gray-400 rounded text-left px-1 py-2">
+                            <select name="top_k" id="show_top_k_categories" aria-label="Number of results to show"
+                                class="border border-gray-400 rounded text-left px-1 py-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
                                 <option value="10" {% if url_params.top_k==10 %}selected{% endif %}>Top 10</option>
                                 <option value="30" {% if url_params.top_k==30 %}selected{% endif %}>Top 30</option>
                                 <option value="100" {% if url_params.top_k==100 %}selected{% endif %}>Top 100</option>
@@ -1447,7 +1457,7 @@
 
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {% if classifier_type != 'UNSPSC' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='UNSPSC') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1458,7 +1468,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'GPC' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='GPC') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1468,7 +1478,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'EMDN' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='EMDN') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1479,7 +1489,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'ETIM' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='ETIM') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1490,7 +1500,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'NAICS' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='NAICS') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1501,7 +1511,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'ISIC' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='ISIC') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1512,7 +1522,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'HS' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='HS') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1524,7 +1534,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'HTS' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='HTS') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1536,7 +1546,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'CN' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='CN') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1548,7 +1558,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'NACE' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='NACE') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1559,7 +1569,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'NIC' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='NIC') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1569,7 +1579,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'CPV' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='CPV') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"
@@ -1579,7 +1589,7 @@
                 {% endif %}
 
                 {% if classifier_type != 'NSN' %}
-                <article class="border border-gray-200 rounded p-3 shadow" role="article">
+                <article class="border border-slate-200 rounded p-3 shadow-xs" role="article">
                     <h3 class="font-semibold text-gray-800 mb-2"><a
                             href="{{ url_for('show_classifier_page', classifier_type='NSN') }}"
                             class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2"

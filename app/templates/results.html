@@ -12,7 +12,7 @@ if result.score is not none else 0)
     append_code_to_url=append_code_to_url | default(true),
     code_url_suffix=code_url_suffix | default(''),
 ) %}
-<li class="rounded shadow border border-gray-200 relative overflow-hidden" role="listitem" data-classification-result
+<li class="rounded shadow-xs border border-slate-200 relative overflow-hidden" role="listitem" data-classification-result
     data-code="{{ result.payload.original_id | e }}" data-name="{{ result.payload.class_name | default('') | e }}"
     data-score="{{ '%.2f'|format(score_pct) }}" data-score-raw="{{ result.score if result.score is not none else 0 }}"
     data-definition="{{ result.payload.definition | default('') | e }}" {% if result.payload.id_level
@@ -171,7 +171,7 @@ if result.score is not none else 0)
         set score_pct = (([[(result.score * 100), 0] | max, 100] | min) | round(2)
         if result.score is not none else 0)
         -%}
-        <li class="rounded shadow border border-gray-200 relative overflow-hidden" role="listitem"
+        <li class="rounded shadow-xs border border-slate-200 relative overflow-hidden" role="listitem"
             data-sealed="{{ result_seal.seal(result_card(result)) }}">
             <div class="absolute inset-y-0 left-0 score-bar" data-score-bar
                 data-score-width="{{ '%.2f'|format(score_pct) }}"></div>

@@ -132,6 +132,11 @@ export class MobileMenu {
 
 // Copy URL functionality
 export class ShareLink {
+  private static feedbackState = new WeakMap<
+    HTMLElement,
+    { originalText: string; timerId: number }
+  >();
+
   static async copyShareableLink() {
     const url = window.location.href;
     const button = document.getElementById("share-button");
@@ -148,14 +153,22 @@ export class ShareLink {
   private static showFeedback(button: HTMLElement | null) {
     if (!button) return;
 
-    const originalText = button.innerHTML;
+    const existing = this.feedbackState.get(button);
+    if (existing) {
+      window.clearTimeout(existing.timerId);
+    }
+
+    const originalText = existing?.originalText ?? button.innerHTML;
     button.innerHTML = "Copied!";
     button.classList.add("bg-green-600", "hover:bg-green-700");
 
-    setTimeout(() => {
+    const timerId = window.setTimeout(() => {
       button.innerHTML = originalText;
       button.classList.remove("bg-green-600", "hover:bg-green-700");
+      this.feedbackState.delete(button);
     }, 2000);
+
+    this.feedbackState.set(button, { originalText, timerId });
   }
 
   private static fallbackCopy(url: string, button: HTMLElement | null) {
@@ -218,6 +231,9 @@ export class TextareaEnhancer {
     this.textarea?.addEventListener(
       "keydown",
       (event) => {
+        if (event.isComposing || event.keyCode === 229) {
+          return;
+        }
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           this.submitForm();

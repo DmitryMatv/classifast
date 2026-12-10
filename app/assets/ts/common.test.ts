@@ -103,6 +103,26 @@ describe("common.ts", () => {
     expect(document.getElementById("share-button")?.innerHTML).toBe("Share");
   });
 
+  it("restores original share button label after repeated clicks within 2 seconds", async () => {
+    document.body.innerHTML = '<button id="share-button">Copy link</button>';
+    const { ShareLink } = await import("./common");
+    const button = document.getElementById("share-button") as HTMLElement;
+
+    await ShareLink.copyShareableLink();
+    expect(button.innerHTML).toBe("Copied!");
+
+    vi.advanceTimersByTime(1000);
+    await ShareLink.copyShareableLink();
+    expect(button.innerHTML).toBe("Copied!");
+
+    vi.advanceTimersByTime(1000);
+    expect(button.innerHTML).toBe("Copied!");
+
+    vi.advanceTimersByTime(1000);
+    expect(button.innerHTML).toBe("Copy link");
+    expect(button.classList.contains("bg-green-600")).toBe(false);
+  });
+
   it("falls back to execCommand when clipboard write fails", async () => {
     document.body.innerHTML = '<button id="share-button">Share</button>';
     vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(
@@ -228,6 +248,23 @@ describe("common.ts", () => {
         bubbles: true,
       }),
     );
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    textarea.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        isComposing: true,
+        bubbles: true,
+      }),
+    );
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    const imeKeyCodeEvent = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+    });
+    Object.defineProperty(imeKeyCodeEvent, "keyCode", { value: 229 });
+    textarea.dispatchEvent(imeKeyCodeEvent);
     expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 

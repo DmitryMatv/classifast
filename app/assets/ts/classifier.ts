@@ -31,6 +31,7 @@ class ClassifierPage {
   private pendingAuthReadySubmission = false;
   private activeQuery: string | null = null;
   private defaultExampleQuery: string | null = null;
+  private readonly activeResultsRequests = new Set<HtmxRequestContext>();
   private readonly lifecycle = new AbortController();
   private readonly timers = new Set<number>();
 
@@ -45,6 +46,8 @@ class ClassifierPage {
       () => {
         this.timers.forEach((timer) => window.clearTimeout(timer));
         this.timers.clear();
+        this.activeResultsRequests.clear();
+        this.setResultsBusy(false);
         this.pendingAuthReadySubmission = false;
         this.autoloadStatus = "cancelled";
       },
@@ -93,6 +96,18 @@ class ClassifierPage {
 
   private hideLoadingIndicator(): void {
     this.getLoadingIndicator()?.classList.remove("htmx-request");
+  }
+
+  private setResultsBusy(busy: boolean): void {
+    const resultsContainer = document.getElementById("results-container");
+    if (!resultsContainer) {
+      return;
+    }
+    if (busy) {
+      resultsContainer.setAttribute("aria-busy", "true");
+    } else {
+      resultsContainer.removeAttribute("aria-busy");
+    }
   }
 
   private isResultsTarget(target: EventTarget | null): target is HTMLElement {
@@ -719,10 +734,13 @@ class ClassifierPage {
       "htmx:before:request",
       (evt: Event) => {
         const htmxEvent = evt as HtmxBeforeRequestEvent;
-        if (this.isResultsTarget(htmxEvent.detail.ctx.target)) {
-          if (!this.isAutoloadRequest(htmxEvent.detail.ctx.sourceElement)) {
+        const ctx = htmxEvent.detail.ctx;
+        if (this.isResultsTarget(ctx.target)) {
+          if (!this.isAutoloadRequest(ctx.sourceElement)) {
             this.cancelInitialResultsAutoload();
           }
+          this.activeResultsRequests.add(ctx);
+          this.setResultsBusy(true);
           this.showLoadingIndicator();
         }
       },
@@ -804,9 +822,6 @@ class ClassifierPage {
       "htmx:error",
       (evt: Event) => {
         const htmxEvent = evt as HtmxErrorEvent;
-        this.clearAutoloadRequestState();
-        this.hideLoadingIndicator();
-
         const ctx = htmxEvent.detail?.ctx;
         if (ctx && !this.isResultsTarget(ctx.target)) {
           return;
@@ -815,12 +830,35 @@ class ClassifierPage {
           return;
         }
 
+        this.clearAutoloadRequestState();
+        this.hideLoadingIndicator();
+
         const isTimeout = ctx?.request?.signal?.reason === "timeout";
         this.renderRequestError(
           isTimeout
             ? "The request timed out. Please try again."
             : "Network error. Check your connection and try again.",
         );
+      },
+      { signal: this.lifecycle.signal },
+    );
+
+    document.body.addEventListener(
+      "htmx:finally:request",
+      (evt: Event) => {
+        const htmxEvent = evt as HtmxAfterRequestEvent;
+        const ctx = htmxEvent.detail?.ctx;
+        if (!ctx) {
+          return;
+        }
+        const wasActive = this.activeResultsRequests.delete(ctx);
+        if (!wasActive && !this.isResultsTarget(ctx.target)) {
+          return;
+        }
+        if (this.activeResultsRequests.size === 0) {
+          this.setResultsBusy(false);
+          this.hideLoadingIndicator();
+        }
       },
       { signal: this.lifecycle.signal },
     );
@@ -858,6 +896,8 @@ class ClassifierPage {
     window.addEventListener(
       "pageshow",
       () => {
+        this.activeResultsRequests.clear();
+        this.setResultsBusy(false);
         this.hideLoadingIndicator();
       },
       { signal: this.lifecycle.signal },

@@ -1728,4 +1728,131 @@ describe("classifier.ts", () => {
     );
     expect(indicator.classList.contains("htmx-request")).toBe(false);
   });
+
+  it("keeps results-container aria-busy until htmx:finally:request across normal, aborted, and superseded requests", async () => {
+    vi.doMock("./common", () => ({
+      ShareLink: {
+        copyShareableLink: vi.fn(),
+      },
+    }));
+    const form = getClassifierForm();
+    const resultsContainer = document.getElementById(
+      "results-container",
+    ) as HTMLElement;
+    const indicator = document.getElementById(
+      "loading-indicator",
+    ) as HTMLElement;
+
+    await import("./classifier");
+
+    const normalCtx = { target: resultsContainer, sourceElement: form };
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:request", {
+        detail: { ctx: normalCtx },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.getAttribute("aria-busy")).toBe("true");
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:after:request", {
+        detail: { ctx: normalCtx },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.getAttribute("aria-busy")).toBe("true");
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:finally:request", {
+        detail: { ctx: normalCtx },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.hasAttribute("aria-busy")).toBe(false);
+
+    const abortedCtx = { target: resultsContainer, sourceElement: form };
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:request", {
+        detail: { ctx: abortedCtx },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.getAttribute("aria-busy")).toBe("true");
+    expect(indicator.classList.contains("htmx-request")).toBe(true);
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:finally:request", {
+        detail: { ctx: abortedCtx },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.hasAttribute("aria-busy")).toBe(false);
+    expect(indicator.classList.contains("htmx-request")).toBe(false);
+
+    const firstCtx = { target: resultsContainer, sourceElement: form };
+    const secondCtx = { target: resultsContainer, sourceElement: form };
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:request", {
+        detail: { ctx: firstCtx },
+      } as CustomEventInit),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:request", {
+        detail: { ctx: secondCtx },
+      } as CustomEventInit),
+    );
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:error", {
+        detail: {
+          ctx: { ...firstCtx, request: { signal: {} } },
+          error: new DOMException("Aborted", "AbortError"),
+        },
+      } as CustomEventInit),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:finally:request", {
+        detail: { ctx: firstCtx },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.getAttribute("aria-busy")).toBe("true");
+    expect(indicator.classList.contains("htmx-request")).toBe(true);
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:finally:request", {
+        detail: { ctx: secondCtx },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.hasAttribute("aria-busy")).toBe(false);
+    expect(indicator.classList.contains("htmx-request")).toBe(false);
+
+    const errorCtx = {
+      target: resultsContainer,
+      sourceElement: form,
+      request: {},
+    };
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:request", {
+        detail: { ctx: errorCtx },
+      } as CustomEventInit),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:error", {
+        detail: {
+          ctx: errorCtx,
+          error: new TypeError("Failed to fetch"),
+        },
+      } as CustomEventInit),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:finally:request", {
+        detail: { ctx: errorCtx },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.hasAttribute("aria-busy")).toBe(false);
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:request", {
+        detail: { ctx: { target: resultsContainer, sourceElement: form } },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.getAttribute("aria-busy")).toBe("true");
+    window.dispatchEvent(new Event("pageshow"));
+    expect(resultsContainer.hasAttribute("aria-busy")).toBe(false);
+  });
 });
