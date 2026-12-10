@@ -61,6 +61,7 @@ class ClassifierPage {
     this.setupTopKAutosubmit();
     this.setupHTMXListeners();
     this.setupDescriptionToggle();
+    this.setupTextareaAutoGrow();
     this.setupAutoloadCancellationListeners();
     this.setupQueryStateTracking();
     this.attachShareButtonListener();
@@ -570,6 +571,49 @@ class ClassifierPage {
     }
   }
 
+  private autoGrowTextarea(textarea: HTMLTextAreaElement): void {
+    textarea.style.height = "auto";
+    const computed = window.getComputedStyle(textarea);
+    const borderY =
+      (parseFloat(computed.borderTopWidth) || 0) +
+      (parseFloat(computed.borderBottomWidth) || 0);
+    const maxHeight = parseFloat(computed.maxHeight);
+    const targetHeight = textarea.scrollHeight + borderY;
+    if (targetHeight <= 0) {
+      textarea.style.height = "";
+      return;
+    }
+    textarea.style.height =
+      Number.isFinite(maxHeight) && maxHeight > 0
+        ? `${Math.min(targetHeight, maxHeight)}px`
+        : `${targetHeight}px`;
+  }
+
+  private setupTextareaAutoGrow(): void {
+    const textarea = this.getProductDescriptionArea();
+    if (!textarea) {
+      return;
+    }
+    if (
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("field-sizing", "content")
+    ) {
+      return;
+    }
+
+    const resize = (): void => {
+      this.autoGrowTextarea(textarea);
+    };
+
+    if (textarea.value) {
+      resize();
+    }
+    textarea.addEventListener("input", resize, {
+      signal: this.lifecycle.signal,
+    });
+  }
+
   private setupAutoloadCancellationListeners(): void {
     const productDescriptionArea = this.getProductDescriptionArea();
 
@@ -586,6 +630,47 @@ class ClassifierPage {
       },
       { signal: this.lifecycle.signal },
     );
+  }
+
+  private renderRequestError(message: string): void {
+    const resultsContainer = document.getElementById("results-container");
+    if (!resultsContainer) {
+      return;
+    }
+
+    const card = document.createElement("div");
+    card.className = "bg-white border border-amber-200 rounded-lg p-6 shadow";
+    card.setAttribute("role", "alert");
+
+    const text = document.createElement("p");
+    text.className = "text-gray-700";
+    text.textContent = message;
+
+    card.appendChild(text);
+    resultsContainer.replaceChildren(card);
+    this.ensureResultsSectionVisible();
+  }
+
+  private hasHtmlErrorBody(
+    ctx: HtmxResponseErrorEvent["detail"]["ctx"],
+  ): boolean {
+    const contentType = ctx.response.headers?.get("content-type") ?? "";
+    if (contentType.toLowerCase().includes("text/html")) {
+      return true;
+    }
+    return Boolean(ctx.text?.trimStart().startsWith("<"));
+  }
+
+  private isNonTimeoutAbort(evt: HtmxErrorEvent): boolean {
+    const error = evt.detail?.error;
+    if (!error || typeof error !== "object") {
+      return false;
+    }
+    const name = "name" in error ? String(error.name) : "";
+    if (name !== "AbortError") {
+      return false;
+    }
+    return evt.detail?.ctx?.request?.signal?.reason !== "timeout";
   }
 
   /**
@@ -682,34 +767,60 @@ class ClassifierPage {
       { signal: this.lifecycle.signal },
     );
 
-    // Handle quota and rate limit responses.
-    // htmx 4 swaps error response bodies into the target automatically.
+    // Handle HTTP error responses.
+    // htmx 4 swaps HTML error fragments (such as 429/503 paywall/status cards)
+    // automatically; for non-HTML 4xx/5xx responses, suppress raw JSON swaps
+    // and render a readable error card instead.
     document.body.addEventListener(
       "htmx:response:error",
       (evt: Event) => {
         const htmxEvent = evt as HtmxResponseErrorEvent;
-        const status = htmxEvent.detail.ctx.response.status;
-
-        if (status === 429 || status === 503) {
-          if (this.isResultsTarget(htmxEvent.detail.ctx.target)) {
-            // Display the paywall/error content returned by the server
-            this.ensureResultsSectionVisible();
-            this.hideLoadingIndicator();
-            if (this.isAutoloadRequest(htmxEvent.detail.ctx.sourceElement)) {
-              this.completeInitialResultsAutoload();
-            }
-          }
+        const ctx = htmxEvent.detail?.ctx;
+        if (!ctx || !this.isResultsTarget(ctx.target)) {
+          return;
         }
+
+        const status = ctx.response.status;
+        this.hideLoadingIndicator();
+        if (this.isAutoloadRequest(ctx.sourceElement)) {
+          this.completeInitialResultsAutoload();
+        }
+
+        if (status === 429 || status === 503 || this.hasHtmlErrorBody(ctx)) {
+          this.ensureResultsSectionVisible();
+          return;
+        }
+
+        ctx.swap = "none";
+        this.renderRequestError(
+          "Could not load classification results. Please try again.",
+        );
       },
       { signal: this.lifecycle.signal },
     );
 
-    // Consolidated handler for request failures (network errors, timeouts, aborts)
+    // Consolidated handler for request failures (network errors, timeouts)
     document.body.addEventListener(
       "htmx:error",
-      () => {
+      (evt: Event) => {
+        const htmxEvent = evt as HtmxErrorEvent;
         this.clearAutoloadRequestState();
         this.hideLoadingIndicator();
+
+        const ctx = htmxEvent.detail?.ctx;
+        if (ctx && !this.isResultsTarget(ctx.target)) {
+          return;
+        }
+        if (this.isNonTimeoutAbort(htmxEvent)) {
+          return;
+        }
+
+        const isTimeout = ctx?.request?.signal?.reason === "timeout";
+        this.renderRequestError(
+          isTimeout
+            ? "The request timed out. Please try again."
+            : "Network error. Check your connection and try again.",
+        );
       },
       { signal: this.lifecycle.signal },
     );

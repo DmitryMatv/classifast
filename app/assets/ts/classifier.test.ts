@@ -665,6 +665,125 @@ describe("classifier.ts", () => {
     expect(resultsSection.classList.contains("hidden")).toBe(false);
   });
 
+  it("shows a readable error and suppresses raw JSON swaps on 500 responses", async () => {
+    await import("./classifier");
+    const resultsContainer = document.getElementById(
+      "results-container",
+    ) as HTMLElement;
+    const resultsSection = document.getElementById(
+      "results-section",
+    ) as HTMLElement;
+    resultsSection.classList.add("hidden");
+
+    const ctx: {
+      response: { status: number; headers: Headers };
+      text: string;
+      target: HTMLElement;
+      swap?: string;
+    } = {
+      response: {
+        status: 500,
+        headers: new Headers({ "content-type": "application/json" }),
+      },
+      text: '{"detail":"Error processing request"}',
+      target: resultsContainer,
+    };
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:response:error", {
+        detail: { ctx },
+      } as CustomEventInit),
+    );
+
+    expect(ctx.swap).toBe("none");
+    expect(resultsSection.classList.contains("hidden")).toBe(false);
+    expect(resultsContainer.querySelector('[role="alert"]')?.textContent).toBe(
+      "Could not load classification results. Please try again.",
+    );
+  });
+
+  it("shows a network error message on htmx:error failures", async () => {
+    await import("./classifier");
+    const resultsContainer = document.getElementById(
+      "results-container",
+    ) as HTMLElement;
+    const resultsSection = document.getElementById(
+      "results-section",
+    ) as HTMLElement;
+    resultsSection.classList.add("hidden");
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:error", {
+        detail: {
+          ctx: { target: resultsContainer, request: {} },
+          error: new TypeError("Failed to fetch"),
+        },
+      } as CustomEventInit),
+    );
+
+    expect(resultsSection.classList.contains("hidden")).toBe(false);
+    expect(resultsContainer.querySelector('[role="alert"]')?.textContent).toBe(
+      "Network error. Check your connection and try again.",
+    );
+  });
+
+  it("shows a timeout message on timeout aborts but ignores superseded aborts", async () => {
+    await import("./classifier");
+    const resultsContainer = document.getElementById(
+      "results-container",
+    ) as HTMLElement;
+    resultsContainer.innerHTML = "<p>Previous results</p>";
+
+    const abortError = new DOMException("Aborted", "AbortError");
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:error", {
+        detail: {
+          ctx: { target: resultsContainer, request: { signal: {} } },
+          error: abortError,
+        },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.textContent).toBe("Previous results");
+
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:error", {
+        detail: {
+          ctx: {
+            target: resultsContainer,
+            request: { signal: { reason: "timeout" } },
+          },
+          error: abortError,
+        },
+      } as CustomEventInit),
+    );
+    expect(resultsContainer.querySelector('[role="alert"]')?.textContent).toBe(
+      "The request timed out. Please try again.",
+    );
+  });
+
+  it("auto-grows the description textarea on input up to its max-height", async () => {
+    await import("./classifier");
+    const textarea = document.getElementById(
+      "product_description_area",
+    ) as HTMLTextAreaElement;
+    textarea.style.maxHeight = "256px";
+
+    Object.defineProperty(textarea, "scrollHeight", {
+      configurable: true,
+      get: () => 140,
+    });
+    textarea.value = "Line 1\nLine 2\nLine 3\nLine 4";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(textarea.style.height).toBe("140px");
+
+    Object.defineProperty(textarea, "scrollHeight", {
+      configurable: true,
+      get: () => 500,
+    });
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(textarea.style.height).toBe("256px");
+  });
+
   it("toggles description content and updates labels", async () => {
     await import("./classifier");
     const toggle = document.getElementById(

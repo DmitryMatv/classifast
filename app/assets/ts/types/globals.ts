@@ -183,6 +183,13 @@ declare global {
     };
   }
 
+  interface HtmxErrorEvent extends CustomEvent {
+    detail: {
+      ctx?: HtmxRequestContext;
+      error?: unknown;
+    } | null;
+  }
+
   interface HtmxHistoryUpdateEvent extends CustomEvent {
     detail: {
       history?: { type?: string; path?: string };
@@ -197,7 +204,7 @@ declare global {
     "htmx:finally:request": HtmxAfterRequestEvent;
     "htmx:response:error": HtmxResponseErrorEvent;
     "htmx:authReady": CustomEvent;
-    "htmx:error": CustomEvent;
+    "htmx:error": HtmxErrorEvent;
     "htmx:before:history:update": HtmxHistoryUpdateEvent;
     "htmx:before:history:restore": CustomEvent;
   }
