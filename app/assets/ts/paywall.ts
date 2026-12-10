@@ -203,6 +203,9 @@ if (!window.__paywallScriptParsed) {
         (event) => {
           const form = this.suspendedForm;
           this.suspendedForm = null;
+          if (this.operation.kind === "redirecting") {
+            this.operation = { kind: "idle" };
+          }
           this.refresh();
           if (
             event.persisted &&
@@ -430,8 +433,10 @@ if (!window.__paywallScriptParsed) {
           ClerkHelpers.submitForm();
           return;
         }
-        this.operation = { kind: "redirecting" };
         redirectToPaywallUrl(url);
+        if (this.operation === operation) {
+          this.operation = { kind: "redirecting" };
+        }
       } catch (error: unknown) {
         if (this.operation !== operation) return;
         console.error("Upgrade failed:", error);
@@ -654,6 +659,8 @@ if (!window.__paywallScriptParsed) {
       this.stopRecovery(true);
       if (this.operation.kind === "creating") {
         this.operation.controller.abort();
+        this.operation = { kind: "idle" };
+      } else if (this.operation.kind === "redirecting") {
         this.operation = { kind: "idle" };
       }
       if (
