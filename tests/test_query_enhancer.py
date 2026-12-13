@@ -111,7 +111,7 @@ class QueryEnhancerTests(unittest.IsolatedAsyncioTestCase):
             transport=httpx.MockTransport(unexpected_request)
         ) as client:
             enhancer = QueryEnhancer("test-key", client=client)
-            for code in ("8471", "8471.50", "SH203-C20", "SH203"):
+            for code in ("8471", "8471.50", "62.01/2", "62.01/", "SH203-C20", "SH203"):
                 outcome = await enhancer.enhance(code, "HS")
                 self.assertEqual(outcome.text, code)
                 self.assertIs(outcome.status, EnhancementStatus.SKIPPED)
@@ -130,12 +130,12 @@ class QueryEnhancerTests(unittest.IsolatedAsyncioTestCase):
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
             enhancer = QueryEnhancer("test-key", client=client)
-            for query in ("bolt 123 mm", "M8 bolt"):
+            for query in ("bolt 123 mm", "M8 bolt", "1/2 inch bolt"):
                 self.assertIs(
                     (await enhancer.enhance(query, "UNSPSC")).status,
                     EnhancementStatus.APPLIED,
                 )
-        self.assertEqual(len(requests), 2)
+        self.assertEqual(len(requests), 3)
 
     async def test_short_alphanumeric_terms_still_reach_model(self) -> None:
         requests = []

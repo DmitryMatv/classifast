@@ -608,13 +608,13 @@
 
         @media (min-width: 640px) {
             .standards-list {
-                grid-template-columns: 1fr 1fr;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
         @media (min-width: 992px) {
             .standards-list {
-                grid-template-columns: 1fr 1fr 1fr;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
             }
         }
 
@@ -622,7 +622,8 @@
             display: flex;
             flex-direction: column;
             gap: 0.2rem;
-            padding: 1rem 0.2rem;
+            height: 100%;
+            padding: 1rem 1rem 1rem 0.2rem;
             border-bottom: 1px solid var(--rule);
             text-decoration: none;
         }
@@ -1013,7 +1014,7 @@
         <!-- Standards index -->
         <section id="standards" class="standards-index page-section">
             <div class="container mx-auto px-4 max-w-6xl">
-                <h2 class="section-title">14 standards in 1 search box</h2>
+                <h2 class="section-title">Search 14 classification standards</h2>
                 <ul class="standards-list">
                     <li><a href="{{ url_for('show_classifier_page', classifier_type='UNSPSC') }}"><abbr>UNSPSC</abbr>
                             <span class="full-name">United Nations Standard Products and Services Code</span></a></li>
@@ -1030,7 +1031,8 @@
                     <li><a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}"><abbr>NIC</abbr>
                             <span class="full-name">National Industrial Classification (India)</span></a></li>
                     <li><a href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}"><abbr>UK SIC</abbr>
-                            <span class="full-name">UK Standard Industrial Classification of Economic Activities</span></a></li>
+                            <span class="full-name">UK Standard Industrial Classification
+                                of Economic Activities</span></a></li>
                     <li><a href="{{ url_for('show_classifier_page', classifier_type='ETIM') }}"><abbr>ETIM</abbr>
                             <span class="full-name">ETIM Technical Information Model</span></a></li>
                     <li><a href="{{ url_for('show_classifier_page', classifier_type='HS') }}"><abbr>HS</abbr>

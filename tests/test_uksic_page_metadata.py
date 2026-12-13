@@ -97,6 +97,12 @@ class UkSicPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('aria-label="UK SIC classification page"', html_doc)
         self.assertIn('/UK-SIC/fragment"', html_doc)
         self.assertIn('href="/UK-SIC/software_development/"', html_doc)
+        self.assertIn("Contains public sector information licensed under the", html_doc)
+        self.assertIn(
+            "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+            html_doc,
+        )
+        self.assertIn("Open Government Licence v3.0", html_doc)
         self.assertNotIn("Find UK-SIC code", html_doc)
         self.assertNotIn("Popular UK-SIC code lookups", html_doc)
         self.assertNotIn("UK-SIC codes for", html_doc)
@@ -292,7 +298,9 @@ class UkSicPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         homepage = await self._get("/")
         mapping = await self._get("/mapping/")
 
-        self.assertIn(f"{len(CLASSIFIER_CONFIG)} standards in 1 search box", homepage)
+        self.assertIn(
+            f"Search {len(CLASSIFIER_CONFIG)} classification standards", homepage
+        )
         self.assertIn("/UK-SIC/", homepage)
         normalized_homepage = " ".join(homepage.split())
         self.assertIn(
