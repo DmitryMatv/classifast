@@ -274,8 +274,10 @@ class ClassifierPage {
       return null;
     }
 
+    const initialQueryPresent = form.dataset["initialQueryPresent"] === "true";
     const resolution = resolveInitialVersion({
       historyRestored: this.historyRestored,
+      initialQueryPresent,
       urlVersion: readUrlVersion(window.location.search),
       availableVersions: this.getAvailableVersions(versionSelector),
       renderedVersion: versionSelector.value,
@@ -294,7 +296,6 @@ class ClassifierPage {
     versionSelector.value = resolution.version;
     this.syncSelectState("version_selector");
 
-    const initialQueryPresent = form.dataset["initialQueryPresent"] === "true";
     const autoloadAlreadyEnabled = form.dataset["autoloadEnabled"] === "true";
     const historyMode: AutoloadHistoryMode = initialQueryPresent
       ? "replace-with-response-url"
@@ -304,13 +305,11 @@ class ClassifierPage {
       return historyMode;
     }
 
-    if (!this.getEffectiveQuery()) {
+    if (!this.getEffectiveQuery() || document.getElementById("paywall-warning")) {
       return null;
     }
 
-    if (!document.getElementById("paywall-warning")) {
-      this.renderLoadingPlaceholder();
-    }
+    this.renderLoadingPlaceholder();
     return historyMode;
   }
 
@@ -345,17 +344,21 @@ class ClassifierPage {
     return true;
   }
 
+  private removeAutoloadPlaceholder(): void {
+    document
+      .getElementById("results-container")
+      ?.querySelector("[data-autoload-placeholder]")
+      ?.remove();
+  }
+
   private cancelInitialResultsAutoload(): void {
-    if (this.autoload.kind !== "pending") {
+    if (this.autoload.kind !== "pending" && this.autoload.kind !== "triggering") {
       return;
     }
 
     this.autoload = { kind: "done" };
     this.hideLoadingIndicator();
-    document
-      .getElementById("results-container")
-      ?.querySelector("[data-autoload-placeholder]")
-      ?.remove();
+    this.removeAutoloadPlaceholder();
   }
 
   private submitInitialResultsAutoload(): void {
@@ -364,9 +367,24 @@ class ClassifierPage {
       return;
     }
 
-    const { historyMode } = this.autoload;
-    this.autoload = { kind: "triggering", historyMode };
-    this.triggerHtmxSubmit(form);
+    const pendingTrigger: AutoloadState = {
+      kind: "triggering",
+      historyMode: this.autoload.historyMode,
+    };
+    this.autoload = pendingTrigger;
+    queueMicrotask(() => {
+      if (!this.lifecycle.signal.aborted && this.autoload === pendingTrigger) {
+        this.cancelInitialResultsAutoload();
+      }
+    });
+    try {
+      this.triggerHtmxSubmit(form);
+    } catch (error) {
+      if (this.autoload === pendingTrigger) {
+        this.cancelInitialResultsAutoload();
+      }
+      throw error;
+    }
   }
 
   private setupInitialResultsAutoload(
@@ -420,6 +438,9 @@ class ClassifierPage {
     form.addEventListener(
       "submit",
       (event) => {
+        if (event.isTrusted && this.autoload.kind === "triggering") {
+          this.autoload = { kind: "done" };
+        }
         if (window.__authReady) {
           return;
         }
@@ -441,7 +462,7 @@ class ClassifierPage {
             }
 
             this.pendingAuthReadySubmission = false;
-            window.htmx?.trigger(form, "submit");
+            this.triggerHtmxSubmit(form);
           },
           { once: true, signal: this.lifecycle.signal },
         );
@@ -484,14 +505,13 @@ class ClassifierPage {
 
     if (wasFocused) {
       productDescriptionArea.focus({ preventScroll: true });
+      const maxSelection = productDescriptionArea.value.length;
+      productDescriptionArea.setSelectionRange(
+        Math.min(selectionStart, maxSelection),
+        Math.min(selectionEnd, maxSelection),
+        selectionDirection,
+      );
     }
-
-    const maxSelection = productDescriptionArea.value.length;
-    productDescriptionArea.setSelectionRange(
-      Math.min(selectionStart, maxSelection),
-      Math.min(selectionEnd, maxSelection),
-      selectionDirection,
-    );
   }
 
   private syncSelectState(selectId: string): void {
@@ -636,6 +656,13 @@ class ClassifierPage {
     versionSelector.addEventListener(
       "change",
       () => {
+        if (this.autoload.kind === "in-flight") {
+          this.autoload.ctx.request.abort?.();
+          this.autoload = { kind: "done" };
+          this.removeAutoloadPlaceholder();
+        } else if (this.autoload.kind === "triggering") {
+          this.cancelInitialResultsAutoload();
+        }
         const action = decideVersionPersistence({
           selectedVersion: versionSelector.value,
           defaultVersion: this.getDefaultVersion(),
@@ -724,7 +751,10 @@ class ClassifierPage {
     productDescriptionArea.addEventListener(
       "input",
       () => {
-        if (this.autoload.kind === "pending") {
+        if (
+          this.autoload.kind === "pending" ||
+          this.autoload.kind === "triggering"
+        ) {
           this.cancelInitialResultsAutoload();
         }
       },

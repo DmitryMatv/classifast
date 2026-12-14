@@ -44,12 +44,13 @@ export function readUrlVersion(search: string): string | null {
 
 export function resolveInitialVersion(params: {
   historyRestored: boolean;
+  initialQueryPresent: boolean;
   urlVersion: string | null;
   availableVersions: readonly string[];
   renderedVersion: string;
   savedVersion: string | null;
 }): InitialVersionResolution {
-  if (params.historyRestored) {
+  if (params.historyRestored && params.initialQueryPresent) {
     return { kind: "keep-rendered" };
   }
   if (

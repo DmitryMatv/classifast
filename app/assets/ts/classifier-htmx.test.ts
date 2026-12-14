@@ -232,6 +232,7 @@ describe("ClassifierPage with real htmx 4 runtime", () => {
       expect(resultsContainer.textContent).toContain(
         "NIC 2025 example results",
       );
+      expect(textarea.value).toBe("");
       expect(window.location.pathname + window.location.search).toBe("/NIC/");
       expect(document.title).toBe("NIC Code Finder (India)");
       expect(pushStateSpy).not.toHaveBeenCalled();
@@ -415,6 +416,341 @@ describe("ClassifierPage with real htmx 4 runtime", () => {
       );
       expect(document.title).toBe("NIC code for 'solar panels' (India)");
       expect(pushStateSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.history.replaceState({}, "", initialUrl);
+    }
+  });
+
+  it("restores saved version on HTMX history restore to a base page without mutating history", async () => {
+    const initialUrl = window.location.href;
+    const pushStateSpy = vi.spyOn(window.history, "pushState");
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => {
+        return new Response("<div>Restored NIC 2025 base results</div>", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html",
+          },
+        });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      window.__authReady = true;
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.history.replaceState({}, "", "/NIC/solar_panels/?version=NIC+2025");
+      renderForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2025",
+        initialQueryPresent: true,
+        autoloadEnabled: false,
+        query: "solar panels",
+      });
+
+      await import("./classifier");
+
+      window.history.replaceState({ htmx: true }, "", "/NIC/");
+      pushStateSpy.mockClear();
+      replaceStateSpy.mockClear();
+
+      renderForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2008",
+        defaultExamplePrefill: true,
+        autoloadEnabled: false,
+        initialQueryPresent: false,
+        query: "Basmati rice farming",
+        resultsHtml: "<div>SSR NIC 2008 results</div>",
+      });
+
+      const restoreCtx: HtmxRequestContext = {
+        sourceElement: document.body,
+        target: document.body,
+        swap: "outerSync",
+        request: {
+          action: "/NIC/",
+          method: "GET",
+          headers: { "HX-History-Restore-Request": "true" },
+          body: null,
+        },
+      };
+      document.dispatchEvent(
+        new CustomEvent("htmx:after:swap", { detail: { ctx: restoreCtx } }),
+      );
+      vi.advanceTimersByTime(0);
+      await flushMicrotasks();
+
+      const selector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      expect(selector.value).toBe("NIC 2025");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const requestUrl = new URL(
+        String(fetchMock.mock.calls[0]?.[0]),
+        window.location.origin,
+      );
+      expect(requestUrl.searchParams.get("version")).toBe("NIC 2025");
+      expect(requestUrl.searchParams.get("push_url")).toBe("false");
+      expect(
+        document.getElementById("results-container")?.textContent,
+      ).toContain("Restored NIC 2025 base results");
+      expect(pushStateSpy).not.toHaveBeenCalled();
+      expect(replaceStateSpy).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState({}, "", initialUrl);
+    }
+  });
+
+  it("keeps rendered default version on HTMX history restore to a query page", async () => {
+    const initialUrl = window.location.href;
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => {
+        return new Response("<div>NIC 2008 pharmacy results</div>", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html",
+          },
+        });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      window.__authReady = true;
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.history.replaceState({}, "", "/NIC/solar_panels/?version=NIC+2025");
+      renderForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2025",
+        initialQueryPresent: true,
+        autoloadEnabled: false,
+        query: "solar panels",
+      });
+
+      await import("./classifier");
+
+      window.history.replaceState({}, "", "/NIC/pharmacy/");
+      renderForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2008",
+        initialQueryPresent: true,
+        autoloadEnabled: true,
+        query: "pharmacy",
+      });
+
+      const restoreCtx: HtmxRequestContext = {
+        sourceElement: document.body,
+        target: document.body,
+        swap: "outerSync",
+        request: {
+          action: "/NIC/pharmacy/",
+          method: "GET",
+          headers: { "HX-History-Restore-Request": "true" },
+          body: null,
+        },
+      };
+      document.dispatchEvent(
+        new CustomEvent("htmx:after:swap", { detail: { ctx: restoreCtx } }),
+      );
+      vi.advanceTimersByTime(0);
+      await flushMicrotasks();
+
+      const selector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      expect(selector.value).toBe("NIC 2008");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const requestUrl = new URL(
+        String(fetchMock.mock.calls[0]?.[0]),
+        window.location.origin,
+      );
+      expect(requestUrl.searchParams.get("version")).toBeNull();
+      expect(requestUrl.searchParams.get("push_url")).toBe("false");
+    } finally {
+      window.history.replaceState({}, "", initialUrl);
+    }
+  });
+
+  it("aborts an in-flight query autoload when the user manually switches version", async () => {
+    const initialUrl = window.location.href;
+    const firstFetch = createDeferred<Response>();
+    let aborted = false;
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+          firstFetch.reject(new DOMException("Aborted", "AbortError"));
+        });
+        return firstFetch.promise;
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      window.__authReady = true;
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.history.replaceState({}, "", "/NIC/pharmacy/");
+
+      renderForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        initialQueryPresent: true,
+        autoloadEnabled: true,
+        query: "pharmacy",
+      });
+
+      await import("./classifier");
+      vi.advanceTimersByTime(0);
+      await flushMicrotasks();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      const selector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      selector.value = "NIC 2008";
+      selector.dispatchEvent(new Event("change", { bubbles: true }));
+      await flushMicrotasks();
+
+      expect(aborted).toBe(true);
+      expect(selector.value).toBe("NIC 2008");
+      expect(window.localStorage.getItem("classifast:version:NIC")).toBeNull();
+      expect(window.location.pathname + window.location.search).toBe(
+        "/NIC/pharmacy/",
+      );
+      expect(
+        document.getElementById("results-container")?.getAttribute("aria-busy"),
+      ).toBeNull();
+    } finally {
+      window.history.replaceState({}, "", initialUrl);
+    }
+  });
+
+  it("recovers cleanly for a subsequent manual submit after a 503 autoload error", async () => {
+    const initialUrl = window.location.href;
+    const pushStateSpy = vi.spyOn(window.history, "pushState");
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => {
+        if (fetchMock.mock.calls.length === 1) {
+          return new Response("<div>Queue full. Please try again.</div>", {
+            status: 503,
+            headers: { "Content-Type": "text/html" },
+          });
+        }
+        return new Response(
+          '<div>Solar panel results</div><title id="page-title" hx-swap-oob="true">NIC code for \'solar panels\' (India)</title>',
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "text/html",
+              "HX-Push-Url": "/NIC/solar_panels/?version=NIC+2025",
+            },
+          },
+        );
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      window.__authReady = true;
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.history.replaceState({}, "", "/NIC/");
+      document.title = "NIC Code Finder (India)";
+      pushStateSpy.mockClear();
+
+      const form = renderForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        defaultExamplePrefill: true,
+        autoloadEnabled: false,
+        initialQueryPresent: false,
+        query: "Basmati rice farming",
+        resultsHtml: "<div>SSR NIC 2008 results</div>",
+      });
+
+      await import("./classifier");
+      vi.advanceTimersByTime(0);
+      await flushMicrotasks();
+
+      expect(
+        document.getElementById("results-container")?.textContent,
+      ).toContain("Queue full. Please try again.");
+
+      const textarea = document.getElementById(
+        "product_description_area",
+      ) as HTMLTextAreaElement;
+      textarea.value = "solar panels";
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      realHtmx.trigger(form, "submit");
+      await flushMicrotasks();
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(window.location.pathname + window.location.search).toBe(
+        "/NIC/solar_panels/?version=NIC+2025",
+      );
+      expect(document.title).toBe("NIC code for 'solar panels' (India)");
+      expect(pushStateSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.history.replaceState({}, "", initialUrl);
+    }
+  });
+
+  it("reloads SSR query pages with the saved version and replaces the URL", async () => {
+    const initialUrl = window.location.href;
+    const pushStateSpy = vi.spyOn(window.history, "pushState");
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => {
+        return new Response("<div>NIC 2025 pharmacy results</div>", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html",
+            "HX-Push-Url": "/NIC/pharmacy/?version=NIC+2025",
+          },
+        });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      window.__authReady = true;
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.history.replaceState({}, "", "/NIC/pharmacy/");
+      pushStateSpy.mockClear();
+      replaceStateSpy.mockClear();
+
+      renderForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2008",
+        initialQueryPresent: true,
+        autoloadEnabled: false,
+        query: "pharmacy",
+        resultsHtml: "<div>SSR NIC 2008 pharmacy results</div>",
+      });
+
+      await import("./classifier");
+      expect(
+        document.getElementById("results-container")?.textContent,
+      ).toContain("Loading...");
+
+      vi.advanceTimersByTime(0);
+      await flushMicrotasks();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(
+        document.getElementById("results-container")?.textContent,
+      ).toContain("NIC 2025 pharmacy results");
+      expect(window.location.pathname + window.location.search).toBe(
+        "/NIC/pharmacy/?version=NIC+2025",
+      );
+      expect(pushStateSpy).not.toHaveBeenCalled();
+      expect(replaceStateSpy).toHaveBeenCalled();
     } finally {
       window.history.replaceState({}, "", initialUrl);
     }

@@ -2401,9 +2401,73 @@ describe("classifier.ts", () => {
         expect(document.getElementById("paywall-warning")?.textContent).toBe(
           "Payment activation is pending",
         );
+
+        window.__authReady = true;
+        document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+        vi.advanceTimersByTime(0);
+
+        expect(window.htmx?.trigger).not.toHaveBeenCalled();
       } finally {
         window.history.replaceState({}, "", initialUrl);
       }
+    });
+
+    it("does not call setSelectionRange on an unfocused textarea during history sync", async () => {
+      vi.doMock("./common", () => ({
+        ShareLink: { copyShareableLink: vi.fn() },
+      }));
+      renderClassifierShell({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        defaultExamplePrefill: true,
+        query: "Tea plantation",
+      });
+
+      await import("./classifier");
+
+      const textarea = document.getElementById(
+        "product_description_area",
+      ) as HTMLTextAreaElement;
+      textarea.blur();
+      textarea.value = "";
+      const setSelectionRangeSpy = vi.spyOn(textarea, "setSelectionRange");
+
+      document.dispatchEvent(new CustomEvent("htmx:before:history:update"));
+
+      expect(setSelectionRangeSpy).not.toHaveBeenCalled();
+    });
+
+    it("bypasses native validation when replaying an auth-gated submit after the textarea is cleared", async () => {
+      window.__authReady = false;
+      vi.doMock("./common", () => ({
+        ShareLink: { copyShareableLink: vi.fn() },
+      }));
+      const form = renderClassifierShell({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        defaultExamplePrefill: true,
+        query: "Tea plantation",
+      });
+      const observedNoValidate: boolean[] = [];
+      vi.mocked(window.htmx!.trigger).mockImplementation((el) => {
+        if (el instanceof HTMLFormElement) {
+          observedNoValidate.push(el.noValidate);
+        }
+      });
+
+      await import("./classifier");
+
+      const textarea = document.getElementById(
+        "product_description_area",
+      ) as HTMLTextAreaElement;
+      textarea.value = "";
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+
+      window.__authReady = true;
+      document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+
+      expect(observedNoValidate).toEqual([true]);
+      expect(form.noValidate).toBe(false);
     });
 
     it("removes the autoload loading placeholder when the user edits the textarea before authReady", async () => {

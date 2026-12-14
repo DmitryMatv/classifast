@@ -32,11 +32,36 @@ describe("version-preference", () => {
   describe("resolveInitialVersion", () => {
     const availableVersions = ["NIC 2008", "NIC 2025"];
 
-    it("keeps rendered version during history restore even when saved version differs", () => {
+    it("keeps rendered version during history restore on query pages", () => {
       expect(
         resolveInitialVersion({
           historyRestored: true,
+          initialQueryPresent: true,
           urlVersion: null,
+          availableVersions,
+          renderedVersion: "NIC 2008",
+          savedVersion: "NIC 2025",
+        }),
+      ).toEqual({ kind: "keep-rendered" });
+    });
+
+    it("applies saved version during history restore on base pages without an explicit URL version", () => {
+      expect(
+        resolveInitialVersion({
+          historyRestored: true,
+          initialQueryPresent: false,
+          urlVersion: null,
+          availableVersions,
+          renderedVersion: "NIC 2008",
+          savedVersion: "NIC 2025",
+        }),
+      ).toEqual({ kind: "apply-saved", version: "NIC 2025" });
+
+      expect(
+        resolveInitialVersion({
+          historyRestored: true,
+          initialQueryPresent: false,
+          urlVersion: "NIC 2008",
           availableVersions,
           renderedVersion: "NIC 2008",
           savedVersion: "NIC 2025",
@@ -48,6 +73,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: true,
           urlVersion: "NIC 2008",
           availableVersions,
           renderedVersion: "NIC 2008",
@@ -58,6 +84,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: true,
           urlVersion: "NIC 2025",
           availableVersions,
           renderedVersion: "NIC 2025",
@@ -70,6 +97,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: false,
           urlVersion: "NIC 1998",
           availableVersions,
           renderedVersion: "NIC 2008",
@@ -80,6 +108,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: false,
           urlVersion: "",
           availableVersions,
           renderedVersion: "NIC 2008",
@@ -92,6 +121,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: false,
           urlVersion: null,
           availableVersions,
           renderedVersion: "NIC 2008",
@@ -102,6 +132,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: false,
           urlVersion: null,
           availableVersions,
           renderedVersion: "NIC 2008",
@@ -114,6 +145,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: false,
           urlVersion: null,
           availableVersions,
           renderedVersion: "NIC 2008",
@@ -126,6 +158,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: false,
           urlVersion: null,
           availableVersions,
           renderedVersion: "NIC 2025",
@@ -138,6 +171,7 @@ describe("version-preference", () => {
       expect(
         resolveInitialVersion({
           historyRestored: false,
+          initialQueryPresent: false,
           urlVersion: null,
           availableVersions,
           renderedVersion: "NIC 2008",
