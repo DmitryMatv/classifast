@@ -390,6 +390,7 @@ async def get_classification_fragment(
     if not normalized_description:
         return render_empty_results_fragment(request, normalized_description)
 
+    example_query = is_example_query(normalized_description, config["example"])
     unlocked = False
     try:
         if RESULT_LOCK_ENABLED:
@@ -409,9 +410,9 @@ async def get_classification_fragment(
                     "Too many lookups from your network. Please try again later.",
                     status_code=429,
                 )
-            unlocked = (unlock_requested and is_pro) or is_example_query(
-                normalized_description, config["example"]
-            )
+            unlocked = (unlock_requested and is_pro) or example_query
+        elif example_query and not enhancement_enabled and not unlock_requested:
+            authorize = None
         else:
             authorize = await _prepare_quota_reservation(request)
         outcome = await request.app.state.classification_service.classify(

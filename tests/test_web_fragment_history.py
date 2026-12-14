@@ -317,5 +317,82 @@ class FragmentHistoryContractTests(unittest.IsolatedAsyncioTestCase):
         perform_classification_mock.assert_called_once()
 
 
+    @patch("app.web.is_verified_google_search_crawler_request", new_callable=AsyncMock)
+    @patch("app.web.check_usage", new_callable=AsyncMock)
+    @patch("app.web.reserve_usage", new_callable=AsyncMock)
+    @patch("app.classification_service.perform_classification")
+    async def test_public_example_fragment_skips_quota_and_stays_cacheable(
+        self,
+        perform_classification_mock: Mock,
+        reserve_usage_mock: AsyncMock,
+        check_usage_mock: AsyncMock,
+        crawler_check_mock: AsyncMock,
+    ) -> None:
+        classifier_type, config = next(
+            (name, cfg)
+            for name, cfg in CLASSIFIER_CONFIG.items()
+            if len(cfg.get("versions", {})) > 1 and cfg.get("example", "").strip()
+        )
+        non_default_version = list(config["versions"].keys())[1]
+        example_query = config["example"].strip()
+        result = self._classification_result()
+        result["version_name"] = non_default_version
+        result["query"] = example_query
+        perform_classification_mock.return_value = result
+        crawler_check_mock.return_value = False
+
+        transport = httpx.ASGITransport(app=self.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver"
+        ) as client:
+            response = await client.get(
+                f"/{classifier_type}/fragment",
+                params={
+                    "product_description": f"  {example_query}  ",
+                    "version": non_default_version,
+                    "top_k": 10,
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("public", response.headers["Cloudflare-CDN-Cache-Control"])
+        check_usage_mock.assert_not_awaited()
+        reserve_usage_mock.assert_not_awaited()
+        perform_classification_mock.assert_called_once()
+
+    @patch("app.web.is_verified_google_search_crawler_request", new_callable=AsyncMock)
+    @patch("app.web.reserve_usage", new_callable=AsyncMock)
+    @patch("app.classification_service.prepare_classification")
+    @patch("app.classification_service.perform_classification")
+    async def test_example_fragment_still_charges_quota_for_enhance_or_unlock(
+        self,
+        perform_classification_mock: Mock,
+        prepare_classification_mock: Mock,
+        reserve_usage_mock: AsyncMock,
+        crawler_check_mock: AsyncMock,
+    ) -> None:
+        example_query = CLASSIFIER_CONFIG[self.classifier_type]["example"].strip()
+        result = self._classification_result()
+        perform_classification_mock.return_value = result
+        prepare_classification_mock.return_value = Mock(
+            exact_outcome=Mock(return_value=result)
+        )
+        reserve_usage_mock.return_value = self._allowed_usage()
+        crawler_check_mock.return_value = False
+
+        enhanced = await self._request_fragment(
+            product_description=example_query,
+            enhance_query="1",
+        )
+        unlocked = await self._request_fragment(
+            product_description=example_query,
+            unlock="1",
+        )
+
+        self.assertEqual(enhanced.status_code, 200)
+        self.assertEqual(unlocked.status_code, 200)
+        self.assertEqual(reserve_usage_mock.await_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
