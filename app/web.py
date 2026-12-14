@@ -361,12 +361,11 @@ async def get_classification_fragment(
     enhancement_enabled = enhance_query == "1"
     unlock_requested = unlock == "1"
     upper_type, config = get_classifier_or_404(classifier_type)
-    default_top_k = get_default_top_k(upper_type)
     version, top_k, default_version = resolve_classifier_options(
         config,
         version,
         top_k,
-        default_top_k,
+        get_default_top_k(upper_type),
         allow_invalid_version=True,
     )
 
@@ -384,24 +383,16 @@ async def get_classification_fragment(
         version,
         default_version,
         top_k,
-        default_top_k,
+        get_default_top_k(upper_type),
         enhance_query=enhancement_enabled,
     )
 
     if not normalized_description:
         return render_empty_results_fragment(request, normalized_description)
 
-    example_query = is_example_query(normalized_description, config["example"])
-    public_example_request = (
-        example_query
-        and version in config["versions"]
-        and top_k == default_top_k
-        and not enhancement_enabled
-        and not unlock_requested
-    )
     unlocked = False
     try:
-        if RESULT_LOCK_ENABLED or public_example_request:
+        if RESULT_LOCK_ENABLED:
             authorize = None
             # Pro browsers unseal the shared fragment without unlock=1, so the
             # caller decides the lookup cap even when the response stays shared.
@@ -418,8 +409,8 @@ async def get_classification_fragment(
                     "Too many lookups from your network. Please try again later.",
                     status_code=429,
                 )
-            unlocked = RESULT_LOCK_ENABLED and (
-                (unlock_requested and is_pro) or example_query
+            unlocked = (unlock_requested and is_pro) or is_example_query(
+                normalized_description, config["example"]
             )
         else:
             authorize = await _prepare_quota_reservation(request)

@@ -1029,43 +1029,16 @@ describe("classifier.ts", () => {
     await import("./classifier");
     vi.advanceTimersByTime(0);
 
-    const requestDetail = createConfigRequestDetail(form);
-    const response = { status: 200, headers: new Headers() };
-    const ctx = {
-      ...requestDetail.ctx,
-      target: document.getElementById("results-container") as HTMLElement,
-      response,
-      title: "NAICS codes for 'industrial pump'",
-    };
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:config:request", { detail: { ctx } }),
-    );
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:before:request", { detail: { ctx } }),
-    );
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:after:request", { detail: { ctx } }),
-    );
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:before:swap", { detail: { ctx } }),
-    );
-    expect(ctx.title).toBeNull();
-
     const historyDetail = {
       history: {
         type: "push",
         path: "/NAICS/industrial_pump?version=v2",
       },
-      sourceElement: form,
-      response,
     };
     document.dispatchEvent(
       new CustomEvent("htmx:before:history:update", {
         detail: historyDetail,
       } as CustomEventInit),
-    );
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:finally:request", { detail: { ctx } }),
     );
 
     expect(historyDetail.history.type).toBe("replace");
@@ -1119,43 +1092,16 @@ describe("classifier.ts", () => {
     await import("./classifier");
     vi.advanceTimersByTime(0);
 
-    const requestDetail = createConfigRequestDetail(form);
-    const response = { status: 200, headers: new Headers() };
-    const ctx = {
-      ...requestDetail.ctx,
-      target: document.getElementById("results-container") as HTMLElement,
-      response,
-      title: "NAICS codes for 'Industrial pump'",
-    };
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:config:request", { detail: { ctx } }),
-    );
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:before:request", { detail: { ctx } }),
-    );
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:after:request", { detail: { ctx } }),
-    );
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:before:swap", { detail: { ctx } }),
-    );
-    expect(ctx.title).toBeNull();
-
     const historyDetail = {
       history: {
         type: "push",
         path: "/NAICS/industrial_pump",
       },
-      sourceElement: form,
-      response,
     };
     document.dispatchEvent(
       new CustomEvent("htmx:before:history:update", {
         detail: historyDetail,
       } as CustomEventInit),
-    );
-    document.body.dispatchEvent(
-      new CustomEvent("htmx:finally:request", { detail: { ctx } }),
     );
 
     expect(historyDetail.history.type).toBe("replace");
@@ -1911,663 +1857,215 @@ describe("classifier.ts", () => {
   });
 
   describe("version preference persistence", () => {
-    function renderClassifierShell(options: {
+    function renderVersionForm(options: {
       classifierType: string;
       versions: readonly string[];
       selectedVersion?: string;
       defaultVersion?: string;
-      autoloadEnabled?: boolean;
       initialQueryPresent?: boolean;
-      defaultExamplePrefill?: boolean;
+      autoloadEnabled?: boolean;
       query?: string;
       resultsHtml?: string;
     }): HTMLFormElement {
       const defaultVersion = options.defaultVersion ?? options.versions[0] ?? "";
       const selectedVersion = options.selectedVersion ?? defaultVersion;
-      const resultsHtml = options.resultsHtml ?? "";
       const optionMarkup = options.versions
-        .map((version) => {
-          const selectedAttr = version === selectedVersion ? " selected" : "";
-          return `<option value="${version}"${selectedAttr}>${version}</option>`;
-        })
+        .map(
+          (version) =>
+            `<option value="${version}"${version === selectedVersion ? " selected" : ""}>${version}</option>`,
+        )
         .join("");
 
       document.body.innerHTML = `
         <form
           id="classifier-form"
           hx-get="/${options.classifierType}/fragment"
-          hx-sync="this:replace"
           data-classifier-type="${options.classifierType}"
-          data-default-example-prefill="${options.defaultExamplePrefill ? "true" : "false"}"
           data-initial-query-present="${options.initialQueryPresent ? "true" : "false"}"
           data-autoload-enabled="${options.autoloadEnabled ? "true" : "false"}"
           data-default-top-k="10"
           data-default-version="${defaultVersion}"
         >
-          <textarea id="product_description_area" name="product_description" required>${options.query ?? ""}</textarea>
-          <input type="checkbox" id="enhance-query-switch" name="enhance_query" value="1" role="switch">
+          <textarea id="product_description_area" name="product_description">${options.query ?? ""}</textarea>
           <select id="show_top_k_categories" name="top_k">
             <option value="10" selected>10</option>
-            <option value="30">30</option>
           </select>
-          <select id="version_selector" name="version">
-            ${optionMarkup}
-          </select>
+          <select id="version_selector" name="version">${optionMarkup}</select>
           <button type="submit">Submit</button>
         </form>
         <div id="loading-indicator"></div>
-        <section id="results-section"${resultsHtml ? "" : ' class="hidden"'}>
-          <div id="results-container">${resultsHtml}</div>
+        <section id="results-section">
+          <div id="results-container">${options.resultsHtml ?? ""}</div>
         </section>
       `;
 
       return getClassifierForm();
     }
 
-    it("saves a non-default version per classifier and restores it on a fresh page load", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.history.replaceState({}, "", "/NIC/");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "NIC",
-          versions: ["NIC 2008", "NIC 2025"],
-        });
+    it("saves non-default selections per classifier and clears when switching back to default", async () => {
+      vi.doMock("./common", () => ({
+        ShareLink: { copyShareableLink: vi.fn() },
+      }));
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+      });
 
-        await import("./classifier");
-        const selector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        selector.value = "NIC 2025";
-        selector.dispatchEvent(new Event("change", { bubbles: true }));
+      await import("./classifier");
 
-        expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
-          "NIC 2025",
-        );
+      const selector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      selector.value = "NIC 2025";
+      selector.dispatchEvent(new Event("change", { bubbles: true }));
 
-        vi.resetModules();
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "NIC",
-          versions: ["NIC 2008", "NIC 2025"],
-        });
+      expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
+        "NIC 2025",
+      );
+      expect(window.htmx?.trigger).not.toHaveBeenCalled();
 
-        await import("./classifier");
-        const restoredSelector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        expect(restoredSelector.value).toBe("NIC 2025");
-        expect(restoredSelector.options[1]?.defaultSelected).toBe(true);
-        expect(restoredSelector.options[1]?.hasAttribute("selected")).toBe(
-          true,
-        );
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
+      selector.value = "NIC 2008";
+      selector.dispatchEvent(new Event("change", { bubbles: true }));
+
+      expect(window.localStorage.getItem("classifast:version:NIC")).toBeNull();
     });
 
-    it("clears the saved preference when switching back to the default version", async () => {
+    it("restores saved version in the dropdown on base pages without triggering a reload", async () => {
       const initialUrl = window.location.href;
       try {
-        window.history.replaceState({}, "", "/NIC/");
+        window.__authReady = true;
         window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+        window.history.replaceState({}, "", "/NIC/");
         vi.doMock("./common", () => ({
           ShareLink: { copyShareableLink: vi.fn() },
         }));
-        renderClassifierShell({
+        renderVersionForm({
           classifierType: "NIC",
           versions: ["NIC 2008", "NIC 2025"],
+          autoloadEnabled: false,
+          resultsHtml: "<div>SSR NIC 2008 example</div>",
         });
 
         await import("./classifier");
+        vi.advanceTimersByTime(0);
+
         const selector = document.getElementById(
           "version_selector",
         ) as HTMLSelectElement;
         expect(selector.value).toBe("NIC 2025");
-
-        selector.value = "NIC 2008";
-        selector.dispatchEvent(new Event("change", { bubbles: true }));
-        expect(window.localStorage.getItem("classifast:version:NIC")).toBeNull();
-
-        vi.resetModules();
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "NIC",
-          versions: ["NIC 2008", "NIC 2025"],
-        });
-
-        await import("./classifier");
-        const nextSelector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        expect(nextSelector.value).toBe("NIC 2008");
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
-    });
-
-    it("isolates saved version preferences per classifier standard", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.history.replaceState({}, "", "/NIC/");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "NIC",
-          versions: ["NIC 2008", "NIC 2025"],
-        });
-
-        await import("./classifier");
-        const nicSelector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        nicSelector.value = "NIC 2025";
-        nicSelector.dispatchEvent(new Event("change", { bubbles: true }));
-
-        vi.resetModules();
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        window.history.replaceState({}, "", "/ISIC/");
-        renderClassifierShell({
-          classifierType: "ISIC",
-          versions: ["ISIC Rev. 5", "ISIC Rev. 4"],
-        });
-
-        await import("./classifier");
-        const isicSelector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        expect(isicSelector.value).toBe("ISIC Rev. 5");
         expect(
-          window.localStorage.getItem("classifast:version:ISIC"),
-        ).toBeNull();
-        expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
-          "NIC 2025",
-        );
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
-    });
-
-    it("respects explicit URL ?version= links without overwriting the saved preference", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.localStorage.setItem("classifast:version:ISIC", "ISIC Rev. 3.1");
-        window.history.replaceState({}, "", "/ISIC/?version=ISIC+Rev.+4");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "ISIC",
-          versions: ["ISIC Rev. 5", "ISIC Rev. 4", "ISIC Rev. 3.1"],
-          selectedVersion: "ISIC Rev. 4",
-        });
-
-        await import("./classifier");
-        const isicSelector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        expect(isicSelector.value).toBe("ISIC Rev. 4");
-        expect(window.localStorage.getItem("classifast:version:ISIC")).toBe(
-          "ISIC Rev. 3.1",
-        );
-
-        vi.resetModules();
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        window.localStorage.setItem("classifast:version:NAICS", "v2");
-        window.history.replaceState({}, "", "/NAICS/?version=v1");
-        renderClassifierShell({
-          classifierType: "NAICS",
-          versions: ["v1", "v2"],
-          selectedVersion: "v1",
-        });
-
-        await import("./classifier");
-        const naicsSelector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        expect(naicsSelector.value).toBe("v1");
-        expect(window.localStorage.getItem("classifast:version:NAICS")).toBe(
-          "v2",
-        );
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
-    });
-
-    it("falls back to the saved preference when URL ?version= is invalid", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.localStorage.setItem("classifast:version:NAICS", "v2");
-        window.history.replaceState({}, "", "/NAICS/?version=unknown");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "NAICS",
-          versions: ["v1", "v2"],
-          selectedVersion: "v1",
-        });
-
-        await import("./classifier");
-        const selector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        expect(selector.value).toBe("v2");
-        expect(window.localStorage.getItem("classifast:version:NAICS")).toBe(
-          "v2",
-        );
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
-    });
-
-    it("ignores and clears a stale saved version that is no longer available", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.localStorage.setItem("classifast:version:NAICS", "v0-retired");
-        window.history.replaceState({}, "", "/NAICS/");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "NAICS",
-          versions: ["v1", "v2"],
-        });
-
-        await import("./classifier");
-        const selector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        expect(selector.value).toBe("v1");
-        expect(
-          window.localStorage.getItem("classifast:version:NAICS"),
-        ).toBeNull();
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
-    });
-
-    it("replaces mismatched SSR example results with a loading placeholder and autoloads with the saved version while keeping the base URL and title", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.__authReady = true;
-        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
-        window.history.replaceState({}, "", "/NIC/");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        const form = renderClassifierShell({
-          classifierType: "NIC",
-          versions: ["NIC 2008", "NIC 2025"],
-          defaultExamplePrefill: true,
-          autoloadEnabled: false,
-          initialQueryPresent: false,
-          query: "Tea plantation",
-          resultsHtml: "<div>SSR NIC 2008 results</div>",
-        });
-
-        await import("./classifier");
-
-        const selector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        const resultsContainer = document.getElementById(
-          "results-container",
-        ) as HTMLElement;
-        const resultsSection = document.getElementById(
-          "results-section",
-        ) as HTMLElement;
-
-        expect(selector.value).toBe("NIC 2025");
-        expect(resultsContainer.textContent).toContain("Loading...");
-        expect(resultsContainer.textContent).not.toContain(
-          "SSR NIC 2008 results",
-        );
-        expect(resultsSection.classList.contains("hidden")).toBe(false);
-
-        vi.advanceTimersByTime(0);
-        expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
-          form,
-          "submit",
-        );
-
-        const requestDetail = createConfigRequestDetail(form);
-        const response = { status: 200, headers: new Headers() };
-        const ctx = {
-          ...requestDetail.ctx,
-          target: resultsContainer,
-          response,
-          title: "NIC code for 'Tea plantation' (India)",
-        };
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:config:request", { detail: { ctx } }),
-        );
-        expect(ctx.request.body.get("version")).toBe("NIC 2025");
-        expect(ctx.request.body.get("product_description")).toBe(
-          "Tea plantation",
-        );
-
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:before:request", { detail: { ctx } }),
-        );
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:after:request", { detail: { ctx } }),
-        );
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:before:swap", { detail: { ctx } }),
-        );
-        expect(ctx.title).toBeNull();
-
-        const historyDetail = {
-          history: {
-            type: "push",
-            path: "/NIC/Tea_plantation/?version=NIC+2025",
-          },
-          sourceElement: form,
-          response,
-        };
-        document.dispatchEvent(
-          new CustomEvent("htmx:before:history:update", {
-            detail: historyDetail,
-          } as CustomEventInit),
-        );
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:finally:request", { detail: { ctx } }),
-        );
-
-        expect(historyDetail.history.type).toBe("replace");
-        expect(historyDetail.history.path).toBe("/NIC/");
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
-    });
-
-    it("restores saved version on a query page without ?version= and replaces history with the response URL", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.__authReady = true;
-        window.localStorage.setItem("classifast:version:NAICS", "v2");
-        window.history.replaceState({}, "", "/NAICS/industrial_pump/");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        const form = renderClassifierShell({
-          classifierType: "NAICS",
-          versions: ["v1", "v2"],
-          initialQueryPresent: true,
-          autoloadEnabled: true,
-          query: "industrial pump",
-        });
-
-        await import("./classifier");
-
-        const selector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        const resultsContainer = document.getElementById(
-          "results-container",
-        ) as HTMLElement;
-        expect(selector.value).toBe("v2");
-
-        vi.advanceTimersByTime(0);
-        expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
-          form,
-          "submit",
-        );
-
-        const requestDetail = createConfigRequestDetail(form);
-        const response = { status: 200, headers: new Headers() };
-        const ctx = {
-          ...requestDetail.ctx,
-          target: resultsContainer,
-          response,
-          title: "NAICS codes for 'industrial pump'",
-        };
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:config:request", { detail: { ctx } }),
-        );
-        expect(ctx.request.body.get("version")).toBe("v2");
-
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:before:request", { detail: { ctx } }),
-        );
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:after:request", { detail: { ctx } }),
-        );
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:before:swap", { detail: { ctx } }),
-        );
-        expect(ctx.title).toBe("NAICS codes for 'industrial pump'");
-
-        const historyDetail = {
-          history: {
-            type: "push",
-            path: "/NAICS/industrial_pump/?version=v2",
-          },
-          sourceElement: form,
-          response,
-        };
-        document.dispatchEvent(
-          new CustomEvent("htmx:before:history:update", {
-            detail: historyDetail,
-          } as CustomEventInit),
-        );
-        document.body.dispatchEvent(
-          new CustomEvent("htmx:finally:request", { detail: { ctx } }),
-        );
-
-        expect(historyDetail.history.type).toBe("replace");
-        expect(historyDetail.history.path).toBe(
-          "/NAICS/industrial_pump/?version=v2",
-        );
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
-    });
-
-    it("preserves #paywall-warning when restoring a saved version on a base page", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.__authReady = false;
-        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
-        window.history.replaceState({}, "", "/NIC/?checkout=success");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "NIC",
-          versions: ["NIC 2008", "NIC 2025"],
-          defaultExamplePrefill: true,
-          autoloadEnabled: false,
-          initialQueryPresent: false,
-          query: "Tea plantation",
-          resultsHtml:
-            '<div id="paywall-warning">Payment activation is pending</div>',
-        });
-
-        await import("./classifier");
-
-        expect(document.getElementById("paywall-warning")?.textContent).toBe(
-          "Payment activation is pending",
-        );
-
-        window.__authReady = true;
-        document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
-        vi.advanceTimersByTime(0);
-
+          selector.querySelector('option[value="NIC 2025"]')?.hasAttribute(
+            "selected",
+          ),
+        ).toBe(true);
         expect(window.htmx?.trigger).not.toHaveBeenCalled();
+        expect(
+          document.getElementById("results-container")?.textContent,
+        ).toContain("SSR NIC 2008 example");
       } finally {
         window.history.replaceState({}, "", initialUrl);
       }
     });
 
-    it("does not call setSelectionRange on an unfocused textarea during history sync", async () => {
-      vi.doMock("./common", () => ({
-        ShareLink: { copyShareableLink: vi.fn() },
-      }));
-      renderClassifierShell({
-        classifierType: "NIC",
-        versions: ["NIC 2008", "NIC 2025"],
-        defaultExamplePrefill: true,
-        query: "Tea plantation",
-      });
-
-      await import("./classifier");
-
-      const textarea = document.getElementById(
-        "product_description_area",
-      ) as HTMLTextAreaElement;
-      textarea.blur();
-      textarea.value = "";
-      const setSelectionRangeSpy = vi.spyOn(textarea, "setSelectionRange");
-
-      document.dispatchEvent(new CustomEvent("htmx:before:history:update"));
-
-      expect(setSelectionRangeSpy).not.toHaveBeenCalled();
-    });
-
-    it("bypasses native validation when replaying an auth-gated submit after the textarea is cleared", async () => {
-      window.__authReady = false;
-      vi.doMock("./common", () => ({
-        ShareLink: { copyShareableLink: vi.fn() },
-      }));
-      const form = renderClassifierShell({
-        classifierType: "NIC",
-        versions: ["NIC 2008", "NIC 2025"],
-        defaultExamplePrefill: true,
-        query: "Tea plantation",
-      });
-      const observedNoValidate: boolean[] = [];
-      vi.mocked(window.htmx!.trigger).mockImplementation((el) => {
-        if (el instanceof HTMLFormElement) {
-          observedNoValidate.push(el.noValidate);
-        }
-      });
-
-      await import("./classifier");
-
-      const textarea = document.getElementById(
-        "product_description_area",
-      ) as HTMLTextAreaElement;
-      textarea.value = "";
-      form.dispatchEvent(new Event("submit", { cancelable: true }));
-
-      window.__authReady = true;
-      document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
-
-      expect(observedNoValidate).toEqual([true]);
-      expect(form.noValidate).toBe(false);
-    });
-
-    it("removes the autoload loading placeholder when the user edits the textarea before authReady", async () => {
+    it("respects an explicit ?version= link without overwriting saved localStorage", async () => {
       const initialUrl = window.location.href;
       try {
-        window.__authReady = false;
-        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
-        window.history.replaceState({}, "", "/NIC/");
-        vi.doMock("./common", () => ({
-          ShareLink: { copyShareableLink: vi.fn() },
-        }));
-        renderClassifierShell({
-          classifierType: "NIC",
-          versions: ["NIC 2008", "NIC 2025"],
-          defaultExamplePrefill: true,
-          autoloadEnabled: false,
-          initialQueryPresent: false,
-          query: "Tea plantation",
-          resultsHtml: "<div>SSR NIC 2008 results</div>",
-        });
-
-        await import("./classifier");
-
-        const resultsContainer = document.getElementById(
-          "results-container",
-        ) as HTMLElement;
-        expect(resultsContainer.textContent).toContain("Loading...");
-
-        const textarea = document.getElementById(
-          "product_description_area",
-        ) as HTMLTextAreaElement;
-        textarea.value = "solar panels";
-        textarea.dispatchEvent(new Event("input", { bubbles: true }));
-
-        expect(resultsContainer.textContent).not.toContain("Loading...");
-      } finally {
-        window.history.replaceState({}, "", initialUrl);
-      }
-    });
-
-    it("uses the last ?version= query parameter to match FastAPI parsing", async () => {
-      const initialUrl = window.location.href;
-      try {
-        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+        window.localStorage.setItem("classifast:version:ISIC", "ISIC Rev. 5");
         window.history.replaceState(
           {},
           "",
-          "/NIC/?version=unknown&version=NIC+2008",
+          "/ISIC/trucking/?version=ISIC+Rev.+4",
         );
         vi.doMock("./common", () => ({
           ShareLink: { copyShareableLink: vi.fn() },
         }));
-        renderClassifierShell({
-          classifierType: "NIC",
-          versions: ["NIC 2008", "NIC 2025"],
-          selectedVersion: "NIC 2008",
+        renderVersionForm({
+          classifierType: "ISIC",
+          versions: ["ISIC Rev. 5", "ISIC Rev. 4"],
+          selectedVersion: "ISIC Rev. 4",
+          initialQueryPresent: true,
+          query: "trucking",
         });
 
         await import("./classifier");
+
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(selector.value).toBe("ISIC Rev. 4");
+        expect(window.localStorage.getItem("classifast:version:ISIC")).toBe(
+          "ISIC Rev. 5",
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("clears stale saved versions that no longer exist in the selector", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.localStorage.setItem("classifast:version:NIC", "NIC 1998");
+        window.history.replaceState({}, "", "/NIC/");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderVersionForm({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+        });
+
+        await import("./classifier");
+
         const selector = document.getElementById(
           "version_selector",
         ) as HTMLSelectElement;
         expect(selector.value).toBe("NIC 2008");
-        expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
-          "NIC 2025",
-        );
+        expect(window.localStorage.getItem("classifast:version:NIC")).toBeNull();
       } finally {
         window.history.replaceState({}, "", initialUrl);
       }
     });
 
-    it("does not override restored version from localStorage during HTMX history restore", async () => {
+    it("keeps rendered version on query-page history restore and restores saved version on base-page history restore", async () => {
       const initialUrl = window.location.href;
       try {
         window.__authReady = true;
-        window.history.replaceState({}, "", "/NAICS/industrial_pump/");
+        window.history.replaceState({}, "", "/NIC/pharmacy/");
         vi.doMock("./common", () => ({
           ShareLink: { copyShareableLink: vi.fn() },
         }));
-        renderClassifierShell({
-          classifierType: "NAICS",
-          versions: ["v1", "v2"],
-          selectedVersion: "v1",
+        renderVersionForm({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+          selectedVersion: "NIC 2008",
           initialQueryPresent: true,
-          autoloadEnabled: false,
-          query: "industrial pump",
+          query: "pharmacy",
         });
 
         await import("./classifier");
-        const snapshotMarkup = document.body.innerHTML;
+        const querySnapshot = document.body.innerHTML;
 
-        window.localStorage.setItem("classifast:version:NAICS", "v2");
-        restoreBodyMarkup(snapshotMarkup);
+        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+        restoreBodyMarkup(querySnapshot);
+        expect(
+          (document.getElementById("version_selector") as HTMLSelectElement)
+            .value,
+        ).toBe("NIC 2008");
 
-        const restoredSelector = document.getElementById(
-          "version_selector",
-        ) as HTMLSelectElement;
-        vi.advanceTimersByTime(0);
-        expect(restoredSelector.value).toBe("v1");
-        expect(window.htmx?.trigger).not.toHaveBeenCalled();
+        window.history.replaceState({}, "", "/NIC/");
+        renderVersionForm({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+          selectedVersion: "NIC 2008",
+          initialQueryPresent: false,
+        });
+        const baseSnapshot = document.body.innerHTML;
+        restoreBodyMarkup(baseSnapshot);
+
+        expect(
+          (document.getElementById("version_selector") as HTMLSelectElement)
+            .value,
+        ).toBe("NIC 2025");
       } finally {
         window.history.replaceState({}, "", initialUrl);
       }
@@ -2589,7 +2087,7 @@ describe("classifier.ts", () => {
         vi.doMock("./common", () => ({
           ShareLink: { copyShareableLink: vi.fn() },
         }));
-        renderClassifierShell({
+        renderVersionForm({
           classifierType: "NAICS",
           versions: ["v1", "v2"],
         });
@@ -2599,14 +2097,7 @@ describe("classifier.ts", () => {
         const selector = document.getElementById(
           "version_selector",
         ) as HTMLSelectElement;
-        expect(selector.value).toBe("v1");
-
         selector.value = "v2";
-        expect(() =>
-          selector.dispatchEvent(new Event("change", { bubbles: true })),
-        ).not.toThrow();
-
-        selector.value = "v1";
         expect(() =>
           selector.dispatchEvent(new Event("change", { bubbles: true })),
         ).not.toThrow();

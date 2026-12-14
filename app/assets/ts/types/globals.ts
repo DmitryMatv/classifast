@@ -157,7 +157,6 @@ declare global {
       headers: Headers;
     };
     text?: string;
-    title?: string | null;
   }
 
   interface HtmxConfigRequestEvent extends CustomEvent {
@@ -169,10 +168,6 @@ declare global {
   }
 
   interface HtmxAfterRequestEvent extends CustomEvent {
-    detail: { ctx: HtmxRequestContext };
-  }
-
-  interface HtmxBeforeSwapEvent extends CustomEvent {
     detail: { ctx: HtmxRequestContext };
   }
 
@@ -198,15 +193,12 @@ declare global {
   interface HtmxHistoryUpdateEvent extends CustomEvent {
     detail: {
       history?: { type?: string; path?: string };
-      sourceElement?: Element;
-      response?: HtmxRequestContext["response"];
     };
   }
 
   interface HTMLElementEventMap {
     "htmx:before:request": HtmxBeforeRequestEvent;
     "htmx:config:request": HtmxConfigRequestEvent;
-    "htmx:before:swap": HtmxBeforeSwapEvent;
     "htmx:after:swap": HtmxAfterSwapEvent;
     "htmx:after:request": HtmxAfterRequestEvent;
     "htmx:finally:request": HtmxAfterRequestEvent;
