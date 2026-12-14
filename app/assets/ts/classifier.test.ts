@@ -1811,4 +1811,546 @@ describe("classifier.ts", () => {
     window.dispatchEvent(new Event("pageshow"));
     expect(resultsContainer.hasAttribute("aria-busy")).toBe(false);
   });
+
+  describe("version preference persistence", () => {
+    let initialUrl = "";
+
+    beforeEach(() => {
+      initialUrl = window.location.href;
+      vi.doMock("./common", () => ({
+        ShareLink: { copyShareableLink: vi.fn() },
+      }));
+    });
+
+    afterEach(() => {
+      window.history.replaceState({}, "", initialUrl);
+    });
+
+    function renderVersionForm(options: {
+      classifierType: string;
+      versions: readonly string[];
+      selectedVersion?: string;
+      defaultVersion?: string;
+      initialQueryPresent?: boolean;
+      autoloadEnabled?: boolean;
+      query?: string;
+      resultsHtml?: string;
+      omitClassifierTypeAttr?: boolean;
+      hxGet?: string;
+    }): HTMLFormElement {
+      const defaultVersion = options.defaultVersion ?? options.versions[0] ?? "";
+      const selectedVersion = options.selectedVersion ?? defaultVersion;
+      const optionMarkup = options.versions
+        .map(
+          (version) =>
+            `<option value="${version}"${version === selectedVersion ? " selected" : ""}>${version}</option>`,
+        )
+        .join("");
+      const classifierTypeAttr = options.omitClassifierTypeAttr
+        ? ""
+        : `data-classifier-type="${options.classifierType}"`;
+      const selectorMarkup =
+        options.versions.length > 0
+          ? `<select id="version_selector" name="version">${optionMarkup}</select>`
+          : "";
+
+      document.body.innerHTML = `
+        <form
+          id="classifier-form"
+          hx-get="${options.hxGet ?? `/${options.classifierType}/fragment`}"
+          ${classifierTypeAttr}
+          data-initial-query-present="${options.initialQueryPresent ? "true" : "false"}"
+          data-autoload-enabled="${options.autoloadEnabled ? "true" : "false"}"
+          data-default-top-k="10"
+          data-default-version="${defaultVersion}"
+        >
+          <textarea id="product_description_area" name="product_description">${options.query ?? ""}</textarea>
+          <select id="show_top_k_categories" name="top_k">
+            <option value="10" selected>10</option>
+          </select>
+          ${selectorMarkup}
+          <button type="submit">Submit</button>
+        </form>
+        <div id="loading-indicator"></div>
+        <section id="results-section">
+          <div id="results-container">${options.resultsHtml ?? ""}</div>
+        </section>
+      `;
+
+      return getClassifierForm();
+    }
+
+    it("saves non-default selections per classifier and clears only that classifier on default", async () => {
+      window.history.replaceState({}, "", "/NIC/");
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+      });
+
+      await import("./classifier");
+
+      const nicSelector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      nicSelector.value = "NIC 2025";
+      nicSelector.dispatchEvent(new Event("change", { bubbles: true }));
+
+      expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
+        "NIC 2025",
+      );
+      expect(window.htmx?.trigger).not.toHaveBeenCalled();
+
+      window.history.replaceState({}, "", "/ISIC/");
+      renderVersionForm({
+        classifierType: "ISIC",
+        versions: ["ISIC Rev. 5", "ISIC Rev. 4"],
+      });
+      vi.resetModules();
+      await import("./classifier");
+
+      const isicSelector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      isicSelector.value = "ISIC Rev. 4";
+      isicSelector.dispatchEvent(new Event("change", { bubbles: true }));
+
+      expect(window.localStorage.getItem("classifast:version:ISIC")).toBe(
+        "ISIC Rev. 4",
+      );
+      expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
+        "NIC 2025",
+      );
+
+      window.history.replaceState({}, "", "/NIC/");
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+      });
+      vi.resetModules();
+      await import("./classifier");
+
+      const reloadedNicSelector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      expect(reloadedNicSelector.value).toBe("NIC 2025");
+
+      reloadedNicSelector.value = "NIC 2008";
+      reloadedNicSelector.dispatchEvent(new Event("change", { bubbles: true }));
+
+      expect(window.localStorage.getItem("classifast:version:NIC")).toBeNull();
+      expect(window.localStorage.getItem("classifast:version:ISIC")).toBe(
+        "ISIC Rev. 4",
+      );
+    });
+
+    it("restores saved version on base pages without reloading and serializes it on submit", async () => {
+      window.__authReady = true;
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.history.replaceState({}, "", "/NIC/");
+      const form = renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        autoloadEnabled: false,
+        query: "software consultancy",
+        resultsHtml: "<div>SSR NIC 2008 example</div>",
+      });
+
+      await import("./classifier");
+      vi.advanceTimersByTime(0);
+
+      const selector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      expect(selector.value).toBe("NIC 2025");
+      expect(
+        selector.querySelector('option[value="NIC 2025"]')?.hasAttribute(
+          "selected",
+        ),
+      ).toBe(true);
+      expect(window.htmx?.trigger).not.toHaveBeenCalled();
+      expect(
+        document.getElementById("results-container")?.textContent,
+      ).toContain("SSR NIC 2008 example");
+
+      const savedSubmitDetail = createConfigRequestDetail(form);
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:config:request", {
+          detail: savedSubmitDetail,
+        } as CustomEventInit),
+      );
+      expect(savedSubmitDetail.ctx.request.body.get("version")).toBe(
+        "NIC 2025",
+      );
+
+      selector.value = "NIC 2008";
+      selector.dispatchEvent(new Event("change", { bubbles: true }));
+
+      const defaultSubmitDetail = createConfigRequestDetail(form);
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:config:request", {
+          detail: defaultSubmitDetail,
+        } as CustomEventInit),
+      );
+      expect(defaultSubmitDetail.ctx.request.body.get("version")).toBeNull();
+    });
+
+    it("falls back to hx-get fragment path when cached HTML omits data-classifier-type", async () => {
+      window.localStorage.setItem("classifast:version:UK-SIC", "UK SIC 2026");
+      window.history.replaceState({}, "", "/UK-SIC/");
+      renderVersionForm({
+        classifierType: "UK-SIC",
+        versions: ["UK SIC 2007", "UK SIC 2026"],
+        omitClassifierTypeAttr: true,
+        hxGet: "/uk-sic/fragment/",
+      });
+
+      await import("./classifier");
+
+      const selector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      expect(selector.value).toBe("UK SIC 2026");
+
+      selector.value = "UK SIC 2007";
+      selector.dispatchEvent(new Event("change", { bubbles: true }));
+      expect(
+        window.localStorage.getItem("classifast:version:UK-SIC"),
+      ).toBeNull();
+    });
+
+    it("keeps rendered default version on query pages without ?version= regardless of autoload state", async () => {
+      window.__authReady = true;
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.history.replaceState({}, "", "/NIC/trucking/");
+      const autoloadForm = renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2008",
+        initialQueryPresent: true,
+        autoloadEnabled: true,
+        query: "trucking",
+      });
+
+      await import("./classifier");
+      vi.advanceTimersByTime(0);
+
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("NIC 2008");
+      expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
+        "NIC 2025",
+      );
+      expect(window.htmx?.trigger).toHaveBeenCalledWith(autoloadForm, "submit");
+
+      const autoloadDetail = createConfigRequestDetail(autoloadForm);
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:config:request", {
+          detail: autoloadDetail,
+        } as CustomEventInit),
+      );
+      expect(autoloadDetail.ctx.request.body.get("version")).toBeNull();
+
+      window.history.replaceState({}, "", "/NIC/pharmacy/");
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2008",
+        initialQueryPresent: true,
+        autoloadEnabled: false,
+        query: "pharmacy",
+        resultsHtml: "<div>Cached SSR NIC 2008 results</div>",
+      });
+      vi.resetModules();
+      await import("./classifier");
+
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("NIC 2008");
+      expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
+        "NIC 2025",
+      );
+    });
+
+    it("respects explicit ?version= links on query and base pages without overwriting saved localStorage", async () => {
+      window.localStorage.setItem("classifast:version:ISIC", "ISIC Rev. 4");
+      window.history.replaceState(
+        {},
+        "",
+        "/ISIC/trucking/?version=ISIC+Rev.+5",
+      );
+      renderVersionForm({
+        classifierType: "ISIC",
+        versions: ["ISIC Rev. 5", "ISIC Rev. 4"],
+        selectedVersion: "ISIC Rev. 5",
+        initialQueryPresent: true,
+        query: "trucking",
+      });
+
+      await import("./classifier");
+
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("ISIC Rev. 5");
+      expect(window.localStorage.getItem("classifast:version:ISIC")).toBe(
+        "ISIC Rev. 4",
+      );
+
+      window.history.replaceState({}, "", "/ISIC/?version=ISIC+Rev.+5");
+      renderVersionForm({
+        classifierType: "ISIC",
+        versions: ["ISIC Rev. 5", "ISIC Rev. 4"],
+        selectedVersion: "ISIC Rev. 5",
+        initialQueryPresent: false,
+      });
+      vi.resetModules();
+      await import("./classifier");
+
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("ISIC Rev. 5");
+      expect(window.localStorage.getItem("classifast:version:ISIC")).toBe(
+        "ISIC Rev. 4",
+      );
+    });
+
+    it("uses last-value-wins ?version= matching FastAPI and falls back to saved version when invalid", async () => {
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+
+      window.history.replaceState(
+        {},
+        "",
+        "/NIC/?version=invalid&version=NIC+2008",
+      );
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+      });
+      await import("./classifier");
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("NIC 2008");
+
+      window.history.replaceState(
+        {},
+        "",
+        "/NIC/?version=NIC+2008&version=invalid",
+      );
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+      });
+      vi.resetModules();
+      await import("./classifier");
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("NIC 2025");
+
+      window.history.replaceState({}, "", "/NIC/?version=");
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+      });
+      vi.resetModules();
+      await import("./classifier");
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("NIC 2025");
+    });
+
+    it("clears stale and empty saved versions that do not match any selector option", async () => {
+      window.history.replaceState({}, "", "/NIC/");
+
+      for (const staleValue of ["NIC 1998", ""]) {
+        window.localStorage.setItem("classifast:version:NIC", staleValue);
+        renderVersionForm({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+        });
+        vi.resetModules();
+        await import("./classifier");
+
+        expect(
+          (document.getElementById("version_selector") as HTMLSelectElement)
+            .value,
+        ).toBe("NIC 2008");
+        expect(
+          window.localStorage.getItem("classifast:version:NIC"),
+        ).toBeNull();
+      }
+    });
+
+    it("keeps rendered version on query-page history restore and restores saved version on base-page history restore", async () => {
+      window.__authReady = true;
+      window.history.replaceState({}, "", "/NIC/pharmacy/");
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2008",
+        initialQueryPresent: true,
+        query: "pharmacy",
+      });
+
+      await import("./classifier");
+      const querySnapshot = document.body.innerHTML;
+
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      restoreBodyMarkup(querySnapshot);
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("NIC 2008");
+
+      window.history.replaceState({}, "", "/NIC/");
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+        selectedVersion: "NIC 2008",
+        initialQueryPresent: false,
+      });
+      const baseSnapshot = document.body.innerHTML;
+      restoreBodyMarkup(baseSnapshot);
+
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("NIC 2025");
+    });
+
+    it("resyncs base-page dropdown on bfcache pageshow without mutating HTMX-navigated query paths", async () => {
+      window.history.replaceState({}, "", "/NIC/");
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+      });
+
+      await import("./classifier");
+
+      const selector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      expect(selector.value).toBe("NIC 2008");
+
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: false }),
+      );
+      expect(selector.value).toBe("NIC 2008");
+
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+      expect(selector.value).toBe("NIC 2025");
+      expect(
+        selector.querySelector('option[value="NIC 2025"]')?.hasAttribute(
+          "selected",
+        ),
+      ).toBe(true);
+
+      window.localStorage.removeItem("classifast:version:NIC");
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+      expect(selector.value).toBe("NIC 2008");
+
+      window.history.replaceState({}, "", "/NIC/trucking/");
+      window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+      expect(selector.value).toBe("NIC 2008");
+
+      window.history.replaceState({}, "", "/NIC/?version=NIC+2008");
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+      expect(selector.value).toBe("NIC 2008");
+    });
+
+    it("handles single-version and versionless classifiers cleanly", async () => {
+      window.localStorage.setItem("classifast:version:NAICS", "2017 NAICS");
+      window.history.replaceState({}, "", "/NAICS/");
+      renderVersionForm({
+        classifierType: "NAICS",
+        versions: ["2022 NAICS"],
+      });
+
+      await import("./classifier");
+      expect(
+        (document.getElementById("version_selector") as HTMLSelectElement)
+          .value,
+      ).toBe("2022 NAICS");
+      expect(
+        window.localStorage.getItem("classifast:version:NAICS"),
+      ).toBeNull();
+
+      renderVersionForm({
+        classifierType: "NAICS",
+        versions: [],
+      });
+      vi.resetModules();
+      await expect(import("./classifier")).resolves.toBeDefined();
+    });
+
+    it("tolerates localStorage errors during init, bfcache restore, and version changes", async () => {
+      window.history.replaceState({}, "", "/NIC/");
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new DOMException("Blocked", "SecurityError");
+      });
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("Quota exceeded", "QuotaExceededError");
+      });
+      vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+        throw new DOMException("Blocked", "SecurityError");
+      });
+      renderVersionForm({
+        classifierType: "NIC",
+        versions: ["NIC 2008", "NIC 2025"],
+      });
+
+      await expect(import("./classifier")).resolves.toBeDefined();
+
+      const selector = document.getElementById(
+        "version_selector",
+      ) as HTMLSelectElement;
+      selector.value = "NIC 2025";
+      expect(() =>
+        selector.dispatchEvent(new Event("change", { bubbles: true })),
+      ).not.toThrow();
+
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+      expect(selector.value).toBe("NIC 2025");
+
+      const descriptor = Object.getOwnPropertyDescriptor(
+        window,
+        "localStorage",
+      );
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        get() {
+          throw new DOMException("Access denied", "SecurityError");
+        },
+      });
+      try {
+        renderVersionForm({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+        });
+        vi.resetModules();
+        await expect(import("./classifier")).resolves.toBeDefined();
+      } finally {
+        if (descriptor) {
+          Object.defineProperty(window, "localStorage", descriptor);
+        }
+      }
+    });
+  });
 });

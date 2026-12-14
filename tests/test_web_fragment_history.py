@@ -1,3 +1,4 @@
+import re
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -75,6 +76,19 @@ class FragmentHistoryContractTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn('role="switch" checked', enabled.text)
         self.assertNotIn('role="switch" checked', disabled.text)
+
+    async def test_classifier_form_renders_classifier_type_attribute(self) -> None:
+        transport = httpx.ASGITransport(app=self.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver"
+        ) as client:
+            response = await client.get(f"/{self.classifier_type}/trash_removal/")
+
+        self.assertEqual(response.status_code, 200)
+        match = re.search(r'<form\s+id="classifier-form"[^>]*>', response.text)
+        self.assertIsNotNone(match)
+        assert match is not None
+        self.assertIn(f'data-classifier-type="{self.classifier_type}"', match.group(0))
 
     def _allowed_usage(self) -> UsageStatus:
         return UsageStatus(

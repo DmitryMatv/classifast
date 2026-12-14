@@ -1,5 +1,9 @@
 import { ShareLink } from "./common";
 import { unsealResults } from "./result-unseal";
+import {
+  persistVersionPreference,
+  restoreVersionPreference,
+} from "./version-preference";
 
 const BASE_SCORE_BAR_DELAY_MS = 0;
 const SCORE_BAR_STAGGER_MS = 100;
@@ -59,8 +63,10 @@ class ClassifierPage {
   private init(): void {
     document.documentElement.classList.add("js-score-animations");
     this.initializeQueryState();
+    this.restoreVersionPreference();
     this.setupAuthReadySubmissionGate();
     this.setupInitialResultsAutoload();
+    this.setupVersionPersistence();
     this.setupHTMXListeners();
     this.setupDescriptionToggle();
     this.setupTextareaAutoGrow();
@@ -539,6 +545,34 @@ class ClassifierPage {
     }
   }
 
+  private restoreVersionPreference(fromBfcache = false): void {
+    const form = this.getClassifierForm();
+    const versionSelector = this.getVersionSelector();
+    if (!form || !versionSelector) {
+      return;
+    }
+
+    if (restoreVersionPreference(form, versionSelector, { fromBfcache })) {
+      this.syncSelectState("version_selector");
+    }
+  }
+
+  private setupVersionPersistence(): void {
+    const form = this.getClassifierForm();
+    const versionSelector = this.getVersionSelector();
+    if (!form || !versionSelector) {
+      return;
+    }
+
+    versionSelector.addEventListener(
+      "change",
+      () => {
+        persistVersionPreference(form, versionSelector);
+      },
+      { signal: this.lifecycle.signal },
+    );
+  }
+
   private autoGrowTextarea(textarea: HTMLTextAreaElement): void {
     textarea.style.height = "auto";
     const computed = window.getComputedStyle(textarea);
@@ -848,10 +882,13 @@ class ClassifierPage {
 
     window.addEventListener(
       "pageshow",
-      () => {
+      (event) => {
         this.activeResultsRequests.clear();
         this.setResultsBusy(false);
         this.hideLoadingIndicator();
+        if (event.persisted) {
+          this.restoreVersionPreference(true);
+        }
       },
       { signal: this.lifecycle.signal },
     );

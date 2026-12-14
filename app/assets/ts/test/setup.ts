@@ -48,6 +48,9 @@ beforeEach(() => {
   document.body.innerHTML = "";
   document.head.innerHTML = "";
   document.documentElement.className = "";
+  try {
+    window.localStorage.clear();
+  } catch {}
 
   delete window.__authReady;
   delete window.__clerkAuthListenerRegistered;
