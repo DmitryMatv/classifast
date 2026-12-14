@@ -318,14 +318,6 @@ describe("classifier.ts", () => {
       restored,
       "submit",
     );
-    vi.mocked(window.htmx!.trigger).mockClear();
-    document
-      .getElementById("show_top_k_categories")
-      ?.dispatchEvent(new Event("change"));
-    expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
-      restored,
-      "submit",
-    );
     const details = createConfigRequestDetail(restored);
     const bodySet = vi.spyOn(details.ctx.request.body, "set");
     document.body.dispatchEvent(
@@ -426,7 +418,7 @@ describe("classifier.ts", () => {
     ).toBe("1000ms");
   });
 
-  it("auto-submits on top-k change only when textarea has content", async () => {
+  it("does not auto-submit on top-k change even when textarea has content", async () => {
     await import("./classifier");
     const trigger = vi.mocked(window.htmx?.trigger);
     const textarea = document.getElementById(
@@ -441,7 +433,7 @@ describe("classifier.ts", () => {
 
     textarea.value = "industrial pump";
     topK.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(trigger).toHaveBeenCalled();
+    expect(trigger).not.toHaveBeenCalled();
   });
 
   it("waits for auth readiness before sending a manual form submission", async () => {
@@ -1213,35 +1205,6 @@ describe("classifier.ts", () => {
     expect(detail.ctx.request.body.get("version")).toBeNull();
   });
 
-  it("keeps the default example query active for top-k changes after timer clear", async () => {
-    window.__authReady = true;
-    vi.doMock("./common", () => ({
-      ShareLink: {
-        copyShareableLink: vi.fn(),
-      },
-    }));
-    const form = getClassifierForm();
-    form.dataset["defaultExamplePrefill"] = "true";
-    form.dataset["autoloadEnabled"] = "true";
-    form.dataset["initialQueryPresent"] = "false";
-    const textarea = document.getElementById(
-      "product_description_area",
-    ) as HTMLTextAreaElement;
-    const topK = document.getElementById(
-      "show_top_k_categories",
-    ) as HTMLSelectElement;
-    textarea.value = "Industrial pump";
-
-    await import("./classifier");
-    vi.advanceTimersByTime(0);
-    vi.mocked(window.htmx!.trigger).mockClear();
-
-    textarea.value = "";
-    topK.dispatchEvent(new Event("change", { bubbles: true }));
-
-    expect(window.htmx?.trigger).toHaveBeenCalledWith(form, "submit");
-  });
-
   it("uses the stored default example query when configRequest runs after timer clear", async () => {
     window.__authReady = true;
     vi.doMock("./common", () => ({
@@ -1326,20 +1289,13 @@ describe("classifier.ts", () => {
     const textarea = document.getElementById(
       "product_description_area",
     ) as HTMLTextAreaElement;
-    const topK = document.getElementById(
-      "show_top_k_categories",
-    ) as HTMLSelectElement;
     textarea.value = "Industrial pump";
 
     await import("./classifier");
     vi.advanceTimersByTime(0);
-    vi.mocked(window.htmx!.trigger).mockClear();
 
     textarea.value = "";
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
-    topK.dispatchEvent(new Event("change", { bubbles: true }));
-
-    expect(window.htmx?.trigger).not.toHaveBeenCalled();
 
     const detail = createConfigRequestDetail(form);
     document.body.dispatchEvent(
