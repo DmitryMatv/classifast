@@ -73,7 +73,6 @@ class ClassifierPage {
     this.restoreVersionPreference();
     this.setupAuthReadySubmissionGate();
     this.setupInitialResultsAutoload();
-    this.setupTopKAutosubmit();
     this.setupVersionPersistence();
     this.setupHTMXListeners();
     this.setupDescriptionToggle();
@@ -610,52 +609,6 @@ class ClassifierPage {
       },
       { signal: this.lifecycle.signal },
     );
-  }
-
-  /**
-   * Setup automatic form submission when Top K selector changes
-   * Only submits if there's text in the description area
-   */
-  private setupTopKAutosubmit(): void {
-    const topKSelector = document.getElementById(
-      "show_top_k_categories",
-    ) as HTMLSelectElement | null;
-    const productDescriptionArea = this.getProductDescriptionArea();
-
-    if (topKSelector && productDescriptionArea) {
-      topKSelector.addEventListener(
-        "change",
-        () => {
-          if (this.getEffectiveQuery()) {
-            this.triggerFormSubmission();
-          }
-        },
-        { signal: this.lifecycle.signal },
-      );
-    }
-  }
-
-  /**
-   * Trigger form submission with visual feedback
-   */
-  private triggerFormSubmission(): void {
-    const form = this.getClassifierForm();
-    const submitBtn = form?.querySelector(
-      'button[type="submit"]',
-    ) as HTMLElement | null;
-
-    if (form) {
-      if (submitBtn) {
-        submitBtn.classList.add("active", "scale-95");
-        this.schedule(() => {
-          submitBtn.classList.remove("active", "scale-95");
-        }, 150);
-      }
-      // Use HTMX to trigger the form submission
-      if (window.htmx) {
-        window.htmx.trigger(form, "submit");
-      }
-    }
   }
 
   private autoGrowTextarea(textarea: HTMLTextAreaElement): void {
