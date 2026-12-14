@@ -1,10 +1,13 @@
 import { ShareLink } from "./common";
 import { unsealResults } from "./result-unseal";
 import {
-  createBrowserVersionStorage,
+  clearSavedVersion,
   decideVersionPersistence,
+  readSavedVersion,
+  readUrlVersion,
   resolveClassifierType,
   resolveInitialVersion,
+  writeSavedVersion,
 } from "./version-preference";
 
 const BASE_SCORE_BAR_DELAY_MS = 0;
@@ -12,6 +15,17 @@ const SCORE_BAR_STAGGER_MS = 100;
 const MAX_SCORE_BAR_STAGGER_MS = 1000;
 
 type AutoloadHistoryMode = "keep-url" | "replace-with-response-url";
+
+type AutoloadState =
+  | { kind: "idle" }
+  | { kind: "pending"; historyMode: AutoloadHistoryMode }
+  | { kind: "triggering"; historyMode: AutoloadHistoryMode }
+  | {
+      kind: "in-flight";
+      ctx: HtmxRequestContext;
+      historyMode: AutoloadHistoryMode;
+    }
+  | { kind: "done" };
 
 type DescriptionToggleElements = {
   toggleButton: HTMLButtonElement;
@@ -25,17 +39,8 @@ type DescriptionToggleElements = {
  */
 
 class ClassifierPage {
-  private autoloadStatus:
-    | "idle"
-    | "pending"
-    | "triggered"
-    | "cancelled"
-    | "completed" = "idle";
-  private pendingAutoloadRequest = false;
-  private autoloadRequestInFlight = false;
-  private pendingAutoloadHistoryMode: AutoloadHistoryMode | null = null;
-  private restoredVersionAutoloadHistoryMode: AutoloadHistoryMode | null = null;
-  private readonly versionStorage = createBrowserVersionStorage();
+  private autoload: AutoloadState = { kind: "idle" };
+  private readonly classifierType: string | null;
   private pendingAuthReadySubmission = false;
   private activeQuery: string | null = null;
   private defaultExampleQuery: string | null = null;
@@ -47,6 +52,7 @@ class ClassifierPage {
     private readonly form: HTMLFormElement,
     private readonly historyRestored: boolean,
   ) {
+    this.classifierType = resolveClassifierType(form);
     window.__classifierLifecycleAbort?.abort();
     window.__classifierLifecycleAbort = this.lifecycle;
     this.lifecycle.signal.addEventListener(
@@ -57,7 +63,7 @@ class ClassifierPage {
         this.activeResultsRequests.clear();
         this.setResultsBusy(false);
         this.pendingAuthReadySubmission = false;
-        this.autoloadStatus = "cancelled";
+        this.autoload = { kind: "done" };
       },
       { once: true },
     );
@@ -67,9 +73,9 @@ class ClassifierPage {
   private init(): void {
     document.documentElement.classList.add("js-score-animations");
     this.initializeQueryState();
-    this.restoreVersionPreference();
+    const restoredVersionHistoryMode = this.restoreVersionPreference();
     this.setupAuthReadySubmissionGate();
-    this.setupInitialResultsAutoload();
+    this.setupInitialResultsAutoload(restoredVersionHistoryMode);
     this.setupTopKAutosubmit();
     this.setupVersionPersistence();
     this.setupHTMXListeners();
@@ -131,21 +137,8 @@ class ClassifierPage {
     return this.form.isConnected ? this.form : null;
   }
 
-  private getAutoloadConfig(): {
-    enabled: boolean;
-    historyMode: AutoloadHistoryMode;
-  } | null {
-    const form = this.getClassifierForm();
-    if (!form) {
-      return null;
-    }
-
-    return {
-      enabled:
-        form.dataset["autoloadEnabled"] === "true" ||
-        this.restoredVersionAutoloadHistoryMode !== null,
-      historyMode: this.restoredVersionAutoloadHistoryMode ?? "keep-url",
-    };
+  private getAvailableVersions(versionSelector: HTMLSelectElement): string[] {
+    return Array.from(versionSelector.options, (option) => option.value);
   }
 
   private getDefaultTopK(): string | null {
@@ -258,37 +251,44 @@ class ClassifierPage {
     );
   }
 
-  private restoreVersionPreference(): void {
-    const form = this.getClassifierForm();
-    const versionSelector = this.getVersionSelector();
-    const classifierType = form ? resolveClassifierType(form) : null;
-    if (!form || !versionSelector || !classifierType) {
+  private renderLoadingPlaceholder(): void {
+    const resultsContainer = document.getElementById("results-container");
+    if (!resultsContainer) {
       return;
     }
 
-    const availableVersions = Array.from(
-      versionSelector.options,
-      (option) => option.value,
-    );
-    const urlVersion = new URLSearchParams(window.location.search).get(
-      "version",
-    );
-    const savedVersion = this.versionStorage.get(classifierType);
+    const placeholder = document.createElement("section");
+    placeholder.dataset["autoloadPlaceholder"] = "true";
+    const text = document.createElement("p");
+    text.className = "text-left text-gray-600";
+    text.textContent = "Loading...";
+    placeholder.appendChild(text);
+    resultsContainer.replaceChildren(placeholder);
+    this.ensureResultsSectionVisible();
+  }
+
+  private restoreVersionPreference(): AutoloadHistoryMode | null {
+    const form = this.getClassifierForm();
+    const versionSelector = this.getVersionSelector();
+    if (!form || !versionSelector || !this.classifierType) {
+      return null;
+    }
+
     const resolution = resolveInitialVersion({
       historyRestored: this.historyRestored,
-      urlVersion,
-      availableVersions,
+      urlVersion: readUrlVersion(window.location.search),
+      availableVersions: this.getAvailableVersions(versionSelector),
       renderedVersion: versionSelector.value,
-      savedVersion,
+      savedVersion: readSavedVersion(this.classifierType),
     });
 
     if (resolution.kind === "clear-stale-saved") {
-      this.versionStorage.remove(classifierType);
-      return;
+      clearSavedVersion(this.classifierType);
+      return null;
     }
 
     if (resolution.kind !== "apply-saved") {
-      return;
+      return null;
     }
 
     versionSelector.value = resolution.version;
@@ -301,94 +301,94 @@ class ClassifierPage {
       : "keep-url";
 
     if (autoloadAlreadyEnabled) {
-      this.restoredVersionAutoloadHistoryMode = historyMode;
-    } else if (this.getEffectiveQuery()) {
-      document.getElementById("results-container")?.replaceChildren();
-      document.getElementById("results-section")?.classList.add("hidden");
-      this.restoredVersionAutoloadHistoryMode = historyMode;
+      return historyMode;
+    }
+
+    if (!this.getEffectiveQuery()) {
+      return null;
+    }
+
+    if (!document.getElementById("paywall-warning")) {
+      this.renderLoadingPlaceholder();
+    }
+    return historyMode;
+  }
+
+  private triggerHtmxSubmit(form: HTMLFormElement): void {
+    if (!window.htmx) {
+      return;
+    }
+    const bypassNativeValidation =
+      !form.noValidate && Boolean(this.getEffectiveQuery());
+    if (bypassNativeValidation) {
+      form.noValidate = true;
+    }
+    try {
+      window.htmx.trigger(form, "submit");
+    } finally {
+      if (bypassNativeValidation) {
+        form.noValidate = false;
+      }
     }
   }
 
-  private isAutoloadRequest(element: Element | null): boolean {
-    const form = this.getClassifierForm();
-    return !!(form && element === form && this.autoloadRequestInFlight);
+  private matchesAutoloadHistoryUpdate(
+    detail: HtmxHistoryUpdateEvent["detail"],
+    autoloadCtx: HtmxRequestContext,
+  ): boolean {
+    if (detail.response !== undefined || autoloadCtx.response !== undefined) {
+      return detail.response === autoloadCtx.response;
+    }
+    if (detail.sourceElement !== undefined) {
+      return detail.sourceElement === autoloadCtx.sourceElement;
+    }
+    return true;
   }
 
   private cancelInitialResultsAutoload(): void {
-    if (
-      this.autoloadStatus === "completed" ||
-      this.autoloadStatus === "triggered"
-    ) {
+    if (this.autoload.kind !== "pending") {
       return;
     }
 
-    this.autoloadStatus = "cancelled";
+    this.autoload = { kind: "done" };
     this.hideLoadingIndicator();
-    this.pendingAutoloadRequest = false;
-    this.autoloadRequestInFlight = false;
-    this.pendingAutoloadHistoryMode = null;
+    document
+      .getElementById("results-container")
+      ?.querySelector("[data-autoload-placeholder]")
+      ?.remove();
   }
 
-  private completeInitialResultsAutoload(): void {
-    this.autoloadStatus = "completed";
-    this.pendingAutoloadRequest = false;
-    this.autoloadRequestInFlight = false;
-    this.pendingAutoloadHistoryMode = null;
-  }
-
-  private clearAutoloadRequestState(): void {
-    this.pendingAutoloadRequest = false;
-    this.autoloadRequestInFlight = false;
-    this.pendingAutoloadHistoryMode = null;
-  }
-
-  private submitInitialResultsAutoload(historyMode: AutoloadHistoryMode): void {
+  private submitInitialResultsAutoload(): void {
     const form = this.getClassifierForm();
-
-    if (
-      !form ||
-      this.autoloadStatus === "triggered" ||
-      this.autoloadStatus === "completed" ||
-      this.autoloadStatus === "cancelled" ||
-      !window.htmx
-    ) {
+    if (!form || this.autoload.kind !== "pending" || !window.htmx) {
       return;
     }
 
-    this.autoloadStatus = "triggered";
-    this.pendingAutoloadRequest = true;
-    this.autoloadRequestInFlight = true;
-    this.pendingAutoloadHistoryMode = historyMode;
-    window.htmx.trigger(form, "submit");
+    const { historyMode } = this.autoload;
+    this.autoload = { kind: "triggering", historyMode };
+    this.triggerHtmxSubmit(form);
   }
 
-  private setupInitialResultsAutoload(): void {
-    const config = this.getAutoloadConfig();
-    if (!config?.enabled) {
+  private setupInitialResultsAutoload(
+    restoredVersionHistoryMode: AutoloadHistoryMode | null,
+  ): void {
+    const form = this.getClassifierForm();
+    const historyMode: AutoloadHistoryMode | null =
+      restoredVersionHistoryMode ??
+      (form?.dataset["autoloadEnabled"] === "true" ? "keep-url" : null);
+    if (!historyMode) {
       return;
     }
-
-    const triggerInitialResultsLoad = () => {
-      if (
-        this.autoloadStatus === "cancelled" ||
-        this.autoloadStatus === "triggered" ||
-        this.autoloadStatus === "completed"
-      ) {
-        return;
-      }
-
-      this.submitInitialResultsAutoload(config.historyMode);
-    };
 
     const scheduleInitialResultsLoad = () => {
-      if (this.autoloadStatus === "cancelled") {
+      if (this.autoload.kind !== "pending") {
         return;
       }
 
-      this.schedule(triggerInitialResultsLoad, 0);
+      this.schedule(() => this.submitInitialResultsAutoload(), 0);
     };
 
-    this.autoloadStatus = "pending";
+    this.autoload = { kind: "pending", historyMode };
 
     if (window.__authReady) {
       scheduleInitialResultsLoad();
@@ -627,29 +627,24 @@ class ClassifierPage {
   }
 
   private setupVersionPersistence(): void {
-    const form = this.getClassifierForm();
     const versionSelector = this.getVersionSelector();
-    const classifierType = form ? resolveClassifierType(form) : null;
-    if (!form || !versionSelector || !classifierType) {
+    if (!versionSelector || !this.classifierType) {
       return;
     }
+    const classifierType = this.classifierType;
 
     versionSelector.addEventListener(
       "change",
       () => {
-        const availableVersions = Array.from(
-          versionSelector.options,
-          (option) => option.value,
-        );
         const action = decideVersionPersistence({
           selectedVersion: versionSelector.value,
           defaultVersion: this.getDefaultVersion(),
-          availableVersions,
+          availableVersions: this.getAvailableVersions(versionSelector),
         });
         if (action.kind === "save") {
-          this.versionStorage.set(classifierType, action.version);
+          writeSavedVersion(classifierType, action.version);
         } else {
-          this.versionStorage.remove(classifierType);
+          clearSavedVersion(classifierType);
         }
       },
       { signal: this.lifecycle.signal },
@@ -672,10 +667,7 @@ class ClassifierPage {
           submitBtn.classList.remove("active", "scale-95");
         }, 150);
       }
-      // Use HTMX to trigger the form submission
-      if (window.htmx) {
-        window.htmx.trigger(form, "submit");
-      }
+      this.triggerHtmxSubmit(form);
     }
   }
 
@@ -732,7 +724,7 @@ class ClassifierPage {
     productDescriptionArea.addEventListener(
       "input",
       () => {
-        if (this.autoloadStatus === "pending") {
+        if (this.autoload.kind === "pending") {
           this.cancelInitialResultsAutoload();
         }
       },
@@ -808,7 +800,7 @@ class ClassifierPage {
         } else {
           htmxEvent.detail.ctx.request.body.delete("enhance_query");
         }
-        if (!this.pendingAutoloadRequest) {
+        if (this.autoload.kind !== "triggering") {
           return;
         }
 
@@ -818,7 +810,11 @@ class ClassifierPage {
         } else {
           htmxEvent.detail.ctx.request.body.delete("push_url");
         }
-        this.pendingAutoloadRequest = false;
+        this.autoload = {
+          kind: "in-flight",
+          ctx: htmxEvent.detail.ctx,
+          historyMode: this.autoload.historyMode,
+        };
       },
       { signal: this.lifecycle.signal },
     );
@@ -829,8 +825,13 @@ class ClassifierPage {
         const htmxEvent = evt as HtmxBeforeRequestEvent;
         const ctx = htmxEvent.detail.ctx;
         if (this.isResultsTarget(ctx.target)) {
-          if (!this.isAutoloadRequest(ctx.sourceElement)) {
+          if (this.autoload.kind === "pending") {
             this.cancelInitialResultsAutoload();
+          } else if (
+            this.autoload.kind === "in-flight" &&
+            ctx !== this.autoload.ctx
+          ) {
+            this.autoload = { kind: "done" };
           }
           this.activeResultsRequests.add(ctx);
           this.setResultsBusy(true);
@@ -847,9 +848,21 @@ class ClassifierPage {
         const htmxEvent = evt as HtmxAfterRequestEvent;
         if (this.isResultsTarget(htmxEvent.detail.ctx.target)) {
           this.hideLoadingIndicator();
-          if (this.isAutoloadRequest(htmxEvent.detail.ctx.sourceElement)) {
-            this.completeInitialResultsAutoload();
-          }
+        }
+      },
+      { signal: this.lifecycle.signal },
+    );
+
+    document.body.addEventListener(
+      "htmx:before:swap",
+      (evt: Event) => {
+        const htmxEvent = evt as HtmxBeforeSwapEvent;
+        if (
+          this.autoload.kind === "in-flight" &&
+          htmxEvent.detail.ctx === this.autoload.ctx &&
+          this.autoload.historyMode === "keep-url"
+        ) {
+          htmxEvent.detail.ctx.title = null;
         }
       },
       { signal: this.lifecycle.signal },
@@ -893,9 +906,6 @@ class ClassifierPage {
 
         const status = ctx.response.status;
         this.hideLoadingIndicator();
-        if (this.isAutoloadRequest(ctx.sourceElement)) {
-          this.completeInitialResultsAutoload();
-        }
 
         if (status === 429 || status === 503 || this.hasHtmlErrorBody(ctx)) {
           this.ensureResultsSectionVisible();
@@ -923,7 +933,13 @@ class ClassifierPage {
           return;
         }
 
-        this.clearAutoloadRequestState();
+        if (
+          this.autoload.kind === "triggering" ||
+          (this.autoload.kind === "in-flight" &&
+            (!ctx || ctx === this.autoload.ctx))
+        ) {
+          this.autoload = { kind: "done" };
+        }
         this.hideLoadingIndicator();
 
         const isTimeout = ctx?.request?.signal?.reason === "timeout";
@@ -943,6 +959,9 @@ class ClassifierPage {
         const ctx = htmxEvent.detail?.ctx;
         if (!ctx) {
           return;
+        }
+        if (this.autoload.kind === "in-flight" && ctx === this.autoload.ctx) {
+          this.autoload = { kind: "done" };
         }
         const wasActive = this.activeResultsRequests.delete(ctx);
         if (!wasActive && !this.isResultsTarget(ctx.target)) {
@@ -967,7 +986,7 @@ class ClassifierPage {
     document.addEventListener(
       "htmx:before:history:update",
       (evt: Event) => {
-        if (!this.pendingAutoloadHistoryMode) {
+        if (this.autoload.kind !== "in-flight") {
           return;
         }
 
@@ -975,15 +994,20 @@ class ClassifierPage {
         if (!htmxEvent.detail?.history) {
           return;
         }
+        if (
+          !this.matchesAutoloadHistoryUpdate(htmxEvent.detail, this.autoload.ctx)
+        ) {
+          return;
+        }
 
         htmxEvent.detail.history.type = "replace";
-        if (this.pendingAutoloadHistoryMode === "keep-url") {
+        if (this.autoload.historyMode === "keep-url") {
           htmxEvent.detail.history.path =
             window.location.pathname +
             window.location.search +
             window.location.hash;
         }
-        this.pendingAutoloadHistoryMode = null;
+        this.autoload = { kind: "done" };
       },
       { signal: this.lifecycle.signal },
     );

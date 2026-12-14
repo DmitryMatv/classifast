@@ -1029,16 +1029,43 @@ describe("classifier.ts", () => {
     await import("./classifier");
     vi.advanceTimersByTime(0);
 
+    const requestDetail = createConfigRequestDetail(form);
+    const response = { status: 200, headers: new Headers() };
+    const ctx = {
+      ...requestDetail.ctx,
+      target: document.getElementById("results-container") as HTMLElement,
+      response,
+      title: "NAICS codes for 'industrial pump'",
+    };
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:config:request", { detail: { ctx } }),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:request", { detail: { ctx } }),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:after:request", { detail: { ctx } }),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:swap", { detail: { ctx } }),
+    );
+    expect(ctx.title).toBeNull();
+
     const historyDetail = {
       history: {
         type: "push",
         path: "/NAICS/industrial_pump?version=v2",
       },
+      sourceElement: form,
+      response,
     };
     document.dispatchEvent(
       new CustomEvent("htmx:before:history:update", {
         detail: historyDetail,
       } as CustomEventInit),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:finally:request", { detail: { ctx } }),
     );
 
     expect(historyDetail.history.type).toBe("replace");
@@ -1092,16 +1119,43 @@ describe("classifier.ts", () => {
     await import("./classifier");
     vi.advanceTimersByTime(0);
 
+    const requestDetail = createConfigRequestDetail(form);
+    const response = { status: 200, headers: new Headers() };
+    const ctx = {
+      ...requestDetail.ctx,
+      target: document.getElementById("results-container") as HTMLElement,
+      response,
+      title: "NAICS codes for 'Industrial pump'",
+    };
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:config:request", { detail: { ctx } }),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:request", { detail: { ctx } }),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:after:request", { detail: { ctx } }),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:before:swap", { detail: { ctx } }),
+    );
+    expect(ctx.title).toBeNull();
+
     const historyDetail = {
       history: {
         type: "push",
         path: "/NAICS/industrial_pump",
       },
+      sourceElement: form,
+      response,
     };
     document.dispatchEvent(
       new CustomEvent("htmx:before:history:update", {
         detail: historyDetail,
       } as CustomEventInit),
+    );
+    document.body.dispatchEvent(
+      new CustomEvent("htmx:finally:request", { detail: { ctx } }),
     );
 
     expect(historyDetail.history.type).toBe("replace");
@@ -1890,7 +1944,7 @@ describe("classifier.ts", () => {
           data-default-top-k="10"
           data-default-version="${defaultVersion}"
         >
-          <textarea id="product_description_area" name="product_description">${options.query ?? ""}</textarea>
+          <textarea id="product_description_area" name="product_description" required>${options.query ?? ""}</textarea>
           <input type="checkbox" id="enhance-query-switch" name="enhance_query" value="1" role="switch">
           <select id="show_top_k_categories" name="top_k">
             <option value="10" selected>10</option>
@@ -2144,7 +2198,7 @@ describe("classifier.ts", () => {
       }
     });
 
-    it("clears mismatched SSR example results and autoloads with the saved version while keeping the base URL", async () => {
+    it("replaces mismatched SSR example results with a loading placeholder and autoloads with the saved version while keeping the base URL and title", async () => {
       const initialUrl = window.location.href;
       try {
         window.__authReady = true;
@@ -2176,8 +2230,11 @@ describe("classifier.ts", () => {
         ) as HTMLElement;
 
         expect(selector.value).toBe("NIC 2025");
-        expect(resultsContainer.innerHTML).toBe("");
-        expect(resultsSection.classList.contains("hidden")).toBe(true);
+        expect(resultsContainer.textContent).toContain("Loading...");
+        expect(resultsContainer.textContent).not.toContain(
+          "SSR NIC 2008 results",
+        );
+        expect(resultsSection.classList.contains("hidden")).toBe(false);
 
         vi.advanceTimersByTime(0);
         expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
@@ -2186,24 +2243,47 @@ describe("classifier.ts", () => {
         );
 
         const requestDetail = createConfigRequestDetail(form);
+        const response = { status: 200, headers: new Headers() };
+        const ctx = {
+          ...requestDetail.ctx,
+          target: resultsContainer,
+          response,
+          title: "NIC code for 'Tea plantation' (India)",
+        };
         document.body.dispatchEvent(
-          new CustomEvent("htmx:config:request", { detail: requestDetail }),
+          new CustomEvent("htmx:config:request", { detail: { ctx } }),
         );
-        expect(requestDetail.ctx.request.body.get("version")).toBe("NIC 2025");
-        expect(requestDetail.ctx.request.body.get("product_description")).toBe(
+        expect(ctx.request.body.get("version")).toBe("NIC 2025");
+        expect(ctx.request.body.get("product_description")).toBe(
           "Tea plantation",
         );
+
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:before:request", { detail: { ctx } }),
+        );
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:after:request", { detail: { ctx } }),
+        );
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:before:swap", { detail: { ctx } }),
+        );
+        expect(ctx.title).toBeNull();
 
         const historyDetail = {
           history: {
             type: "push",
             path: "/NIC/Tea_plantation/?version=NIC+2025",
           },
+          sourceElement: form,
+          response,
         };
         document.dispatchEvent(
           new CustomEvent("htmx:before:history:update", {
             detail: historyDetail,
           } as CustomEventInit),
+        );
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:finally:request", { detail: { ctx } }),
         );
 
         expect(historyDetail.history.type).toBe("replace");
@@ -2235,6 +2315,9 @@ describe("classifier.ts", () => {
         const selector = document.getElementById(
           "version_selector",
         ) as HTMLSelectElement;
+        const resultsContainer = document.getElementById(
+          "results-container",
+        ) as HTMLElement;
         expect(selector.value).toBe("v2");
 
         vi.advanceTimersByTime(0);
@@ -2244,26 +2327,148 @@ describe("classifier.ts", () => {
         );
 
         const requestDetail = createConfigRequestDetail(form);
+        const response = { status: 200, headers: new Headers() };
+        const ctx = {
+          ...requestDetail.ctx,
+          target: resultsContainer,
+          response,
+          title: "NAICS codes for 'industrial pump'",
+        };
         document.body.dispatchEvent(
-          new CustomEvent("htmx:config:request", { detail: requestDetail }),
+          new CustomEvent("htmx:config:request", { detail: { ctx } }),
         );
-        expect(requestDetail.ctx.request.body.get("version")).toBe("v2");
+        expect(ctx.request.body.get("version")).toBe("v2");
+
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:before:request", { detail: { ctx } }),
+        );
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:after:request", { detail: { ctx } }),
+        );
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:before:swap", { detail: { ctx } }),
+        );
+        expect(ctx.title).toBe("NAICS codes for 'industrial pump'");
 
         const historyDetail = {
           history: {
             type: "push",
             path: "/NAICS/industrial_pump/?version=v2",
           },
+          sourceElement: form,
+          response,
         };
         document.dispatchEvent(
           new CustomEvent("htmx:before:history:update", {
             detail: historyDetail,
           } as CustomEventInit),
         );
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:finally:request", { detail: { ctx } }),
+        );
 
         expect(historyDetail.history.type).toBe("replace");
         expect(historyDetail.history.path).toBe(
           "/NAICS/industrial_pump/?version=v2",
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("preserves #paywall-warning when restoring a saved version on a base page", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.__authReady = false;
+        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+        window.history.replaceState({}, "", "/NIC/?checkout=success");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+          defaultExamplePrefill: true,
+          autoloadEnabled: false,
+          initialQueryPresent: false,
+          query: "Tea plantation",
+          resultsHtml:
+            '<div id="paywall-warning">Payment activation is pending</div>',
+        });
+
+        await import("./classifier");
+
+        expect(document.getElementById("paywall-warning")?.textContent).toBe(
+          "Payment activation is pending",
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("removes the autoload loading placeholder when the user edits the textarea before authReady", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.__authReady = false;
+        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+        window.history.replaceState({}, "", "/NIC/");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+          defaultExamplePrefill: true,
+          autoloadEnabled: false,
+          initialQueryPresent: false,
+          query: "Tea plantation",
+          resultsHtml: "<div>SSR NIC 2008 results</div>",
+        });
+
+        await import("./classifier");
+
+        const resultsContainer = document.getElementById(
+          "results-container",
+        ) as HTMLElement;
+        expect(resultsContainer.textContent).toContain("Loading...");
+
+        const textarea = document.getElementById(
+          "product_description_area",
+        ) as HTMLTextAreaElement;
+        textarea.value = "solar panels";
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+
+        expect(resultsContainer.textContent).not.toContain("Loading...");
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("uses the last ?version= query parameter to match FastAPI parsing", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+        window.history.replaceState(
+          {},
+          "",
+          "/NIC/?version=unknown&version=NIC+2008",
+        );
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+          selectedVersion: "NIC 2008",
+        });
+
+        await import("./classifier");
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(selector.value).toBe("NIC 2008");
+        expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
+          "NIC 2025",
         );
       } finally {
         window.history.replaceState({}, "", initialUrl);

@@ -1,12 +1,34 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createBrowserVersionStorage,
+  clearSavedVersion,
   decideVersionPersistence,
+  readSavedVersion,
+  readUrlVersion,
   resolveClassifierType,
   resolveInitialVersion,
+  writeSavedVersion,
 } from "./version-preference";
 
 describe("version-preference", () => {
+  describe("readUrlVersion", () => {
+    it("returns null when no version query parameter is present", () => {
+      expect(readUrlVersion("")).toBeNull();
+      expect(readUrlVersion("?top_k=30")).toBeNull();
+    });
+
+    it("returns the last value when duplicate version parameters are present", () => {
+      expect(readUrlVersion("?version=NIC+2008&version=NIC+2025")).toBe(
+        "NIC 2025",
+      );
+      expect(readUrlVersion("?version=invalid&version=NIC+2008")).toBe(
+        "NIC 2008",
+      );
+      expect(readUrlVersion("?version=NIC+2008&version=invalid")).toBe(
+        "invalid",
+      );
+    });
+  });
+
   describe("resolveInitialVersion", () => {
     const availableVersions = ["NIC 2008", "NIC 2025"];
 
@@ -19,7 +41,7 @@ describe("version-preference", () => {
           renderedVersion: "NIC 2008",
           savedVersion: "NIC 2025",
         }),
-      ).toEqual({ kind: "keep-rendered", reason: "history-restored" });
+      ).toEqual({ kind: "keep-rendered" });
     });
 
     it("keeps rendered version when URL specifies a valid version", () => {
@@ -31,7 +53,7 @@ describe("version-preference", () => {
           renderedVersion: "NIC 2008",
           savedVersion: "NIC 2025",
         }),
-      ).toEqual({ kind: "keep-rendered", reason: "explicit-url" });
+      ).toEqual({ kind: "keep-rendered" });
 
       expect(
         resolveInitialVersion({
@@ -41,7 +63,7 @@ describe("version-preference", () => {
           renderedVersion: "NIC 2025",
           savedVersion: "NIC 2008",
         }),
-      ).toEqual({ kind: "keep-rendered", reason: "explicit-url" });
+      ).toEqual({ kind: "keep-rendered" });
     });
 
     it("falls back to saved version when URL version is unknown or empty", () => {
@@ -75,7 +97,7 @@ describe("version-preference", () => {
           renderedVersion: "NIC 2008",
           savedVersion: null,
         }),
-      ).toEqual({ kind: "keep-rendered", reason: "no-saved" });
+      ).toEqual({ kind: "keep-rendered" });
 
       expect(
         resolveInitialVersion({
@@ -85,7 +107,7 @@ describe("version-preference", () => {
           renderedVersion: "NIC 2008",
           savedVersion: "",
         }),
-      ).toEqual({ kind: "keep-rendered", reason: "no-saved" });
+      ).toEqual({ kind: "keep-rendered" });
     });
 
     it("clears stale saved versions that are no longer available", () => {
@@ -109,7 +131,7 @@ describe("version-preference", () => {
           renderedVersion: "NIC 2025",
           savedVersion: "NIC 2025",
         }),
-      ).toEqual({ kind: "keep-rendered", reason: "matches-rendered" });
+      ).toEqual({ kind: "keep-rendered" });
     });
 
     it("applies saved version when valid and different from rendered", () => {
@@ -217,27 +239,24 @@ describe("version-preference", () => {
     });
   });
 
-  describe("createBrowserVersionStorage", () => {
+  describe("browser version storage", () => {
     it("reads, writes, and removes per-classifier keys", () => {
-      const storage = createBrowserVersionStorage();
-
-      storage.set("NIC", "NIC 2025");
-      storage.set("ISIC", "ISIC Rev. 5");
+      writeSavedVersion("NIC", "NIC 2025");
+      writeSavedVersion("ISIC", "ISIC Rev. 5");
 
       expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
         "NIC 2025",
       );
-      expect(storage.get("NIC")).toBe("NIC 2025");
-      expect(storage.get("ISIC")).toBe("ISIC Rev. 5");
-      expect(storage.get("NAICS")).toBeNull();
+      expect(readSavedVersion("NIC")).toBe("NIC 2025");
+      expect(readSavedVersion("ISIC")).toBe("ISIC Rev. 5");
+      expect(readSavedVersion("NAICS")).toBeNull();
 
-      storage.remove("NIC");
-      expect(storage.get("NIC")).toBeNull();
-      expect(storage.get("ISIC")).toBe("ISIC Rev. 5");
+      clearSavedVersion("NIC");
+      expect(readSavedVersion("NIC")).toBeNull();
+      expect(readSavedVersion("ISIC")).toBe("ISIC Rev. 5");
     });
 
     it("swallows localStorage method errors", () => {
-      const storage = createBrowserVersionStorage();
       vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
         throw new DOMException("Blocked", "SecurityError");
       });
@@ -248,13 +267,12 @@ describe("version-preference", () => {
         throw new DOMException("Blocked", "SecurityError");
       });
 
-      expect(storage.get("NIC")).toBeNull();
-      expect(() => storage.set("NIC", "NIC 2025")).not.toThrow();
-      expect(() => storage.remove("NIC")).not.toThrow();
+      expect(readSavedVersion("NIC")).toBeNull();
+      expect(() => writeSavedVersion("NIC", "NIC 2025")).not.toThrow();
+      expect(() => clearSavedVersion("NIC")).not.toThrow();
     });
 
     it("swallows errors when accessing window.localStorage itself throws", () => {
-      const storage = createBrowserVersionStorage();
       const descriptor = Object.getOwnPropertyDescriptor(
         window,
         "localStorage",
@@ -267,9 +285,9 @@ describe("version-preference", () => {
       });
 
       try {
-        expect(storage.get("NIC")).toBeNull();
-        expect(() => storage.set("NIC", "NIC 2025")).not.toThrow();
-        expect(() => storage.remove("NIC")).not.toThrow();
+        expect(readSavedVersion("NIC")).toBeNull();
+        expect(() => writeSavedVersion("NIC", "NIC 2025")).not.toThrow();
+        expect(() => clearSavedVersion("NIC")).not.toThrow();
       } finally {
         if (descriptor) {
           Object.defineProperty(window, "localStorage", descriptor);

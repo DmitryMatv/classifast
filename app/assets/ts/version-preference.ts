@@ -1,18 +1,5 @@
-export interface VersionStorage {
-  get(classifierType: string): string | null;
-  set(classifierType: string, version: string): void;
-  remove(classifierType: string): void;
-}
-
 export type InitialVersionResolution =
-  | {
-      kind: "keep-rendered";
-      reason:
-        | "history-restored"
-        | "explicit-url"
-        | "no-saved"
-        | "matches-rendered";
-    }
+  | { kind: "keep-rendered" }
   | { kind: "apply-saved"; version: string }
   | { kind: "clear-stale-saved" };
 
@@ -27,26 +14,32 @@ function storageKey(classifierType: string): string {
   return `${VERSION_STORAGE_PREFIX}${classifierType}`;
 }
 
-export function createBrowserVersionStorage(): VersionStorage {
-  return {
-    get(classifierType: string): string | null {
-      try {
-        return window.localStorage.getItem(storageKey(classifierType));
-      } catch {
-        return null;
-      }
-    },
-    set(classifierType: string, version: string): void {
-      try {
-        window.localStorage.setItem(storageKey(classifierType), version);
-      } catch {}
-    },
-    remove(classifierType: string): void {
-      try {
-        window.localStorage.removeItem(storageKey(classifierType));
-      } catch {}
-    },
-  };
+export function readSavedVersion(classifierType: string): string | null {
+  try {
+    return window.localStorage.getItem(storageKey(classifierType));
+  } catch {
+    return null;
+  }
+}
+
+export function writeSavedVersion(
+  classifierType: string,
+  version: string,
+): void {
+  try {
+    window.localStorage.setItem(storageKey(classifierType), version);
+  } catch {}
+}
+
+export function clearSavedVersion(classifierType: string): void {
+  try {
+    window.localStorage.removeItem(storageKey(classifierType));
+  } catch {}
+}
+
+export function readUrlVersion(search: string): string | null {
+  const values = new URLSearchParams(search).getAll("version");
+  return values.length > 0 ? (values[values.length - 1] ?? null) : null;
 }
 
 export function resolveInitialVersion(params: {
@@ -57,22 +50,22 @@ export function resolveInitialVersion(params: {
   savedVersion: string | null;
 }): InitialVersionResolution {
   if (params.historyRestored) {
-    return { kind: "keep-rendered", reason: "history-restored" };
+    return { kind: "keep-rendered" };
   }
   if (
     params.urlVersion !== null &&
     params.availableVersions.includes(params.urlVersion)
   ) {
-    return { kind: "keep-rendered", reason: "explicit-url" };
+    return { kind: "keep-rendered" };
   }
   if (!params.savedVersion) {
-    return { kind: "keep-rendered", reason: "no-saved" };
+    return { kind: "keep-rendered" };
   }
   if (!params.availableVersions.includes(params.savedVersion)) {
     return { kind: "clear-stale-saved" };
   }
   if (params.savedVersion === params.renderedVersion) {
-    return { kind: "keep-rendered", reason: "matches-rendered" };
+    return { kind: "keep-rendered" };
   }
   return { kind: "apply-saved", version: params.savedVersion };
 }
