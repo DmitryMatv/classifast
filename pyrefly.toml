@@ -1,4 +1,5 @@
 project-includes = ["app"]
+project-excludes = ["**/utilities/"]
 preset = "legacy"
 
 [errors]

@@ -129,7 +129,22 @@ For Coolify, use:
 
 Application startup validates every configured Qdrant collection, vector size,
 and required payload index without modifying Qdrant. Startup fails when the
-schema contract is invalid.
+schema contract is invalid. Prepare and verify Qdrant explicitly before a
+deployment:
+
+```bash
+source .venv/bin/activate
+python utilities/sync_payload_indexes.py apply
+python utilities/sync_payload_indexes.py check
+```
+
+`apply` is a live migration operation: it backfills normalized ID payloads and
+creates or replaces payload indexes. `check` is read-only. Run `apply` from a
+controlled maintenance environment, verify the resolved Qdrant target before
+confirming the operation, then deploy only after `check` succeeds. The utility
+loads the repository `.env`; values already exported by the shell or supplied
+by the container take precedence. A Qdrant client cleanup failure is reported
+as an operational failure and makes the command exit nonzero.
 
 Synchronous classification stages run on one dedicated background worker per
 application process. Each process admits one active classification and up to
