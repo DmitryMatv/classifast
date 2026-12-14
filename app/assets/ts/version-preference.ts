@@ -1,92 +1,37 @@
-export type InitialVersionResolution =
-  | { kind: "keep-rendered" }
-  | { kind: "apply-saved"; version: string }
-  | { kind: "clear-stale-saved" };
-
-export type VersionPersistenceAction =
-  | { kind: "save"; version: string }
-  | { kind: "clear" };
-
 const VERSION_STORAGE_PREFIX = "classifast:version:";
 const FRAGMENT_PATH_PATTERN = /^\/([^/]+)\/fragment\/?$/;
+const BASE_PATH_PATTERN = /^\/([^/]+)\/?$/;
 
 function storageKey(classifierType: string): string {
   return `${VERSION_STORAGE_PREFIX}${classifierType}`;
 }
 
-export function readSavedVersion(classifierType: string): string | null {
+function readSavedVersion(
+  classifierType: string,
+): { ok: true; value: string | null } | { ok: false } {
   try {
-    return window.localStorage.getItem(storageKey(classifierType));
+    return {
+      ok: true,
+      value: window.localStorage.getItem(storageKey(classifierType)),
+    };
   } catch {
-    return null;
+    return { ok: false };
   }
 }
 
-export function writeSavedVersion(
-  classifierType: string,
-  version: string,
-): void {
+function writeSavedVersion(classifierType: string, version: string): void {
   try {
     window.localStorage.setItem(storageKey(classifierType), version);
   } catch {}
 }
 
-export function clearSavedVersion(classifierType: string): void {
+function clearSavedVersion(classifierType: string): void {
   try {
     window.localStorage.removeItem(storageKey(classifierType));
   } catch {}
 }
 
-export function readUrlVersion(search: string): string | null {
-  const values = new URLSearchParams(search).getAll("version");
-  return values.length > 0 ? (values[values.length - 1] ?? null) : null;
-}
-
-export function resolveInitialVersion(params: {
-  historyRestored: boolean;
-  initialQueryPresent: boolean;
-  urlVersion: string | null;
-  availableVersions: readonly string[];
-  renderedVersion: string;
-  savedVersion: string | null;
-}): InitialVersionResolution {
-  if (params.historyRestored && params.initialQueryPresent) {
-    return { kind: "keep-rendered" };
-  }
-  if (
-    params.urlVersion !== null &&
-    params.availableVersions.includes(params.urlVersion)
-  ) {
-    return { kind: "keep-rendered" };
-  }
-  if (!params.savedVersion) {
-    return { kind: "keep-rendered" };
-  }
-  if (!params.availableVersions.includes(params.savedVersion)) {
-    return { kind: "clear-stale-saved" };
-  }
-  if (params.savedVersion === params.renderedVersion) {
-    return { kind: "keep-rendered" };
-  }
-  return { kind: "apply-saved", version: params.savedVersion };
-}
-
-export function decideVersionPersistence(params: {
-  selectedVersion: string;
-  defaultVersion: string | null;
-  availableVersions: readonly string[];
-}): VersionPersistenceAction {
-  if (
-    !params.selectedVersion ||
-    !params.availableVersions.includes(params.selectedVersion) ||
-    params.selectedVersion === params.defaultVersion
-  ) {
-    return { kind: "clear" };
-  }
-  return { kind: "save", version: params.selectedVersion };
-}
-
-export function resolveClassifierType(form: HTMLFormElement): string | null {
+function resolveClassifierType(form: HTMLFormElement): string | null {
   const explicit = form.dataset["classifierType"]?.trim();
   if (explicit) {
     return explicit.toUpperCase();
@@ -99,8 +44,7 @@ export function resolveClassifierType(form: HTMLFormElement): string | null {
 
   try {
     const pathname = new URL(hxGet, "http://localhost").pathname;
-    const match = FRAGMENT_PATH_PATTERN.exec(pathname);
-    const segment = match?.[1];
+    const segment = FRAGMENT_PATH_PATTERN.exec(pathname)?.[1];
     if (!segment) {
       return null;
     }
@@ -109,4 +53,104 @@ export function resolveClassifierType(form: HTMLFormElement): string | null {
   } catch {
     return null;
   }
+}
+
+function isBaseClassifierPath(
+  pathname: string,
+  classifierType: string,
+): boolean {
+  const segment = BASE_PATH_PATTERN.exec(pathname)?.[1];
+  if (!segment) {
+    return false;
+  }
+  try {
+    return decodeURIComponent(segment).trim().toUpperCase() === classifierType;
+  } catch {
+    return false;
+  }
+}
+
+function readUrlVersion(search: string): string | null {
+  const values = new URLSearchParams(search).getAll("version");
+  return values.length > 0 ? (values[values.length - 1] ?? null) : null;
+}
+
+export function restoreVersionPreference(
+  form: HTMLFormElement,
+  select: HTMLSelectElement,
+  options?: { fromBfcache?: boolean },
+): boolean {
+  if (form.dataset["initialQueryPresent"] === "true") {
+    return false;
+  }
+
+  const classifierType = resolveClassifierType(form);
+  if (!classifierType) {
+    return false;
+  }
+
+  if (
+    options?.fromBfcache &&
+    !isBaseClassifierPath(window.location.pathname, classifierType)
+  ) {
+    return false;
+  }
+
+  const availableVersions = Array.from(
+    select.options,
+    (option) => option.value,
+  );
+  const urlVersion = readUrlVersion(window.location.search);
+  if (urlVersion !== null && availableVersions.includes(urlVersion)) {
+    return false;
+  }
+
+  const saved = readSavedVersion(classifierType);
+  if (!saved.ok) {
+    return false;
+  }
+
+  let targetVersion: string | null = null;
+  if (saved.value !== null) {
+    if (availableVersions.includes(saved.value)) {
+      targetVersion = saved.value;
+    } else {
+      clearSavedVersion(classifierType);
+    }
+  }
+
+  if (targetVersion === null && options?.fromBfcache) {
+    const defaultVersion =
+      form.dataset["defaultVersion"] || availableVersions[0] || null;
+    if (defaultVersion && availableVersions.includes(defaultVersion)) {
+      targetVersion = defaultVersion;
+    }
+  }
+
+  if (!targetVersion || targetVersion === select.value) {
+    return false;
+  }
+
+  select.value = targetVersion;
+  return true;
+}
+
+export function persistVersionPreference(
+  form: HTMLFormElement,
+  select: HTMLSelectElement,
+): void {
+  const classifierType = resolveClassifierType(form);
+  if (!classifierType) {
+    return;
+  }
+
+  const selectedVersion = select.value;
+  const defaultVersion =
+    form.dataset["defaultVersion"] || select.options[0]?.value || null;
+  if (!selectedVersion || selectedVersion === defaultVersion) {
+    clearSavedVersion(classifierType);
+    return;
+  }
+
+  writeSavedVersion(classifierType, selectedVersion);
 }

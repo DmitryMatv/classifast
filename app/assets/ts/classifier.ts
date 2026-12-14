@@ -1,13 +1,8 @@
 import { ShareLink } from "./common";
 import { unsealResults } from "./result-unseal";
 import {
-  clearSavedVersion,
-  decideVersionPersistence,
-  readSavedVersion,
-  readUrlVersion,
-  resolveClassifierType,
-  resolveInitialVersion,
-  writeSavedVersion,
+  persistVersionPreference,
+  restoreVersionPreference,
 } from "./version-preference";
 
 const BASE_SCORE_BAR_DELAY_MS = 0;
@@ -37,7 +32,6 @@ class ClassifierPage {
   } | null = null;
   private autoloadRequestInFlight = false;
   private suppressNextHistoryUpdate = false;
-  private readonly classifierType: string | null;
   private pendingAuthReadySubmission = false;
   private activeQuery: string | null = null;
   private defaultExampleQuery: string | null = null;
@@ -49,7 +43,6 @@ class ClassifierPage {
     private readonly form: HTMLFormElement,
     private readonly historyRestored: boolean,
   ) {
-    this.classifierType = resolveClassifierType(form);
     window.__classifierLifecycleAbort?.abort();
     window.__classifierLifecycleAbort = this.lifecycle;
     this.lifecycle.signal.addEventListener(
@@ -552,60 +545,29 @@ class ClassifierPage {
     }
   }
 
-  private restoreVersionPreference(): void {
+  private restoreVersionPreference(fromBfcache = false): void {
     const form = this.getClassifierForm();
     const versionSelector = this.getVersionSelector();
-    if (!form || !versionSelector || !this.classifierType) {
+    if (!form || !versionSelector) {
       return;
     }
 
-    const resolution = resolveInitialVersion({
-      historyRestored: this.historyRestored,
-      initialQueryPresent: form.dataset["initialQueryPresent"] === "true",
-      urlVersion: readUrlVersion(window.location.search),
-      availableVersions: Array.from(
-        versionSelector.options,
-        (option) => option.value,
-      ),
-      renderedVersion: versionSelector.value,
-      savedVersion: readSavedVersion(this.classifierType),
-    });
-
-    if (resolution.kind === "clear-stale-saved") {
-      clearSavedVersion(this.classifierType);
-      return;
+    if (restoreVersionPreference(form, versionSelector, { fromBfcache })) {
+      this.syncSelectState("version_selector");
     }
-    if (resolution.kind !== "apply-saved") {
-      return;
-    }
-
-    versionSelector.value = resolution.version;
-    this.syncSelectState("version_selector");
   }
 
   private setupVersionPersistence(): void {
+    const form = this.getClassifierForm();
     const versionSelector = this.getVersionSelector();
-    if (!versionSelector || !this.classifierType) {
+    if (!form || !versionSelector) {
       return;
     }
-    const classifierType = this.classifierType;
 
     versionSelector.addEventListener(
       "change",
       () => {
-        const action = decideVersionPersistence({
-          selectedVersion: versionSelector.value,
-          defaultVersion: this.getDefaultVersion(),
-          availableVersions: Array.from(
-            versionSelector.options,
-            (option) => option.value,
-          ),
-        });
-        if (action.kind === "save") {
-          writeSavedVersion(classifierType, action.version);
-        } else {
-          clearSavedVersion(classifierType);
-        }
+        persistVersionPreference(form, versionSelector);
       },
       { signal: this.lifecycle.signal },
     );
@@ -920,10 +882,13 @@ class ClassifierPage {
 
     window.addEventListener(
       "pageshow",
-      () => {
+      (event) => {
         this.activeResultsRequests.clear();
         this.setResultsBusy(false);
         this.hideLoadingIndicator();
+        if (event.persisted) {
+          this.restoreVersionPreference(true);
+        }
       },
       { signal: this.lifecycle.signal },
     );
