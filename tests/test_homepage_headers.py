@@ -1,28 +1,14 @@
 import unittest
-from pathlib import Path
 
 import httpx
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
-from app.web import router
-
-BASE_DIR = Path(__file__).resolve().parents[1]
-
-
-def _build_test_app() -> FastAPI:
-    app = FastAPI()
-    app.mount(
-        "/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static"
-    )
-    app.include_router(router)
-    return app
+from tests.helpers import build_web_test_app
 
 
 class HomepageHeaderTests(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = _build_test_app()
+        cls.app = build_web_test_app(with_state=False)
 
     async def _request(self, method: str, path: str) -> httpx.Response:
         transport = httpx.ASGITransport(app=self.app)

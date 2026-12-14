@@ -2,23 +2,18 @@ import json
 import re
 import unittest
 from html import escape
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from app.classifier_config import CLASSIFIER_CONFIG
 from app.classifier_page_delivery import build_classifier_page_context
 from app.dependencies import templates
 from app.main import RequestPolicyMiddleware
-from app.web import router
-from tests.helpers import build_classification_service
-
-BASE_DIR = Path(__file__).resolve().parents[1]
+from tests.helpers import build_web_test_app
 
 
 def _build_middleware_test_app() -> FastAPI:
@@ -49,17 +44,6 @@ def _build_query_normalization_test_app() -> FastAPI:
             }
         )
 
-    return app
-
-
-def _build_web_test_app() -> FastAPI:
-    app = FastAPI()
-    app.mount(
-        "/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static"
-    )
-    app.include_router(router)
-    app.state.classification_service = build_classification_service()
-    app.state.redis_client = object()
     return app
 
 
@@ -300,7 +284,7 @@ class RequestPolicyStackTests(unittest.IsolatedAsyncioTestCase):
 class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = _build_web_test_app()
+        cls.app = build_web_test_app(redis_client=object())
         if "UNSPSC" in CLASSIFIER_CONFIG:
             cls.classifier_type = "UNSPSC"
             cls.config = CLASSIFIER_CONFIG["UNSPSC"]
@@ -559,6 +543,43 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('id="initial-results-loader"', response.text)
         self.assertNotIn("data-auth-gated=", response.text)
         perform_classification_mock.assert_called_once()
+
+    async def test_every_configured_classifier_page_renders_valid_metadata(self):
+        transport = httpx.ASGITransport(app=self.app)
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+        ) as client:
+            for classifier_type, config in CLASSIFIER_CONFIG.items():
+                first_version = next(iter(config["versions"]))
+                version_config = config["versions"][first_version]
+                empty_result = {
+                    "results": [],
+                    "version_config": dict(version_config),
+                    "version_name": first_version,
+                    "collection_name": version_config["collection_name"],
+                    "query": "test query",
+                }
+                with (
+                    self.subTest(classifier_type=classifier_type),
+                    patch(
+                        "app.classification_service.perform_classification",
+                        return_value=empty_result,
+                    ),
+                ):
+                    response = await client.get(f"/{classifier_type}/")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertRegex(
+                        response.text, r'<title id="page-title">[^<]+</title>'
+                    )
+                    blocks = re.findall(
+                        r'<script type="application/ld\+json">(.*?)</script>',
+                        response.text,
+                        re.DOTALL,
+                    )
+                    self.assertGreaterEqual(len(blocks), 1)
+                    for block in blocks:
+                        json.loads(block)
 
     def _expected_generic_name(self) -> str:
         if self.classifier_type == "UNSPSC":

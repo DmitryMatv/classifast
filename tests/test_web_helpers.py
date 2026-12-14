@@ -1,12 +1,9 @@
 import re
 import unittest
-from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 from urllib.parse import urlencode, urlsplit
 
 import httpx
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from app.classifier_config import CLASSIFIER_CONFIG
 from app.classifier_page_delivery import (
@@ -19,21 +16,11 @@ from app.classifier_page_delivery import (
     slugify,
 )
 from app.usage_tracker import QuotaUnavailableError, UsageStatus
-from app.web import router
-from tests.helpers import EmptyUsageRedis, build_classification_service
-
-BASE_DIR = Path(__file__).resolve().parents[1]
+from tests.helpers import build_classification_service, build_web_test_app
 
 
-def _build_test_app() -> FastAPI:
-    app = FastAPI()
-    app.mount(
-        "/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static"
-    )
-    app.include_router(router)
-    app.state.classification_service = build_classification_service()
-    app.state.redis_client = EmptyUsageRedis()
-    return app
+def _build_test_app():
+    return build_web_test_app()
 
 
 class ClassificationResultsTimingTests(unittest.IsolatedAsyncioTestCase):
