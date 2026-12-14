@@ -316,7 +316,7 @@ class FragmentHistoryContractTests(unittest.IsolatedAsyncioTestCase):
         reserve_usage_mock.assert_awaited_once()
         perform_classification_mock.assert_called_once()
 
-
+    @patch("app.web.lookup_rate_limit_exceeded", new_callable=AsyncMock)
     @patch("app.web.is_verified_google_search_crawler_request", new_callable=AsyncMock)
     @patch("app.web.check_usage", new_callable=AsyncMock)
     @patch("app.web.reserve_usage", new_callable=AsyncMock)
@@ -327,6 +327,7 @@ class FragmentHistoryContractTests(unittest.IsolatedAsyncioTestCase):
         reserve_usage_mock: AsyncMock,
         check_usage_mock: AsyncMock,
         crawler_check_mock: AsyncMock,
+        rate_limit_mock: AsyncMock,
     ) -> None:
         classifier_type, config = next(
             (name, cfg)
@@ -340,6 +341,7 @@ class FragmentHistoryContractTests(unittest.IsolatedAsyncioTestCase):
         result["query"] = example_query
         perform_classification_mock.return_value = result
         crawler_check_mock.return_value = False
+        rate_limit_mock.return_value = False
 
         transport = httpx.ASGITransport(app=self.app)
         async with httpx.AsyncClient(
@@ -358,13 +360,33 @@ class FragmentHistoryContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("public", response.headers["Cloudflare-CDN-Cache-Control"])
         check_usage_mock.assert_not_awaited()
         reserve_usage_mock.assert_not_awaited()
+        rate_limit_mock.assert_awaited_once()
         perform_classification_mock.assert_called_once()
+
+    @patch("app.web.lookup_rate_limit_exceeded", new_callable=AsyncMock)
+    @patch("app.web.is_verified_google_search_crawler_request", new_callable=AsyncMock)
+    @patch("app.classification_service.perform_classification")
+    async def test_public_example_fragment_enforces_lookup_rate_limit(
+        self,
+        perform_classification_mock: Mock,
+        crawler_check_mock: AsyncMock,
+        rate_limit_mock: AsyncMock,
+    ) -> None:
+        example_query = CLASSIFIER_CONFIG[self.classifier_type]["example"].strip()
+        crawler_check_mock.return_value = False
+        rate_limit_mock.return_value = True
+
+        response = await self._request_fragment(product_description=example_query)
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.headers["Cache-Control"], "no-store, max-age=0")
+        perform_classification_mock.assert_not_called()
 
     @patch("app.web.is_verified_google_search_crawler_request", new_callable=AsyncMock)
     @patch("app.web.reserve_usage", new_callable=AsyncMock)
     @patch("app.classification_service.prepare_classification")
     @patch("app.classification_service.perform_classification")
-    async def test_example_fragment_still_charges_quota_for_enhance_or_unlock(
+    async def test_example_fragment_still_charges_quota_for_enhance_unlock_top_k_or_invalid_version(
         self,
         perform_classification_mock: Mock,
         prepare_classification_mock: Mock,
@@ -388,10 +410,39 @@ class FragmentHistoryContractTests(unittest.IsolatedAsyncioTestCase):
             product_description=example_query,
             unlock="1",
         )
+        non_default_top_k = await self._request_fragment(
+            product_description=example_query,
+            top_k=30,
+        )
+        invalid_version = await self._request_fragment(
+            product_description=example_query,
+            version="nonexistent-version",
+        )
 
         self.assertEqual(enhanced.status_code, 200)
         self.assertEqual(unlocked.status_code, 200)
-        self.assertEqual(reserve_usage_mock.await_count, 2)
+        self.assertEqual(non_default_top_k.status_code, 200)
+        self.assertEqual(invalid_version.status_code, 200)
+        self.assertEqual(reserve_usage_mock.await_count, 4)
+
+    @patch("app.web.RESULT_LOCK_ENABLED", True)
+    @patch("app.web.lookup_rate_limit_exceeded", new_callable=AsyncMock)
+    @patch("app.web.is_verified_google_search_crawler_request", new_callable=AsyncMock)
+    @patch("app.classification_service.perform_classification")
+    async def test_example_fragment_with_result_lock_enabled_enforces_rate_limit(
+        self,
+        perform_classification_mock: Mock,
+        crawler_check_mock: AsyncMock,
+        rate_limit_mock: AsyncMock,
+    ) -> None:
+        example_query = CLASSIFIER_CONFIG[self.classifier_type]["example"].strip()
+        crawler_check_mock.return_value = False
+        rate_limit_mock.return_value = True
+
+        response = await self._request_fragment(product_description=example_query)
+
+        self.assertEqual(response.status_code, 429)
+        perform_classification_mock.assert_not_called()
 
 
 if __name__ == "__main__":
