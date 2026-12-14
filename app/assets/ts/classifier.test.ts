@@ -1855,4 +1855,495 @@ describe("classifier.ts", () => {
     window.dispatchEvent(new Event("pageshow"));
     expect(resultsContainer.hasAttribute("aria-busy")).toBe(false);
   });
+
+  describe("version preference persistence", () => {
+    function renderClassifierShell(options: {
+      classifierType: string;
+      versions: readonly string[];
+      selectedVersion?: string;
+      defaultVersion?: string;
+      autoloadEnabled?: boolean;
+      initialQueryPresent?: boolean;
+      defaultExamplePrefill?: boolean;
+      query?: string;
+      resultsHtml?: string;
+    }): HTMLFormElement {
+      const defaultVersion = options.defaultVersion ?? options.versions[0] ?? "";
+      const selectedVersion = options.selectedVersion ?? defaultVersion;
+      const resultsHtml = options.resultsHtml ?? "";
+      const optionMarkup = options.versions
+        .map((version) => {
+          const selectedAttr = version === selectedVersion ? " selected" : "";
+          return `<option value="${version}"${selectedAttr}>${version}</option>`;
+        })
+        .join("");
+
+      document.body.innerHTML = `
+        <form
+          id="classifier-form"
+          hx-get="/${options.classifierType}/fragment"
+          hx-sync="this:replace"
+          data-classifier-type="${options.classifierType}"
+          data-default-example-prefill="${options.defaultExamplePrefill ? "true" : "false"}"
+          data-initial-query-present="${options.initialQueryPresent ? "true" : "false"}"
+          data-autoload-enabled="${options.autoloadEnabled ? "true" : "false"}"
+          data-default-top-k="10"
+          data-default-version="${defaultVersion}"
+        >
+          <textarea id="product_description_area" name="product_description">${options.query ?? ""}</textarea>
+          <input type="checkbox" id="enhance-query-switch" name="enhance_query" value="1" role="switch">
+          <select id="show_top_k_categories" name="top_k">
+            <option value="10" selected>10</option>
+            <option value="30">30</option>
+          </select>
+          <select id="version_selector" name="version">
+            ${optionMarkup}
+          </select>
+          <button type="submit">Submit</button>
+        </form>
+        <div id="loading-indicator"></div>
+        <section id="results-section"${resultsHtml ? "" : ' class="hidden"'}>
+          <div id="results-container">${resultsHtml}</div>
+        </section>
+      `;
+
+      return getClassifierForm();
+    }
+
+    it("saves a non-default version per classifier and restores it on a fresh page load", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.history.replaceState({}, "", "/NIC/");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+        });
+
+        await import("./classifier");
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        selector.value = "NIC 2025";
+        selector.dispatchEvent(new Event("change", { bubbles: true }));
+
+        expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
+          "NIC 2025",
+        );
+
+        vi.resetModules();
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+        });
+
+        await import("./classifier");
+        const restoredSelector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(restoredSelector.value).toBe("NIC 2025");
+        expect(restoredSelector.options[1]?.defaultSelected).toBe(true);
+        expect(restoredSelector.options[1]?.hasAttribute("selected")).toBe(
+          true,
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("clears the saved preference when switching back to the default version", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.history.replaceState({}, "", "/NIC/");
+        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+        });
+
+        await import("./classifier");
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(selector.value).toBe("NIC 2025");
+
+        selector.value = "NIC 2008";
+        selector.dispatchEvent(new Event("change", { bubbles: true }));
+        expect(window.localStorage.getItem("classifast:version:NIC")).toBeNull();
+
+        vi.resetModules();
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+        });
+
+        await import("./classifier");
+        const nextSelector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(nextSelector.value).toBe("NIC 2008");
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("isolates saved version preferences per classifier standard", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.history.replaceState({}, "", "/NIC/");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+        });
+
+        await import("./classifier");
+        const nicSelector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        nicSelector.value = "NIC 2025";
+        nicSelector.dispatchEvent(new Event("change", { bubbles: true }));
+
+        vi.resetModules();
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        window.history.replaceState({}, "", "/ISIC/");
+        renderClassifierShell({
+          classifierType: "ISIC",
+          versions: ["ISIC Rev. 5", "ISIC Rev. 4"],
+        });
+
+        await import("./classifier");
+        const isicSelector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(isicSelector.value).toBe("ISIC Rev. 5");
+        expect(
+          window.localStorage.getItem("classifast:version:ISIC"),
+        ).toBeNull();
+        expect(window.localStorage.getItem("classifast:version:NIC")).toBe(
+          "NIC 2025",
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("respects explicit URL ?version= links without overwriting the saved preference", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.localStorage.setItem("classifast:version:ISIC", "ISIC Rev. 3.1");
+        window.history.replaceState({}, "", "/ISIC/?version=ISIC+Rev.+4");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "ISIC",
+          versions: ["ISIC Rev. 5", "ISIC Rev. 4", "ISIC Rev. 3.1"],
+          selectedVersion: "ISIC Rev. 4",
+        });
+
+        await import("./classifier");
+        const isicSelector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(isicSelector.value).toBe("ISIC Rev. 4");
+        expect(window.localStorage.getItem("classifast:version:ISIC")).toBe(
+          "ISIC Rev. 3.1",
+        );
+
+        vi.resetModules();
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        window.localStorage.setItem("classifast:version:NAICS", "v2");
+        window.history.replaceState({}, "", "/NAICS/?version=v1");
+        renderClassifierShell({
+          classifierType: "NAICS",
+          versions: ["v1", "v2"],
+          selectedVersion: "v1",
+        });
+
+        await import("./classifier");
+        const naicsSelector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(naicsSelector.value).toBe("v1");
+        expect(window.localStorage.getItem("classifast:version:NAICS")).toBe(
+          "v2",
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("falls back to the saved preference when URL ?version= is invalid", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.localStorage.setItem("classifast:version:NAICS", "v2");
+        window.history.replaceState({}, "", "/NAICS/?version=unknown");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NAICS",
+          versions: ["v1", "v2"],
+          selectedVersion: "v1",
+        });
+
+        await import("./classifier");
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(selector.value).toBe("v2");
+        expect(window.localStorage.getItem("classifast:version:NAICS")).toBe(
+          "v2",
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("ignores and clears a stale saved version that is no longer available", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.localStorage.setItem("classifast:version:NAICS", "v0-retired");
+        window.history.replaceState({}, "", "/NAICS/");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NAICS",
+          versions: ["v1", "v2"],
+        });
+
+        await import("./classifier");
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(selector.value).toBe("v1");
+        expect(
+          window.localStorage.getItem("classifast:version:NAICS"),
+        ).toBeNull();
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("clears mismatched SSR example results and autoloads with the saved version while keeping the base URL", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.__authReady = true;
+        window.localStorage.setItem("classifast:version:NIC", "NIC 2025");
+        window.history.replaceState({}, "", "/NIC/");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        const form = renderClassifierShell({
+          classifierType: "NIC",
+          versions: ["NIC 2008", "NIC 2025"],
+          defaultExamplePrefill: true,
+          autoloadEnabled: false,
+          initialQueryPresent: false,
+          query: "Tea plantation",
+          resultsHtml: "<div>SSR NIC 2008 results</div>",
+        });
+
+        await import("./classifier");
+
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        const resultsContainer = document.getElementById(
+          "results-container",
+        ) as HTMLElement;
+        const resultsSection = document.getElementById(
+          "results-section",
+        ) as HTMLElement;
+
+        expect(selector.value).toBe("NIC 2025");
+        expect(resultsContainer.innerHTML).toBe("");
+        expect(resultsSection.classList.contains("hidden")).toBe(true);
+
+        vi.advanceTimersByTime(0);
+        expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
+          form,
+          "submit",
+        );
+
+        const requestDetail = createConfigRequestDetail(form);
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:config:request", { detail: requestDetail }),
+        );
+        expect(requestDetail.ctx.request.body.get("version")).toBe("NIC 2025");
+        expect(requestDetail.ctx.request.body.get("product_description")).toBe(
+          "Tea plantation",
+        );
+
+        const historyDetail = {
+          history: {
+            type: "push",
+            path: "/NIC/Tea_plantation/?version=NIC+2025",
+          },
+        };
+        document.dispatchEvent(
+          new CustomEvent("htmx:before:history:update", {
+            detail: historyDetail,
+          } as CustomEventInit),
+        );
+
+        expect(historyDetail.history.type).toBe("replace");
+        expect(historyDetail.history.path).toBe("/NIC/");
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("restores saved version on a query page without ?version= and replaces history with the response URL", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.__authReady = true;
+        window.localStorage.setItem("classifast:version:NAICS", "v2");
+        window.history.replaceState({}, "", "/NAICS/industrial_pump/");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        const form = renderClassifierShell({
+          classifierType: "NAICS",
+          versions: ["v1", "v2"],
+          initialQueryPresent: true,
+          autoloadEnabled: true,
+          query: "industrial pump",
+        });
+
+        await import("./classifier");
+
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(selector.value).toBe("v2");
+
+        vi.advanceTimersByTime(0);
+        expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
+          form,
+          "submit",
+        );
+
+        const requestDetail = createConfigRequestDetail(form);
+        document.body.dispatchEvent(
+          new CustomEvent("htmx:config:request", { detail: requestDetail }),
+        );
+        expect(requestDetail.ctx.request.body.get("version")).toBe("v2");
+
+        const historyDetail = {
+          history: {
+            type: "push",
+            path: "/NAICS/industrial_pump/?version=v2",
+          },
+        };
+        document.dispatchEvent(
+          new CustomEvent("htmx:before:history:update", {
+            detail: historyDetail,
+          } as CustomEventInit),
+        );
+
+        expect(historyDetail.history.type).toBe("replace");
+        expect(historyDetail.history.path).toBe(
+          "/NAICS/industrial_pump/?version=v2",
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("does not override restored version from localStorage during HTMX history restore", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.__authReady = true;
+        window.history.replaceState({}, "", "/NAICS/industrial_pump/");
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NAICS",
+          versions: ["v1", "v2"],
+          selectedVersion: "v1",
+          initialQueryPresent: true,
+          autoloadEnabled: false,
+          query: "industrial pump",
+        });
+
+        await import("./classifier");
+        const snapshotMarkup = document.body.innerHTML;
+
+        window.localStorage.setItem("classifast:version:NAICS", "v2");
+        restoreBodyMarkup(snapshotMarkup);
+
+        const restoredSelector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        vi.advanceTimersByTime(0);
+        expect(restoredSelector.value).toBe("v1");
+        expect(window.htmx?.trigger).not.toHaveBeenCalled();
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+
+    it("tolerates localStorage errors during init and version changes", async () => {
+      const initialUrl = window.location.href;
+      try {
+        window.history.replaceState({}, "", "/NAICS/");
+        vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+          throw new DOMException("Blocked", "SecurityError");
+        });
+        vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+          throw new DOMException("Quota exceeded", "QuotaExceededError");
+        });
+        vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+          throw new DOMException("Blocked", "SecurityError");
+        });
+        vi.doMock("./common", () => ({
+          ShareLink: { copyShareableLink: vi.fn() },
+        }));
+        renderClassifierShell({
+          classifierType: "NAICS",
+          versions: ["v1", "v2"],
+        });
+
+        await expect(import("./classifier")).resolves.toBeDefined();
+
+        const selector = document.getElementById(
+          "version_selector",
+        ) as HTMLSelectElement;
+        expect(selector.value).toBe("v1");
+
+        selector.value = "v2";
+        expect(() =>
+          selector.dispatchEvent(new Event("change", { bubbles: true })),
+        ).not.toThrow();
+
+        selector.value = "v1";
+        expect(() =>
+          selector.dispatchEvent(new Event("change", { bubbles: true })),
+        ).not.toThrow();
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    });
+  });
 });

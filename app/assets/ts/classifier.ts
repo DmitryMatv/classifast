@@ -1,9 +1,17 @@
 import { ShareLink } from "./common";
 import { unsealResults } from "./result-unseal";
+import {
+  createBrowserVersionStorage,
+  decideVersionPersistence,
+  resolveClassifierType,
+  resolveInitialVersion,
+} from "./version-preference";
 
 const BASE_SCORE_BAR_DELAY_MS = 0;
 const SCORE_BAR_STAGGER_MS = 100;
 const MAX_SCORE_BAR_STAGGER_MS = 1000;
+
+type AutoloadHistoryMode = "keep-url" | "replace-with-response-url";
 
 type DescriptionToggleElements = {
   toggleButton: HTMLButtonElement;
@@ -23,11 +31,11 @@ class ClassifierPage {
     | "triggered"
     | "cancelled"
     | "completed" = "idle";
-  private pendingAutoloadRequestConfig: {
-    suppressUrlChange: boolean;
-  } | null = null;
+  private pendingAutoloadRequest = false;
   private autoloadRequestInFlight = false;
-  private suppressNextHistoryUpdate = false;
+  private pendingAutoloadHistoryMode: AutoloadHistoryMode | null = null;
+  private restoredVersionAutoloadHistoryMode: AutoloadHistoryMode | null = null;
+  private readonly versionStorage = createBrowserVersionStorage();
   private pendingAuthReadySubmission = false;
   private activeQuery: string | null = null;
   private defaultExampleQuery: string | null = null;
@@ -59,9 +67,11 @@ class ClassifierPage {
   private init(): void {
     document.documentElement.classList.add("js-score-animations");
     this.initializeQueryState();
+    this.restoreVersionPreference();
     this.setupAuthReadySubmissionGate();
     this.setupInitialResultsAutoload();
     this.setupTopKAutosubmit();
+    this.setupVersionPersistence();
     this.setupHTMXListeners();
     this.setupDescriptionToggle();
     this.setupTextareaAutoGrow();
@@ -123,7 +133,7 @@ class ClassifierPage {
 
   private getAutoloadConfig(): {
     enabled: boolean;
-    suppressUrlChange: boolean;
+    historyMode: AutoloadHistoryMode;
   } | null {
     const form = this.getClassifierForm();
     if (!form) {
@@ -131,8 +141,10 @@ class ClassifierPage {
     }
 
     return {
-      enabled: form.dataset["autoloadEnabled"] === "true",
-      suppressUrlChange: true,
+      enabled:
+        form.dataset["autoloadEnabled"] === "true" ||
+        this.restoredVersionAutoloadHistoryMode !== null,
+      historyMode: this.restoredVersionAutoloadHistoryMode ?? "keep-url",
     };
   }
 
@@ -246,6 +258,57 @@ class ClassifierPage {
     );
   }
 
+  private restoreVersionPreference(): void {
+    const form = this.getClassifierForm();
+    const versionSelector = this.getVersionSelector();
+    const classifierType = form ? resolveClassifierType(form) : null;
+    if (!form || !versionSelector || !classifierType) {
+      return;
+    }
+
+    const availableVersions = Array.from(
+      versionSelector.options,
+      (option) => option.value,
+    );
+    const urlVersion = new URLSearchParams(window.location.search).get(
+      "version",
+    );
+    const savedVersion = this.versionStorage.get(classifierType);
+    const resolution = resolveInitialVersion({
+      historyRestored: this.historyRestored,
+      urlVersion,
+      availableVersions,
+      renderedVersion: versionSelector.value,
+      savedVersion,
+    });
+
+    if (resolution.kind === "clear-stale-saved") {
+      this.versionStorage.remove(classifierType);
+      return;
+    }
+
+    if (resolution.kind !== "apply-saved") {
+      return;
+    }
+
+    versionSelector.value = resolution.version;
+    this.syncSelectState("version_selector");
+
+    const initialQueryPresent = form.dataset["initialQueryPresent"] === "true";
+    const autoloadAlreadyEnabled = form.dataset["autoloadEnabled"] === "true";
+    const historyMode: AutoloadHistoryMode = initialQueryPresent
+      ? "replace-with-response-url"
+      : "keep-url";
+
+    if (autoloadAlreadyEnabled) {
+      this.restoredVersionAutoloadHistoryMode = historyMode;
+    } else if (this.getEffectiveQuery()) {
+      document.getElementById("results-container")?.replaceChildren();
+      document.getElementById("results-section")?.classList.add("hidden");
+      this.restoredVersionAutoloadHistoryMode = historyMode;
+    }
+  }
+
   private isAutoloadRequest(element: Element | null): boolean {
     const form = this.getClassifierForm();
     return !!(form && element === form && this.autoloadRequestInFlight);
@@ -261,25 +324,25 @@ class ClassifierPage {
 
     this.autoloadStatus = "cancelled";
     this.hideLoadingIndicator();
-    this.pendingAutoloadRequestConfig = null;
+    this.pendingAutoloadRequest = false;
     this.autoloadRequestInFlight = false;
-    this.suppressNextHistoryUpdate = false;
+    this.pendingAutoloadHistoryMode = null;
   }
 
   private completeInitialResultsAutoload(): void {
     this.autoloadStatus = "completed";
-    this.pendingAutoloadRequestConfig = null;
+    this.pendingAutoloadRequest = false;
     this.autoloadRequestInFlight = false;
-    this.suppressNextHistoryUpdate = false;
+    this.pendingAutoloadHistoryMode = null;
   }
 
   private clearAutoloadRequestState(): void {
-    this.pendingAutoloadRequestConfig = null;
+    this.pendingAutoloadRequest = false;
     this.autoloadRequestInFlight = false;
-    this.suppressNextHistoryUpdate = false;
+    this.pendingAutoloadHistoryMode = null;
   }
 
-  private submitInitialResultsAutoload(suppressUrlChange: boolean): void {
+  private submitInitialResultsAutoload(historyMode: AutoloadHistoryMode): void {
     const form = this.getClassifierForm();
 
     if (
@@ -293,9 +356,9 @@ class ClassifierPage {
     }
 
     this.autoloadStatus = "triggered";
-    this.pendingAutoloadRequestConfig = { suppressUrlChange };
+    this.pendingAutoloadRequest = true;
     this.autoloadRequestInFlight = true;
-    this.suppressNextHistoryUpdate = suppressUrlChange;
+    this.pendingAutoloadHistoryMode = historyMode;
     window.htmx.trigger(form, "submit");
   }
 
@@ -314,7 +377,7 @@ class ClassifierPage {
         return;
       }
 
-      this.submitInitialResultsAutoload(config.suppressUrlChange);
+      this.submitInitialResultsAutoload(config.historyMode);
     };
 
     const scheduleInitialResultsLoad = () => {
@@ -563,6 +626,36 @@ class ClassifierPage {
     }
   }
 
+  private setupVersionPersistence(): void {
+    const form = this.getClassifierForm();
+    const versionSelector = this.getVersionSelector();
+    const classifierType = form ? resolveClassifierType(form) : null;
+    if (!form || !versionSelector || !classifierType) {
+      return;
+    }
+
+    versionSelector.addEventListener(
+      "change",
+      () => {
+        const availableVersions = Array.from(
+          versionSelector.options,
+          (option) => option.value,
+        );
+        const action = decideVersionPersistence({
+          selectedVersion: versionSelector.value,
+          defaultVersion: this.getDefaultVersion(),
+          availableVersions,
+        });
+        if (action.kind === "save") {
+          this.versionStorage.set(classifierType, action.version);
+        } else {
+          this.versionStorage.remove(classifierType);
+        }
+      },
+      { signal: this.lifecycle.signal },
+    );
+  }
+
   /**
    * Trigger form submission with visual feedback
    */
@@ -715,7 +808,7 @@ class ClassifierPage {
         } else {
           htmxEvent.detail.ctx.request.body.delete("enhance_query");
         }
-        if (!this.pendingAutoloadRequestConfig) {
+        if (!this.pendingAutoloadRequest) {
           return;
         }
 
@@ -725,7 +818,7 @@ class ClassifierPage {
         } else {
           htmxEvent.detail.ctx.request.body.delete("push_url");
         }
-        this.pendingAutoloadRequestConfig = null;
+        this.pendingAutoloadRequest = false;
       },
       { signal: this.lifecycle.signal },
     );
@@ -874,7 +967,7 @@ class ClassifierPage {
     document.addEventListener(
       "htmx:before:history:update",
       (evt: Event) => {
-        if (!this.suppressNextHistoryUpdate) {
+        if (!this.pendingAutoloadHistoryMode) {
           return;
         }
 
@@ -884,11 +977,13 @@ class ClassifierPage {
         }
 
         htmxEvent.detail.history.type = "replace";
-        htmxEvent.detail.history.path =
-          window.location.pathname +
-          window.location.search +
-          window.location.hash;
-        this.suppressNextHistoryUpdate = false;
+        if (this.pendingAutoloadHistoryMode === "keep-url") {
+          htmxEvent.detail.history.path =
+            window.location.pathname +
+            window.location.search +
+            window.location.hash;
+        }
+        this.pendingAutoloadHistoryMode = null;
       },
       { signal: this.lifecycle.signal },
     );
