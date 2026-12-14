@@ -1,36 +1,19 @@
 import unittest
-from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from app.classification_service import ClassificationOutcome
 from app.classifier_config import CLASSIFIER_CONFIG
 from app.query_enhancer import EnhancementStatus
 from app.usage_tracker import UsageStatus
-from app.web import router
-from tests.helpers import EmptyUsageRedis, build_classification_service
-
-
-def _build_test_app() -> FastAPI:
-    app = FastAPI()
-    app.mount(
-        "/static",
-        StaticFiles(directory=Path(__file__).resolve().parents[1] / "app" / "static"),
-        name="static",
-    )
-    app.include_router(router)
-    app.state.classification_service = build_classification_service()
-    app.state.redis_client = EmptyUsageRedis()
-    return app
+from tests.helpers import build_web_test_app
 
 
 class FragmentHistoryContractTests(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = _build_test_app()
+        cls.app = build_web_test_app()
         classifier_type, config = next(
             (
                 (name, cfg)

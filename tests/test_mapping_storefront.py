@@ -2,29 +2,19 @@ import unittest
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from app.classifier_config import CLASSIFIER_CONFIG
 from app.mapping_store import MAPPING_PRODUCTS
-from app.web import download_mapping_sample, router
+from app.web import download_mapping_sample
+from tests.helpers import build_web_test_app
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-
-
-def _build_test_app() -> FastAPI:
-    app = FastAPI()
-    app.mount(
-        "/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static"
-    )
-    app.include_router(router)
-    return app
 
 
 class MappingStorefrontRouteTests(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = _build_test_app()
+        cls.app = build_web_test_app(with_state=False)
         cls.product = next(iter(MAPPING_PRODUCTS.values()))
 
     async def _request(self, method: str, path: str) -> httpx.Response:

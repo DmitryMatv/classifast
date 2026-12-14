@@ -1,9 +1,12 @@
 import asyncio
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Any, ParamSpec, TypeVar
 
 from app.classification_executor import ClassificationExecutor
 from app.classification_service import ClassificationOutcome, ClassificationService
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 ResultT = TypeVar("ResultT")
 Params = ParamSpec("Params")
@@ -75,3 +78,31 @@ def build_classification_outcome(
         query=query,
         elapsed_seconds=elapsed_seconds,
     )
+
+
+def build_web_test_app(
+    *,
+    mount_static: bool = True,
+    with_state: bool = True,
+    redis_client: Any = None,
+) -> Any:
+    """Build a minimal FastAPI app wired to the web router for route tests."""
+    from fastapi import FastAPI
+    from fastapi.staticfiles import StaticFiles
+
+    from app.web import router
+
+    app = FastAPI()
+    if mount_static:
+        app.mount(
+            "/static",
+            StaticFiles(directory=REPO_ROOT / "app" / "static"),
+            name="static",
+        )
+    app.include_router(router)
+    if with_state:
+        app.state.classification_service = build_classification_service()
+        app.state.redis_client = (
+            EmptyUsageRedis() if redis_client is None else redis_client
+        )
+    return app

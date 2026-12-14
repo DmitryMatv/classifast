@@ -3,21 +3,15 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 import httpx
-from fastapi import FastAPI
 
 from app.classifier_config import CLASSIFIER_CONFIG
 from app.dependencies import group_original_id_tokens
 from app.usage_tracker import UsageStatus
-from app.web import router
-from tests.helpers import EmptyUsageRedis, build_classification_service
+from tests.helpers import build_web_test_app
 
 
-def _build_test_app() -> FastAPI:
-    app = FastAPI()
-    app.include_router(router)
-    app.state.classification_service = build_classification_service()
-    app.state.redis_client = EmptyUsageRedis()
-    return app
+def _build_test_app():
+    return build_web_test_app(mount_static=False)
 
 
 def _code_events(html: str, char_pattern: str) -> list[str]:
