@@ -145,6 +145,22 @@ function beforeResultsRequest(ctx: HtmxRequestContext): void {
   );
 }
 
+function settleResults(): void {
+  results().dispatchEvent(
+    new CustomEvent("htmx:after:settle", { bubbles: true }),
+  );
+}
+
+function htmlResponse(
+  html: string,
+  init?: { status?: number; headers?: Record<string, string> },
+): Response {
+  return new Response(html, {
+    status: init?.status ?? 200,
+    headers: { "Content-Type": "text/html; charset=utf-8", ...init?.headers },
+  });
+}
+
 function keyResponse(key: string): Response {
   return new Response(JSON.stringify({ key }), {
     status: 200,
@@ -303,7 +319,7 @@ describe("sealed Pro results", () => {
     expect(results().innerHTML).toBe('<p id="next-results">Next lookup</p>');
   });
 
-  it("unseals HTMX result fragments before swap while preserving headers, OOB title, and fresh score bars", async () => {
+  it("unseals HTMX result fragments before swap, skips refetch on swap, and animates all score bars on settle", async () => {
     signIn("pro");
     await import("./classifier");
     const { key, html } = await buildLockedFragment({
@@ -313,12 +329,8 @@ describe("sealed Pro results", () => {
       if (String(input).startsWith("/api/result-key")) {
         return keyResponse(key);
       }
-      return new Response(html, {
-        status: 200,
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "HX-Push-Url": "/NAICS?product_description=pump",
-        },
+      return htmlResponse(html, {
+        headers: { "HX-Push-Url": "/NAICS?product_description=pump" },
       });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -359,6 +371,19 @@ describe("sealed Pro results", () => {
     expect(
       bars.some((bar) => bar.classList.contains("is-score-bar-visible")),
     ).toBe(false);
+
+    swapResults(ctx);
+    settleResults();
+    await Promise.resolve();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bars.map((bar) => bar.style.width)).toEqual(["90%", "80%", "70%"]);
+    expect(
+      bars.map((bar) => bar.style.getPropertyValue("--score-animation-delay")),
+    ).toEqual(["0ms", "100ms", "200ms"]);
+    expect(
+      bars.every((bar) => bar.classList.contains("is-score-bar-visible")),
+    ).toBe(true);
   });
 
   it("falls back to locked HTML on pre-swap 403 and does not refetch on after:swap", async () => {
@@ -367,14 +392,7 @@ describe("sealed Pro results", () => {
     const { html } = await buildLockedFragment();
     const fetchMock = vi.fn(async () => new Response(null, { status: 403 }));
     vi.stubGlobal("fetch", fetchMock);
-    const transport = vi.fn(
-      async () =>
-        new Response(html, {
-          status: 200,
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-        }),
-    );
-    const ctx = createResultsContext(transport);
+    const ctx = createResultsContext(vi.fn(async () => htmlResponse(html)));
 
     beforeResultsRequest(ctx);
     const response = await ctx.fetch!("/NAICS/fragment", { method: "GET" });
@@ -393,36 +411,116 @@ describe("sealed Pro results", () => {
     expect(exportedCodes()).toEqual(["1010"]);
   });
 
-  it("rejects pre-swap fetch with AbortError when cancelled while the key loads", async () => {
+  it.each([
+    ["cancellation", undefined],
+    ["timeout", "timeout"],
+  ])(
+    "aborts the key request without warning on pre-swap %s",
+    async (_, reason) => {
+      signIn("pro");
+      await import("./classifier");
+      const { html } = await buildLockedFragment();
+      let keySignal: AbortSignal | null | undefined;
+      const fetchMock = vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) => {
+          keySignal = init?.signal;
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener(
+              "abort",
+              () => reject(init.signal?.reason),
+              { once: true },
+            );
+          });
+        },
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const ctx = createResultsContext(vi.fn(async () => htmlResponse(html)));
+      const controller = new AbortController();
+
+      beforeResultsRequest(ctx);
+      const pending = ctx.fetch!("/NAICS/fragment", {
+        method: "GET",
+        signal: controller.signal,
+      });
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+      controller.abort(reason);
+
+      if (reason === undefined) {
+        await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      } else {
+        await expect(pending).rejects.toBe(reason);
+      }
+      await Promise.resolve();
+      expect(keySignal?.aborted).toBe(true);
+      expect(console.warn).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects immediately without fetching a key when the pre-swap signal is already aborted", async () => {
+    signIn("pro");
+    await import("./classifier");
+    const { html } = await buildLockedFragment();
+    const fetchMock = vi.fn(async () => keyResponse("unused"));
+    vi.stubGlobal("fetch", fetchMock);
+    const ctx = createResultsContext(vi.fn(async () => htmlResponse(html)));
+    const controller = new AbortController();
+    controller.abort("timeout");
+
+    beforeResultsRequest(ctx);
+    await expect(
+      ctx.fetch!("/NAICS/fragment", {
+        method: "GET",
+        signal: controller.signal,
+      }),
+    ).rejects.toBe("timeout");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps a shared key request alive when one waiter aborts", async () => {
     signIn("pro");
     await import("./classifier");
     const { key, html } = await buildLockedFragment();
+    let keySignal: AbortSignal | null | undefined;
     let releaseKey: (response: Response) => void = () => {};
     const fetchMock = vi.fn(
-      () => new Promise<Response>((resolve) => (releaseKey = resolve)),
+      (_input: RequestInfo | URL, init?: RequestInit) => {
+        keySignal = init?.signal;
+        return new Promise<Response>((resolve, reject) => {
+          releaseKey = resolve;
+          init?.signal?.addEventListener(
+            "abort",
+            () => reject(init.signal?.reason),
+            { once: true },
+          );
+        });
+      },
     );
     vi.stubGlobal("fetch", fetchMock);
-    const transport = vi.fn(
-      async () =>
-        new Response(html, {
-          status: 200,
-          headers: { "Content-Type": "text/html" },
-        }),
-    );
-    const ctx = createResultsContext(transport);
-    const controller = new AbortController();
 
+    results().innerHTML = html;
+    swapResults();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    const ctx = createResultsContext(vi.fn(async () => htmlResponse(html)));
+    const controller = new AbortController();
     beforeResultsRequest(ctx);
     const pending = ctx.fetch!("/NAICS/fragment", {
       method: "GET",
       signal: controller.signal,
     });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
     controller.abort();
-
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(keySignal?.aborted).toBe(false);
+
     releaseKey(keyResponse(key));
+    await vi.waitFor(() =>
+      expect(exportedCodes()).toEqual(["1010", "2020", "3030"]),
+    );
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
   it("skips pre-swap key fetches for non-Pro users and non-OK responses", async () => {
@@ -432,15 +530,7 @@ describe("sealed Pro results", () => {
 
     signIn("free");
     await import("./classifier");
-    const freeCtx = createResultsContext(
-      vi.fn(
-        async () =>
-          new Response(html, {
-            status: 200,
-            headers: { "Content-Type": "text/html" },
-          }),
-      ),
-    );
+    const freeCtx = createResultsContext(vi.fn(async () => htmlResponse(html)));
     beforeResultsRequest(freeCtx);
     const freeResponse = await freeCtx.fetch!("/NAICS/fragment", {
       method: "GET",
@@ -449,13 +539,7 @@ describe("sealed Pro results", () => {
 
     signIn("pro");
     const errorCtx = createResultsContext(
-      vi.fn(
-        async () =>
-          new Response("error", {
-            status: 500,
-            headers: { "Content-Type": "text/html" },
-          }),
-      ),
+      vi.fn(async () => htmlResponse("error", { status: 500 })),
     );
     beforeResultsRequest(errorCtx);
     const errorResponse = await errorCtx.fetch!("/NAICS/fragment", {

@@ -1,39 +1,44 @@
 import { ClerkAuth } from "./common";
 
 const NONCE_BYTES = 12;
-const keyRequests = new Map<string, Promise<CryptoKey>>();
+
+type KeyRequest = {
+  promise: Promise<CryptoKey>;
+  controller: AbortController;
+  waiters: number;
+};
+
+const keyRequests = new Map<string, KeyRequest>();
 
 export function isProUser(): boolean {
   return window.Clerk?.user?.publicMetadata?.tier === "pro";
-}
-
-function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise;
-  if (signal.aborted) return Promise.reject(signal.reason);
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason);
-    signal.addEventListener("abort", onAbort, { once: true });
-    promise
-      .then(resolve, reject)
-      .finally(() => signal.removeEventListener("abort", onAbort));
-  });
 }
 
 function decodeBase64(value: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
 }
 
-async function fetchResultKey(keyId: string): Promise<CryptoKey> {
+async function fetchResultKey(
+  keyId: string,
+  signal: AbortSignal,
+): Promise<CryptoKey> {
   const token =
     ClerkAuth.getCachedAuthToken() ?? (await ClerkAuth.refreshAuthToken());
+  signal.throwIfAborted();
   if (!token) throw new Error("No Clerk token for the result key");
   const response = await fetch(
     `/api/result-key?id=${encodeURIComponent(keyId)}`,
-    { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal,
+    },
   );
+  signal.throwIfAborted();
   if (!response.ok)
     throw new Error(`Result key request failed with ${response.status}`);
   const data: unknown = await response.json();
+  signal.throwIfAborted();
   if (
     typeof data !== "object" ||
     data === null ||
@@ -51,13 +56,50 @@ async function fetchResultKey(keyId: string): Promise<CryptoKey> {
   );
 }
 
-function getResultKey(keyId: string): Promise<CryptoKey> {
-  let request = keyRequests.get(keyId);
-  if (!request) {
-    request = fetchResultKey(keyId).finally(() => keyRequests.delete(keyId));
-    keyRequests.set(keyId, request);
+function getResultKey(
+  keyId: string,
+  signal?: AbortSignal,
+): Promise<CryptoKey> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  let entry = keyRequests.get(keyId);
+  if (!entry) {
+    const controller = new AbortController();
+    const created: KeyRequest = {
+      controller,
+      waiters: 0,
+      promise: fetchResultKey(keyId, controller.signal).finally(() => {
+        if (keyRequests.get(keyId) === created) keyRequests.delete(keyId);
+      }),
+    };
+    keyRequests.set(keyId, created);
+    entry = created;
   }
-  return request;
+  const active = entry;
+  active.waiters += 1;
+  let released = false;
+  const release = (abortIfUnused: boolean) => {
+    if (released) return;
+    released = true;
+    active.waiters -= 1;
+    if (abortIfUnused && active.waiters === 0) {
+      if (keyRequests.get(keyId) === active) keyRequests.delete(keyId);
+      active.controller.abort();
+    }
+  };
+  if (!signal) {
+    return active.promise.finally(() => release(false));
+  }
+  return new Promise<CryptoKey>((resolve, reject) => {
+    const onAbort = () => {
+      release(true);
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    active.promise.then(resolve, reject).finally(() => {
+      signal.removeEventListener("abort", onAbort);
+      release(false);
+    });
+  });
 }
 
 async function openCard(key: CryptoKey, sealed: string): Promise<HTMLElement> {
@@ -88,7 +130,11 @@ function setUnsealing(card: Element, unsealing: boolean): void {
     button.hidden = unsealing;
 }
 
-export async function unsealResults(root: ParentNode): Promise<HTMLElement[]> {
+export async function unsealResults(
+  root: ParentNode,
+  signal?: AbortSignal,
+): Promise<HTMLElement[]> {
+  signal?.throwIfAborted();
   if (!isProUser()) return [];
   const list = root.querySelector<HTMLElement>("[data-result-key-id]");
   const keyId = list?.dataset["resultKeyId"];
@@ -102,26 +148,33 @@ export async function unsealResults(root: ParentNode): Promise<HTMLElement[]> {
   if (isLive) cards.forEach((card) => setUnsealing(card, true));
   let key: CryptoKey;
   try {
-    key = await getResultKey(keyId);
+    key = await getResultKey(keyId, signal);
+    signal?.throwIfAborted();
   } catch (error: unknown) {
-    console.warn("Could not unlock Pro results:", error);
     if (isLive) cards.forEach((card) => setUnsealing(card, false));
+    if (signal?.aborted) throw signal.reason;
+    console.warn("Could not unlock Pro results:", error);
     return [];
   }
   const opened = await Promise.all(
     cards.map(async (card) => {
       try {
         const next = await openCard(key, card.dataset["sealed"] ?? "");
+        if (signal?.aborted) {
+          if (isLive) setUnsealing(card, false);
+          return null;
+        }
         if (isLive && !card.isConnected) return null;
         card.replaceWith(next);
         return next;
       } catch (error: unknown) {
-        console.warn("Could not open a Pro result:", error);
         if (isLive) setUnsealing(card, false);
+        if (!signal?.aborted) console.warn("Could not open a Pro result:", error);
         return null;
       }
     }),
   );
+  signal?.throwIfAborted();
   return opened.filter((card): card is HTMLElement => card !== null);
 }
 
@@ -135,6 +188,6 @@ export async function unsealResultsHtml(
   }
   const template = document.createElement("template");
   template.innerHTML = html;
-  const opened = await raceAbort(unsealResults(template.content), signal);
+  const opened = await unsealResults(template.content, signal);
   return opened.length > 0 ? template.innerHTML : html;
 }
