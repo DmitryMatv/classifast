@@ -1,5 +1,5 @@
 import { ShareLink } from "./common";
-import { unsealResults } from "./result-unseal";
+import { isProUser, unsealResults, unsealResultsHtml } from "./result-unseal";
 import {
   persistVersionPreference,
   restoreVersionPreference,
@@ -36,6 +36,7 @@ class ClassifierPage {
   private activeQuery: string | null = null;
   private defaultExampleQuery: string | null = null;
   private readonly activeResultsRequests = new Set<HtmxRequestContext>();
+  private readonly unsealAttemptedRequests = new WeakSet<HtmxRequestContext>();
   private readonly lifecycle = new AbortController();
   private readonly timers = new Set<number>();
 
@@ -463,11 +464,12 @@ class ClassifierPage {
     this.hideLoadingIndicator();
   }
 
-  private animateScoreBars(root: ParentNode = document): void {
-    const scoreBars = Array.from(
-      root.querySelectorAll<HTMLElement>("[data-score-bar]"),
-    );
-
+  private animateScoreBars(
+    target: ParentNode | HTMLElement[] = document,
+  ): void {
+    const scoreBars = Array.isArray(target)
+      ? target
+      : Array.from(target.querySelectorAll<HTMLElement>("[data-score-bar]"));
     if (scoreBars.length === 0) {
       return;
     }
@@ -516,14 +518,43 @@ class ClassifierPage {
     });
   }
 
-  private handleResultsSwap(): void {
-    this.ensureResultsSectionVisible();
-    this.attachShareButtonListener();
-    this.unsealResults();
+  private wrapResultsFetchForUnseal(ctx: HtmxRequestContext): void {
+    if (!isProUser()) {
+      return;
+    }
+    const transport = ctx.fetch ?? window.fetch.bind(window);
+    ctx.fetch = async (input, request) => {
+      const response = await transport(input, request);
+      const contentType = response.headers.get("content-type");
+      if (
+        !response.ok ||
+        response.status === 204 ||
+        (contentType && !contentType.toLowerCase().includes("text/html"))
+      ) {
+        return response;
+      }
+      const html = await response.text();
+      this.unsealAttemptedRequests.add(ctx);
+      const unsealed = await unsealResultsHtml(
+        html,
+        request?.signal ?? undefined,
+      );
+      return new Response(unsealed, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    };
   }
 
-  // Server-rendered lock cards exist before Clerk loads, so opening them
-  // runs again once auth is ready.
+  private handleResultsSwap(ctx?: HtmxRequestContext): void {
+    this.ensureResultsSectionVisible();
+    this.attachShareButtonListener();
+    if (!ctx || !this.unsealAttemptedRequests.has(ctx)) {
+      this.unsealResults();
+    }
+  }
+
   private setupResultUnsealing(): void {
     this.unsealResults();
     document.body.addEventListener(
@@ -535,7 +566,16 @@ class ClassifierPage {
 
   private unsealResults(): void {
     const resultsContainer = document.getElementById("results-container");
-    if (resultsContainer) void unsealResults(resultsContainer);
+    if (!resultsContainer) return;
+    void unsealResults(resultsContainer).then((openedCards) => {
+      if (this.lifecycle.signal.aborted || openedCards.length === 0) return;
+      const bars = openedCards
+        .filter((card) => card.isConnected)
+        .flatMap((card) =>
+          Array.from(card.querySelectorAll<HTMLElement>("[data-score-bar]")),
+        );
+      this.animateScoreBars(bars);
+    });
   }
 
   private handleResultsSettle(): void {
@@ -726,7 +766,10 @@ class ClassifierPage {
           if (!this.isAutoloadRequest(ctx.sourceElement)) {
             this.cancelInitialResultsAutoload();
           }
-          this.activeResultsRequests.add(ctx);
+          if (!this.activeResultsRequests.has(ctx)) {
+            this.activeResultsRequests.add(ctx);
+            this.wrapResultsFetchForUnseal(ctx);
+          }
           this.setResultsBusy(true);
           this.showLoadingIndicator();
         }
@@ -749,13 +792,12 @@ class ClassifierPage {
       { signal: this.lifecycle.signal },
     );
 
-    // Handle HTMX after swap for results visibility
     document.body.addEventListener(
       "htmx:after:swap",
       (evt: Event) => {
         const htmxEvent = evt as HtmxAfterSwapEvent;
         if (this.isResultsTarget(htmxEvent.detail.ctx.target)) {
-          this.handleResultsSwap();
+          this.handleResultsSwap(htmxEvent.detail.ctx);
         }
       },
       { signal: this.lifecycle.signal },
