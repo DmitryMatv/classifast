@@ -1,13 +1,23 @@
 import { ClerkAuth } from "./common";
 
-// Every visitor gets the same cached results. Locked ranks carry their full
-// card encrypted in data-sealed; a Pro browser fetches the render's key and
-// swaps each lock card for the card it seals.
-
 const NONCE_BYTES = 12;
-// Overlapping passes over one render (a swap, auth ready, a history
-// restore) share its key request.
 const keyRequests = new Map<string, Promise<CryptoKey>>();
+
+export function isProUser(): boolean {
+  return window.Clerk?.user?.publicMetadata?.tier === "pro";
+}
+
+function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
 
 function decodeBase64(value: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
@@ -50,7 +60,7 @@ function getResultKey(keyId: string): Promise<CryptoKey> {
   return request;
 }
 
-async function openCard(key: CryptoKey, sealed: string): Promise<Element> {
+async function openCard(key: CryptoKey, sealed: string): Promise<HTMLElement> {
   const payload = decodeBase64(sealed);
   const plaintext = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: payload.subarray(0, NONCE_BYTES) },
@@ -61,7 +71,8 @@ async function openCard(key: CryptoKey, sealed: string): Promise<Element> {
   template.innerHTML = new TextDecoder().decode(plaintext);
   const card = template.content.firstElementChild;
   if (
-    card?.localName !== "li" ||
+    !(card instanceof HTMLElement) ||
+    card.localName !== "li" ||
     !card.hasAttribute("data-classification-result")
   )
     throw new Error("Sealed result is not a result card");
@@ -77,47 +88,53 @@ function setUnsealing(card: Element, unsealing: boolean): void {
     button.hidden = unsealing;
 }
 
-// The lock card's score bar already has its width and animation state, so
-// it moves into the opened card instead of restarting from zero.
-function replaceCard(lockCard: Element, opened: Element): void {
-  const scoreBar = lockCard.querySelector("[data-score-bar]");
-  if (scoreBar) opened.querySelector("[data-score-bar]")?.replaceWith(scoreBar);
-  lockCard.replaceWith(opened);
-}
-
-/**
- * Open the sealed result cards in `container` for a Pro user. Any failure
- * leaves the lock card as it was, so its Unlock button still works.
- * Never rejects.
- */
-export async function unsealResults(container: Element): Promise<void> {
-  if (window.Clerk?.user?.publicMetadata?.tier !== "pro") return;
-  const list = container.querySelector<HTMLElement>("[data-result-key-id]");
+export async function unsealResults(root: ParentNode): Promise<HTMLElement[]> {
+  if (!isProUser()) return [];
+  const list = root.querySelector<HTMLElement>("[data-result-key-id]");
   const keyId = list?.dataset["resultKeyId"];
-  if (!list || !keyId) return;
+  if (!list || !keyId) return [];
   const cards = Array.from(
     list.querySelectorAll<HTMLElement>("li[data-sealed]"),
   );
-  if (cards.length === 0) return;
+  if (cards.length === 0) return [];
 
-  cards.forEach((card) => setUnsealing(card, true));
+  const isLive = root instanceof Element && root.isConnected;
+  if (isLive) cards.forEach((card) => setUnsealing(card, true));
   let key: CryptoKey;
   try {
     key = await getResultKey(keyId);
   } catch (error: unknown) {
     console.warn("Could not unlock Pro results:", error);
-    cards.forEach((card) => setUnsealing(card, false));
-    return;
+    if (isLive) cards.forEach((card) => setUnsealing(card, false));
+    return [];
   }
-  await Promise.all(
+  const opened = await Promise.all(
     cards.map(async (card) => {
       try {
-        const opened = await openCard(key, card.dataset["sealed"] ?? "");
-        replaceCard(card, opened);
+        const next = await openCard(key, card.dataset["sealed"] ?? "");
+        if (isLive && !card.isConnected) return null;
+        card.replaceWith(next);
+        return next;
       } catch (error: unknown) {
         console.warn("Could not open a Pro result:", error);
-        setUnsealing(card, false);
+        if (isLive) setUnsealing(card, false);
+        return null;
       }
     }),
   );
+  return opened.filter((card): card is HTMLElement => card !== null);
+}
+
+export async function unsealResultsHtml(
+  html: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  signal?.throwIfAborted();
+  if (!html.includes("data-result-key-id") || !html.includes("data-sealed")) {
+    return html;
+  }
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const opened = await raceAbort(unsealResults(template.content), signal);
+  return opened.length > 0 ? template.innerHTML : html;
 }

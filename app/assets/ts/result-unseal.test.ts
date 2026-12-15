@@ -51,19 +51,32 @@ function lockCardMarkup(rank: number, sealed: string, score: string): string {
   </li>`;
 }
 
-async function renderLockedResults(): Promise<{ key: string }> {
+async function buildLockedFragment(options?: {
+  keyId?: string;
+  oobTitle?: string;
+}): Promise<{ key: string; html: string }> {
   const { key, sealed } = await sealCards([
     openCardMarkup("2020", "Rank two valves", "80.00"),
     openCardMarkup("3030", "Rank three hoses", "70.00"),
   ]);
-  results().innerHTML = `
+  const keyId = options?.keyId ?? KEY_ID;
+  const title = options?.oobTitle
+    ? `<title id="page-title" hx-swap-oob="true">${options.oobTitle}</title>`
+    : "";
+  const html = `${title}
     <section data-results-section data-query="pump" data-classifier="NAICS">
-      <ul data-result-key-id="${KEY_ID}">
+      <ul data-result-key-id="${keyId}">
         ${openCardMarkup("1010", "Rank one pumps", "90.00")}
         ${lockCardMarkup(2, sealed[0] ?? "", "80.00")}
         ${lockCardMarkup(3, sealed[1] ?? "", "70.00")}
       </ul>
     </section>`;
+  return { key, html };
+}
+
+async function renderLockedResults(): Promise<{ key: string }> {
+  const { key, html } = await buildLockedFragment();
+  results().innerHTML = html;
   return { key };
 }
 
@@ -103,7 +116,9 @@ function signIn(tier: string): void {
   clerk.session = { getToken: vi.fn(async () => "token_123") };
 }
 
-function swapResults(): void {
+function createResultsContext(
+  transport?: typeof window.fetch,
+): HtmxRequestContext {
   const ctx: HtmxRequestContext = {
     sourceElement: document.getElementById("classifier-form") as Element,
     target: results(),
@@ -114,8 +129,19 @@ function swapResults(): void {
       body: null,
     },
   };
+  if (transport) ctx.fetch = transport;
+  return ctx;
+}
+
+function swapResults(ctx: HtmxRequestContext = createResultsContext()): void {
   document.body.dispatchEvent(
     new CustomEvent("htmx:after:swap", { detail: { ctx } }),
+  );
+}
+
+function beforeResultsRequest(ctx: HtmxRequestContext): void {
+  document.body.dispatchEvent(
+    new CustomEvent("htmx:before:request", { detail: { ctx } }),
   );
 }
 
@@ -275,5 +301,226 @@ describe("sealed Pro results", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(results().innerHTML).toBe('<p id="next-results">Next lookup</p>');
+  });
+
+  it("unseals HTMX result fragments before swap while preserving headers, OOB title, and fresh score bars", async () => {
+    signIn("pro");
+    await import("./classifier");
+    const { key, html } = await buildLockedFragment({
+      oobTitle: "pump - NAICS",
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).startsWith("/api/result-key")) {
+        return keyResponse(key);
+      }
+      return new Response(html, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "HX-Push-Url": "/NAICS?product_description=pump",
+        },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const ctx = createResultsContext();
+
+    beforeResultsRequest(ctx);
+    expect(ctx.fetch).toBeTypeOf("function");
+    const response = await ctx.fetch!("/NAICS/fragment", { method: "GET" });
+    const unsealedHtml = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("HX-Push-Url")).toBe(
+      "/NAICS?product_description=pump",
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/result-key?id=${KEY_ID}`,
+      expect.objectContaining({
+        headers: { Authorization: "Bearer token_123" },
+      }),
+    );
+
+    const template = document.createElement("template");
+    template.innerHTML = unsealedHtml;
+    expect(
+      template.content.querySelector('title#page-title[hx-swap-oob="true"]')
+        ?.textContent,
+    ).toBe("pump - NAICS");
+    expect(template.content.querySelector("[data-result-lock]")).toBeNull();
+    expect(template.content.querySelector("[data-sealed]")).toBeNull();
+
+    results().innerHTML = unsealedHtml;
+    expect(exportedCodes()).toEqual(["1010", "2020", "3030"]);
+    const bars = Array.from(
+      results().querySelectorAll<HTMLElement>("li [data-score-bar]"),
+    );
+    expect(bars).toHaveLength(3);
+    expect(
+      bars.some((bar) => bar.classList.contains("is-score-bar-visible")),
+    ).toBe(false);
+  });
+
+  it("falls back to locked HTML on pre-swap 403 and does not refetch on after:swap", async () => {
+    signIn("pro");
+    await import("./classifier");
+    const { html } = await buildLockedFragment();
+    const fetchMock = vi.fn(async () => new Response(null, { status: 403 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const transport = vi.fn(
+      async () =>
+        new Response(html, {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    );
+    const ctx = createResultsContext(transport);
+
+    beforeResultsRequest(ctx);
+    const response = await ctx.fetch!("/NAICS/fragment", { method: "GET" });
+    results().innerHTML = await response.text();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(lockCards()).toHaveLength(2);
+    expect(unlockButtons().every((button) => !button.hidden)).toBe(true);
+
+    swapResults(ctx);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(lockCards()).toHaveLength(2);
+    expect(unlockButtons().every((button) => !button.hidden)).toBe(true);
+    expect(exportedCodes()).toEqual(["1010"]);
+  });
+
+  it("rejects pre-swap fetch with AbortError when cancelled while the key loads", async () => {
+    signIn("pro");
+    await import("./classifier");
+    const { key, html } = await buildLockedFragment();
+    let releaseKey: (response: Response) => void = () => {};
+    const fetchMock = vi.fn(
+      () => new Promise<Response>((resolve) => (releaseKey = resolve)),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const transport = vi.fn(
+      async () =>
+        new Response(html, {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        }),
+    );
+    const ctx = createResultsContext(transport);
+    const controller = new AbortController();
+
+    beforeResultsRequest(ctx);
+    const pending = ctx.fetch!("/NAICS/fragment", {
+      method: "GET",
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    releaseKey(keyResponse(key));
+  });
+
+  it("skips pre-swap key fetches for non-Pro users and non-OK responses", async () => {
+    const { html } = await buildLockedFragment();
+    const fetchMock = vi.fn(async () => keyResponse("unused"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    signIn("free");
+    await import("./classifier");
+    const freeCtx = createResultsContext(
+      vi.fn(
+        async () =>
+          new Response(html, {
+            status: 200,
+            headers: { "Content-Type": "text/html" },
+          }),
+      ),
+    );
+    beforeResultsRequest(freeCtx);
+    const freeResponse = await freeCtx.fetch!("/NAICS/fragment", {
+      method: "GET",
+    });
+    expect(await freeResponse.text()).toBe(html);
+
+    signIn("pro");
+    const errorCtx = createResultsContext(
+      vi.fn(
+        async () =>
+          new Response("error", {
+            status: 500,
+            headers: { "Content-Type": "text/html" },
+          }),
+      ),
+    );
+    beforeResultsRequest(errorCtx);
+    const errorResponse = await errorCtx.fetch!("/NAICS/fragment", {
+      method: "GET",
+    });
+    expect(errorResponse.status).toBe(500);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("animates freshly opened live-DOM score bars across two animation frames", async () => {
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.fn((callback: FrameRequestCallback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.stubGlobal("requestAnimationFrame", raf);
+    const flushFrame = () => {
+      frames.splice(0, frames.length).forEach((callback) => callback(0));
+    };
+
+    const { key } = await renderLockedResults();
+    vi.stubGlobal("fetch", vi.fn(async () => keyResponse(key)));
+
+    await import("./classifier");
+    flushFrame();
+    flushFrame();
+
+    const rankOneBar = results().querySelector<HTMLElement>(
+      'li[data-code="1010"] [data-score-bar]',
+    );
+    const lockBars = Array.from(
+      results().querySelectorAll<HTMLElement>(
+        "li[data-sealed] [data-score-bar]",
+      ),
+    );
+    expect(rankOneBar?.classList.contains("is-score-bar-visible")).toBe(true);
+
+    signIn("pro");
+    document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+    await vi.waitFor(() =>
+      expect(exportedCodes()).toEqual(["1010", "2020", "3030"]),
+    );
+
+    const openedBars = Array.from(
+      results().querySelectorAll<HTMLElement>(
+        'li[data-code="2020"] [data-score-bar], li[data-code="3030"] [data-score-bar]',
+      ),
+    );
+    expect(openedBars).toHaveLength(2);
+    expect(openedBars[0]).not.toBe(lockBars[0]);
+    expect(openedBars[1]).not.toBe(lockBars[1]);
+    expect(openedBars.map((bar) => bar.style.width)).toEqual(["80%", "70%"]);
+    expect(
+      openedBars.some((bar) => bar.classList.contains("is-score-bar-visible")),
+    ).toBe(false);
+
+    flushFrame();
+    expect(
+      openedBars.some((bar) => bar.classList.contains("is-score-bar-visible")),
+    ).toBe(false);
+
+    flushFrame();
+    expect(
+      openedBars.every((bar) => bar.classList.contains("is-score-bar-visible")),
+    ).toBe(true);
+    expect(rankOneBar?.classList.contains("is-score-bar-visible")).toBe(true);
   });
 });
