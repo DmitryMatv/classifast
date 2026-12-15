@@ -1,6 +1,7 @@
 import { ClerkAuth } from "./common";
 
 const NONCE_BYTES = 12;
+const RESULT_KEY_TIMEOUT_MS = 5000;
 
 type KeyRequest = {
   promise: Promise<CryptoKey>;
@@ -64,10 +65,20 @@ function getResultKey(
   let entry = keyRequests.get(keyId);
   if (!entry) {
     const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      if (keyRequests.get(keyId) === created) keyRequests.delete(keyId);
+      controller.abort(new Error("Result key request timed out"));
+    }, RESULT_KEY_TIMEOUT_MS);
+    controller.signal.addEventListener(
+      "abort",
+      () => window.clearTimeout(timeoutId),
+      { once: true },
+    );
     const created: KeyRequest = {
       controller,
       waiters: 0,
       promise: fetchResultKey(keyId, controller.signal).finally(() => {
+        window.clearTimeout(timeoutId);
         if (keyRequests.get(keyId) === created) keyRequests.delete(keyId);
       }),
     };

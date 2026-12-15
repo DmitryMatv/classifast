@@ -523,6 +523,106 @@ describe("sealed Pro results", () => {
     expect(console.warn).not.toHaveBeenCalled();
   });
 
+  it("retries the same cached key cleanly after cancelling a stalled key request", async () => {
+    signIn("pro");
+    await import("./classifier");
+    const { key, html } = await buildLockedFragment();
+    let firstSignal: AbortSignal | null | undefined;
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) => {
+        if (fetchMock.mock.calls.length === 1) {
+          firstSignal = init?.signal;
+          return new Promise<Response>(() => {});
+        }
+        return Promise.resolve(keyResponse(key));
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const firstCtx = createResultsContext(
+      vi.fn(async () => htmlResponse(html)),
+    );
+    const controller = new AbortController();
+    beforeResultsRequest(firstCtx);
+    const firstPending = firstCtx.fetch!("/NAICS/fragment", {
+      method: "GET",
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    controller.abort();
+    await expect(firstPending).rejects.toMatchObject({ name: "AbortError" });
+    expect(firstSignal?.aborted).toBe(true);
+
+    const retryCtx = createResultsContext(
+      vi.fn(async () => htmlResponse(html)),
+    );
+    beforeResultsRequest(retryCtx);
+    const retryResponse = await retryCtx.fetch!("/NAICS/fragment", {
+      method: "GET",
+    });
+    results().innerHTML = await retryResponse.text();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(exportedCodes()).toEqual(["1010", "2020", "3030"]);
+    expect(lockCards()).toEqual([]);
+  });
+
+  it("falls back to locked HTML and clears the key entry when the key request times out", async () => {
+    vi.useFakeTimers();
+    try {
+      signIn("pro");
+      await import("./classifier");
+      const { key, html } = await buildLockedFragment();
+      let firstSignal: AbortSignal | null | undefined;
+      const fetchMock = vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) => {
+          if (fetchMock.mock.calls.length === 1) {
+            firstSignal = init?.signal;
+            return new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener(
+                "abort",
+                () => reject(init.signal?.reason),
+                { once: true },
+              );
+            });
+          }
+          return Promise.resolve(keyResponse(key));
+        },
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const firstCtx = createResultsContext(
+        vi.fn(async () => htmlResponse(html)),
+      );
+      beforeResultsRequest(firstCtx);
+      const pending = firstCtx.fetch!("/NAICS/fragment", { method: "GET" });
+      await vi.advanceTimersByTimeAsync(5000);
+      const response = await pending;
+      results().innerHTML = await response.text();
+      swapResults(firstCtx);
+
+      expect(firstSignal?.aborted).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(lockCards()).toHaveLength(2);
+      expect(unlockButtons().every((button) => !button.hidden)).toBe(true);
+
+      const retryCtx = createResultsContext(
+        vi.fn(async () => htmlResponse(html)),
+      );
+      beforeResultsRequest(retryCtx);
+      const retryResponse = await retryCtx.fetch!("/NAICS/fragment", {
+        method: "GET",
+      });
+      results().innerHTML = await retryResponse.text();
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(exportedCodes()).toEqual(["1010", "2020", "3030"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("skips pre-swap key fetches for non-Pro users and non-OK responses", async () => {
     const { html } = await buildLockedFragment();
     const fetchMock = vi.fn(async () => keyResponse("unused"));
