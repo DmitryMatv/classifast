@@ -168,6 +168,14 @@ function keyResponse(key: string): Response {
   });
 }
 
+function pendingKeyResponse(signal?: AbortSignal | null): Promise<Response> {
+  return new Promise<Response>((_resolve, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason), {
+      once: true,
+    });
+  });
+}
+
 describe("sealed Pro results", () => {
   const errors: string[] = [];
   const onError = (event: ErrorEvent) => {
@@ -424,13 +432,7 @@ describe("sealed Pro results", () => {
       const fetchMock = vi.fn(
         (_input: RequestInfo | URL, init?: RequestInit) => {
           keySignal = init?.signal;
-          return new Promise<Response>((_resolve, reject) => {
-            init?.signal?.addEventListener(
-              "abort",
-              () => reject(init.signal?.reason),
-              { once: true },
-            );
-          });
+          return pendingKeyResponse(init?.signal);
         },
       );
       vi.stubGlobal("fetch", fetchMock);
@@ -475,52 +477,6 @@ describe("sealed Pro results", () => {
       }),
     ).rejects.toBe("timeout");
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("keeps a shared key request alive when one waiter aborts", async () => {
-    signIn("pro");
-    await import("./classifier");
-    const { key, html } = await buildLockedFragment();
-    let keySignal: AbortSignal | null | undefined;
-    let releaseKey: (response: Response) => void = () => {};
-    const fetchMock = vi.fn(
-      (_input: RequestInfo | URL, init?: RequestInit) => {
-        keySignal = init?.signal;
-        return new Promise<Response>((resolve, reject) => {
-          releaseKey = resolve;
-          init?.signal?.addEventListener(
-            "abort",
-            () => reject(init.signal?.reason),
-            { once: true },
-          );
-        });
-      },
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    results().innerHTML = html;
-    swapResults();
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-
-    const ctx = createResultsContext(vi.fn(async () => htmlResponse(html)));
-    const controller = new AbortController();
-    beforeResultsRequest(ctx);
-    const pending = ctx.fetch!("/NAICS/fragment", {
-      method: "GET",
-      signal: controller.signal,
-    });
-    await Promise.resolve();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    controller.abort();
-    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
-    expect(keySignal?.aborted).toBe(false);
-
-    releaseKey(keyResponse(key));
-    await vi.waitFor(() =>
-      expect(exportedCodes()).toEqual(["1010", "2020", "3030"]),
-    );
-    expect(console.warn).not.toHaveBeenCalled();
   });
 
   it("retries the same cached key cleanly after cancelling a stalled key request", async () => {
@@ -568,7 +524,7 @@ describe("sealed Pro results", () => {
     expect(lockCards()).toEqual([]);
   });
 
-  it("falls back to locked HTML and clears the key entry when the key request times out", async () => {
+  it("falls back to locked HTML when the key request times out and allows a later retry", async () => {
     vi.useFakeTimers();
     try {
       signIn("pro");
@@ -579,13 +535,7 @@ describe("sealed Pro results", () => {
         (_input: RequestInfo | URL, init?: RequestInit) => {
           if (fetchMock.mock.calls.length === 1) {
             firstSignal = init?.signal;
-            return new Promise<Response>((_resolve, reject) => {
-              init?.signal?.addEventListener(
-                "abort",
-                () => reject(init.signal?.reason),
-                { once: true },
-              );
-            });
+            return pendingKeyResponse(init?.signal);
           }
           return Promise.resolve(keyResponse(key));
         },
@@ -618,6 +568,33 @@ describe("sealed Pro results", () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(exportedCodes()).toEqual(["1010", "2020", "3030"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back to locked HTML at 5 seconds when token refresh stalls", async () => {
+    vi.useFakeTimers();
+    try {
+      signIn("pro");
+      window.Clerk!.session = {
+        getToken: vi.fn(() => new Promise<string | null>(() => {})),
+      };
+      await import("./classifier");
+      const { html } = await buildLockedFragment();
+      const fetchMock = vi.fn(async () => keyResponse("unused"));
+      vi.stubGlobal("fetch", fetchMock);
+
+      const ctx = createResultsContext(vi.fn(async () => htmlResponse(html)));
+      beforeResultsRequest(ctx);
+      const pending = ctx.fetch!("/NAICS/fragment", { method: "GET" });
+      await vi.advanceTimersByTimeAsync(5000);
+      const response = await pending;
+      results().innerHTML = await response.text();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(lockCards()).toHaveLength(2);
+      expect(unlockButtons().every((button) => !button.hidden)).toBe(true);
     } finally {
       vi.useRealTimers();
     }
