@@ -15,6 +15,7 @@ from app.classifier_page_delivery import (
     maybe_seed_classifier_page_results,
     slugify,
 )
+from app.dependencies import asset_module_preloads, asset_url
 from app.usage_tracker import QuotaUnavailableError, UsageStatus
 from tests.helpers import build_classification_service, build_web_test_app
 
@@ -1097,11 +1098,20 @@ class BaseClassifierPageSSRTests(unittest.IsolatedAsyncioTestCase):
             '        document.documentElement.classList.add("js-score-animations");\n'
             "    </script>"
         )
-        self.assertIn("/js/classifier.js", response.text)
+        classifier_script_url = asset_url("/js/classifier.js")
+        self.assertIn(classifier_script_url, response.text)
         self.assertLess(
             response.text.index(animation_bootstrap),
-            response.text.index("/js/classifier.js"),
+            response.text.index(classifier_script_url),
         )
+        preload_urls = asset_module_preloads(
+            "/js/common.js", "/js/paywall.js", "/js/classifier.js"
+        )
+        self.assertGreater(len(preload_urls), 0)
+        for preload_url in preload_urls:
+            self.assertIn(
+                f'<link rel="modulepreload" href="{preload_url}">', response.text
+            )
 
     @patch("app.classification_service.perform_classification")
     async def test_classifier_page_versions_htmx_script(

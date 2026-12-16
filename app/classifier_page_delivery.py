@@ -567,6 +567,7 @@ def build_classifier_page_context(
         },
         "default_example_prefill": default_example_prefill,
         "trigger_search_on_load": trigger_search_on_load,
+        "auth_gated": not RESULT_LOCK_ENABLED,
         "results_loaded": results_loaded,
         "default_top_k": default_top_k,
         "first_version": first_version,

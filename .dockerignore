@@ -5,6 +5,7 @@
 
 # Node.js packages and dependencies
 node_modules/
+app/static/dist/
 app/static/js/
 app/static/css/
 

@@ -354,6 +354,26 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
         )
         self.rate_limited.assert_not_awaited()
 
+    async def test_classifier_page_disables_auth_gate_when_result_lock_is_enabled(
+        self,
+    ) -> None:
+        response = await self._get_page("/UNSPSC/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-auth-gated="false"', response.text)
+        self.assertNotIn('data-auth-gated="true"', response.text)
+
+    async def test_classifier_page_keeps_auth_gate_when_result_lock_is_disabled(
+        self,
+    ) -> None:
+        _enable_lock(False)
+
+        response = await self._get_page("/UNSPSC/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data-auth-gated="true"', response.text)
+        self.assertNotIn('data-auth-gated="false"', response.text)
+
 
 class ResultKeyEndpointTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:

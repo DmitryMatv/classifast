@@ -114,6 +114,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://clerk.classifast.com" crossorigin>
     <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    {% for preload_url in asset_module_preloads('/js/common.js', '/js/paywall.js', '/js/classifier.js') %}
+    <link rel="modulepreload" href="{{ preload_url }}">
+    {% endfor %}
     <link rel="preload" as="style"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
     <link
@@ -1074,6 +1077,7 @@
                 data-initial-query-present="{% if url_params.search %}true{% else %}false{% endif %}"
                 data-default-example-prefill="{% if default_example_prefill %}true{% else %}false{% endif %}"
                 data-autoload-enabled="{% if trigger_search_on_load and versions %}true{% else %}false{% endif %}"
+                data-auth-gated="{% if auth_gated %}true{% else %}false{% endif %}"
                 data-default-top-k="{{ default_top_k }}" data-default-version="{{ first_version }}">
 
                 {% if versions %}
