@@ -8,6 +8,7 @@ import {
 const BASE_SCORE_BAR_DELAY_MS = 0;
 const SCORE_BAR_STAGGER_MS = 100;
 const MAX_SCORE_BAR_STAGGER_MS = 1000;
+const CHECKOUT_RECOVERY_STORAGE_KEY = "classifast:checkout-recovery";
 
 type DescriptionToggleElements = {
   toggleButton: HTMLButtonElement;
@@ -33,9 +34,11 @@ class ClassifierPage {
   private autoloadRequestInFlight = false;
   private suppressNextHistoryUpdate = false;
   private pendingAuthReadySubmission = false;
+  private retryRateLimitedOnAuthReady = false;
   private activeQuery: string | null = null;
   private defaultExampleQuery: string | null = null;
   private readonly activeResultsRequests = new Set<HtmxRequestContext>();
+  private readonly unauthenticatedRequests = new WeakSet<HtmxRequestContext>();
   private readonly unsealAttemptedRequests = new WeakSet<HtmxRequestContext>();
   private readonly lifecycle = new AbortController();
   private readonly timers = new Set<number>();
@@ -54,6 +57,7 @@ class ClassifierPage {
         this.activeResultsRequests.clear();
         this.setResultsBusy(false);
         this.pendingAuthReadySubmission = false;
+        this.retryRateLimitedOnAuthReady = false;
         this.autoloadStatus = "cancelled";
       },
       { once: true },
@@ -125,6 +129,31 @@ class ClassifierPage {
 
   private getClassifierForm(): HTMLFormElement | null {
     return this.form.isConnected ? this.form : null;
+  }
+
+  private hasPendingCheckoutRecovery(): boolean {
+    if (
+      new URLSearchParams(window.location.search).get("checkout") ===
+        "success" ||
+      Boolean(window.__checkoutReturnUrl)
+    ) {
+      return true;
+    }
+
+    try {
+      return (
+        window.sessionStorage.getItem(CHECKOUT_RECOVERY_STORAGE_KEY) !== null
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  private isRequestAuthGated(): boolean {
+    return (
+      this.getClassifierForm()?.dataset["authGated"] !== "false" ||
+      this.hasPendingCheckoutRecovery()
+    );
   }
 
   private getAutoloadConfig(): {
@@ -333,7 +362,7 @@ class ClassifierPage {
 
     this.autoloadStatus = "pending";
 
-    if (window.__authReady) {
+    if (window.__authReady || !this.isRequestAuthGated()) {
       scheduleInitialResultsLoad();
       return;
     }
@@ -363,7 +392,7 @@ class ClassifierPage {
     form.addEventListener(
       "submit",
       (event) => {
-        if (window.__authReady) {
+        if (window.__authReady || !this.isRequestAuthGated()) {
           return;
         }
 
@@ -559,7 +588,18 @@ class ClassifierPage {
     this.unsealResults();
     document.body.addEventListener(
       "htmx:authReady",
-      () => this.unsealResults(),
+      () => {
+        this.unsealResults();
+        if (this.retryRateLimitedOnAuthReady) {
+          this.retryRateLimitedOnAuthReady = false;
+          if (isProUser()) {
+            const form = this.getClassifierForm();
+            if (form) {
+              window.htmx?.trigger(form, "submit");
+            }
+          }
+        }
+      },
       { signal: this.lifecycle.signal },
     );
   }
@@ -666,6 +706,7 @@ class ClassifierPage {
     productDescriptionArea.addEventListener(
       "input",
       () => {
+        this.retryRateLimitedOnAuthReady = false;
         if (this.autoloadStatus === "pending") {
           this.cancelInitialResultsAutoload();
         }
@@ -763,6 +804,10 @@ class ClassifierPage {
         const htmxEvent = evt as HtmxBeforeRequestEvent;
         const ctx = htmxEvent.detail.ctx;
         if (this.isResultsTarget(ctx.target)) {
+          this.retryRateLimitedOnAuthReady = false;
+          if (!window.__authReady) {
+            this.unauthenticatedRequests.add(ctx);
+          }
           if (!this.isAutoloadRequest(ctx.sourceElement)) {
             this.cancelInitialResultsAutoload();
           }
@@ -831,6 +876,23 @@ class ClassifierPage {
         this.hideLoadingIndicator();
         if (this.isAutoloadRequest(ctx.sourceElement)) {
           this.completeInitialResultsAutoload();
+        }
+
+        if (status === 429 && this.unauthenticatedRequests.has(ctx)) {
+          if (window.__authReady) {
+            if (isProUser()) {
+              ctx.swap = "none";
+              this.schedule(() => {
+                const form = this.getClassifierForm();
+                if (form) {
+                  window.htmx?.trigger(form, "submit");
+                }
+              }, 0);
+              return;
+            }
+          } else {
+            this.retryRateLimitedOnAuthReady = true;
+          }
         }
 
         if (status === 429 || status === 503 || this.hasHtmlErrorBody(ctx)) {

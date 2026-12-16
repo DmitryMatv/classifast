@@ -1812,6 +1812,268 @@ describe("classifier.ts", () => {
     expect(resultsContainer.hasAttribute("aria-busy")).toBe(false);
   });
 
+  describe("result-lock unblocked requests and rate-limit recovery", () => {
+    let initialUrl = "";
+
+    beforeEach(() => {
+      initialUrl = window.location.href;
+      vi.doMock("./common", () => ({
+        ShareLink: { copyShareableLink: vi.fn() },
+      }));
+    });
+
+    afterEach(() => {
+      window.history.replaceState({}, "", initialUrl);
+      delete window.__checkoutReturnUrl;
+      try {
+        window.sessionStorage.removeItem("classifast:checkout-recovery");
+      } catch {}
+    });
+
+    it("autoloads immediately on timer tick when data-auth-gated is false and auth is not ready", async () => {
+      window.__authReady = false;
+      const form = getClassifierForm();
+      form.dataset["autoloadEnabled"] = "true";
+      form.dataset["initialQueryPresent"] = "true";
+      form.dataset["authGated"] = "false";
+
+      await import("./classifier");
+      vi.advanceTimersByTime(0);
+
+      expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
+        form,
+        "submit",
+      );
+    });
+
+    it("does not prevent manual form submission when data-auth-gated is false and auth is not ready", async () => {
+      window.__authReady = false;
+      const form = getClassifierForm();
+      form.dataset["authGated"] = "false";
+
+      await import("./classifier");
+      const submitEvent = new Event("submit", {
+        bubbles: true,
+        cancelable: true,
+      });
+      form.dispatchEvent(submitEvent);
+
+      expect(submitEvent.defaultPrevented).toBe(false);
+      expect(window.htmx?.trigger).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      {
+        label: "?checkout=success query param",
+        setup: () => {
+          window.history.replaceState({}, "", "/NAICS/?checkout=success");
+        },
+      },
+      {
+        label: "window.__checkoutReturnUrl",
+        setup: () => {
+          window.__checkoutReturnUrl = "http://localhost:3000/NAICS/?checkout=success";
+        },
+      },
+      {
+        label: "sessionStorage checkout-recovery entry",
+        setup: () => {
+          window.sessionStorage.setItem(
+            "classifast:checkout-recovery",
+            '{"startedAt":1}',
+          );
+        },
+      },
+    ])(
+      "still waits for htmx:authReady during checkout recovery ($label)",
+      async ({ setup }) => {
+        window.__authReady = false;
+        setup();
+        const form = getClassifierForm();
+        form.dataset["autoloadEnabled"] = "true";
+        form.dataset["initialQueryPresent"] = "true";
+        form.dataset["authGated"] = "false";
+
+        await import("./classifier");
+        vi.advanceTimersByTime(0);
+
+        expect(window.htmx?.trigger).not.toHaveBeenCalled();
+
+        window.__authReady = true;
+        document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+        vi.advanceTimersByTime(0);
+
+        expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
+          form,
+          "submit",
+        );
+      },
+    );
+
+    it("retries a 429 early unauthenticated request once for Pro users when htmx:authReady arrives later", async () => {
+      window.__authReady = false;
+      const form = getClassifierForm();
+      form.dataset["authGated"] = "false";
+      const resultsContainer = document.getElementById(
+        "results-container",
+      ) as HTMLElement;
+
+      await import("./classifier");
+
+      const ctx = {
+        sourceElement: form,
+        target: resultsContainer,
+        response: { status: 429, headers: new Headers() },
+        text: "<div>Too many lookups</div>",
+      };
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:before:request", {
+          detail: { ctx },
+        } as CustomEventInit),
+      );
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:response:error", {
+          detail: { ctx },
+        } as CustomEventInit),
+      );
+
+      expect(window.htmx?.trigger).not.toHaveBeenCalled();
+
+      if (!window.Clerk) throw new Error("Missing Clerk");
+      window.Clerk.user = { id: "user_pro", publicMetadata: { tier: "pro" } };
+      window.__authReady = true;
+      document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+      document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+
+      expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
+        form,
+        "submit",
+      );
+    });
+
+    it("retries a 429 early unauthenticated request immediately for Pro users when htmx:authReady arrived before the 429", async () => {
+      window.__authReady = false;
+      const form = getClassifierForm();
+      form.dataset["authGated"] = "false";
+      const resultsContainer = document.getElementById(
+        "results-container",
+      ) as HTMLElement;
+
+      await import("./classifier");
+
+      const ctx: {
+        sourceElement: HTMLFormElement;
+        target: HTMLElement;
+        response: { status: number; headers: Headers };
+        text: string;
+        swap?: string;
+      } = {
+        sourceElement: form,
+        target: resultsContainer,
+        response: { status: 429, headers: new Headers() },
+        text: "<div>Too many lookups</div>",
+      };
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:before:request", {
+          detail: { ctx },
+        } as CustomEventInit),
+      );
+
+      if (!window.Clerk) throw new Error("Missing Clerk");
+      window.Clerk.user = { id: "user_pro", publicMetadata: { tier: "pro" } };
+      window.__authReady = true;
+      document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+      expect(window.htmx?.trigger).not.toHaveBeenCalled();
+
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:response:error", {
+          detail: { ctx },
+        } as CustomEventInit),
+      );
+      expect(ctx.swap).toBe("none");
+      vi.advanceTimersByTime(0);
+
+      expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
+        form,
+        "submit",
+      );
+    });
+
+    it("does not retry a 429 early unauthenticated request for anonymous users", async () => {
+      window.__authReady = false;
+      const form = getClassifierForm();
+      form.dataset["authGated"] = "false";
+      const resultsContainer = document.getElementById(
+        "results-container",
+      ) as HTMLElement;
+
+      await import("./classifier");
+
+      const ctx = {
+        sourceElement: form,
+        target: resultsContainer,
+        response: { status: 429, headers: new Headers() },
+        text: "<div>Too many lookups</div>",
+      };
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:before:request", {
+          detail: { ctx },
+        } as CustomEventInit),
+      );
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:response:error", {
+          detail: { ctx },
+        } as CustomEventInit),
+      );
+
+      window.__authReady = true;
+      document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+
+      expect(window.htmx?.trigger).not.toHaveBeenCalled();
+    });
+
+    it("cancels a pending 429 auth-ready retry when the user edits the textarea", async () => {
+      window.__authReady = false;
+      const form = getClassifierForm();
+      form.dataset["authGated"] = "false";
+      const resultsContainer = document.getElementById(
+        "results-container",
+      ) as HTMLElement;
+      const textarea = document.getElementById(
+        "product_description_area",
+      ) as HTMLTextAreaElement;
+
+      await import("./classifier");
+
+      const ctx = {
+        sourceElement: form,
+        target: resultsContainer,
+        response: { status: 429, headers: new Headers() },
+        text: "<div>Too many lookups</div>",
+      };
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:before:request", {
+          detail: { ctx },
+        } as CustomEventInit),
+      );
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:response:error", {
+          detail: { ctx },
+        } as CustomEventInit),
+      );
+
+      textarea.value = "new product description";
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+
+      if (!window.Clerk) throw new Error("Missing Clerk");
+      window.Clerk.user = { id: "user_pro", publicMetadata: { tier: "pro" } };
+      window.__authReady = true;
+      document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+
+      expect(window.htmx?.trigger).not.toHaveBeenCalled();
+    });
+  });
+
   describe("version preference persistence", () => {
     let initialUrl = "";
 
