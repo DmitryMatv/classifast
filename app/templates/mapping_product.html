@@ -31,9 +31,17 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap"
-        rel="stylesheet">
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap"
+            rel="stylesheet">
+    </noscript>
 
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
@@ -110,7 +118,6 @@
     }
     </script>
 
-    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
     <script type="module" src="{{ asset_url('/js/common.js') }}"></script>
     <script type="module" src="{{ asset_url('/js/storefront.js') }}"></script>
 
@@ -513,7 +520,7 @@
     </header>
 
     <main class="grow container mx-auto max-w-6xl px-4 py-8 md:py-10">
-        <nav class="mb-6 text-sm text-slate-500" aria-label="Breadcrumb">
+        <nav class="mb-6 text-sm text-slate-600" aria-label="Breadcrumb">
             <ol class="flex items-center gap-2 flex-wrap">
                 <li><a href="{{ url_for('read_root') }}" class="hover:text-sky-700 transition-colors">Home</a></li>
                 <li>/</li>

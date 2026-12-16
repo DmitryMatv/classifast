@@ -113,9 +113,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://clerk.classifast.com" crossorigin>
+    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-        rel="stylesheet">
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+            rel="stylesheet">
+    </noscript>
 
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
@@ -458,9 +466,7 @@
     }
     </script>
 
-    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
-
-    <script src="{{ asset_url('/htmx.min.js') }}"></script>
+    <script defer src="{{ asset_url('/htmx.min.js') }}"></script>
     <script type="module" src="{{ asset_url('/js/common.js') }}"></script>
 
     <style>
@@ -833,11 +839,11 @@
     <main class="grow container mx-auto p-3 max-w-5xl mb-4">
         <!-- Breadcrumb Navigation -->
         <nav class="mb-4" aria-label="Breadcrumb">
-            <ol class="flex items-center text-gray-500">
+            <ol class="flex items-center text-gray-600">
                 <li><a href="{{ url_for('read_root') }}"
                         class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
                 <li class="flex items-center">
-                    <span class="mx-2 text-gray-500">/</span>
+                    <span class="mx-2 text-gray-600" aria-hidden="true">/</span>
                     <span class="text-gray-800">{{ title }}</span>
                 </li>
             </ol>
@@ -850,52 +856,59 @@
                 {% if classifier_type == 'NACE' %}
                 <img src="{{ url_for('static', path='images/Eurostat_Newlogo.png') }}"
                     alt="NACE classification standard logo" data-classifier-logo="true"
-                    class="hidden lg:block pointer-events-none absolute right-8 top-2 h-28 w-auto" fetchpriority="high">
+                    class="hidden lg:block pointer-events-none absolute right-8 top-2 h-28 w-auto" loading="lazy"
+                    decoding="async">
                 {% elif classifier_type == 'CN' %}
                 <img src="{{ url_for('static', path='images/logo_en_brand.png') }}"
                     alt="CN classification standard logo" data-classifier-logo="true"
-                    class="hidden lg:block pointer-events-none absolute right-8 top-2 w-auto" fetchpriority="high">
+                    class="hidden lg:block pointer-events-none absolute right-8 top-2 w-auto" loading="lazy"
+                    decoding="async">
                 {% elif classifier_type == 'HS' %}
                 <img src="{{ url_for('static', path='images/cl09nx0ml001578c25z5411if.png') }}"
                     alt="HS classification standard logo" data-classifier-logo="true"
-                    class="hidden lg:block pointer-events-none absolute right-8 top-0 h-24 w-auto" fetchpriority="high">
+                    class="hidden lg:block pointer-events-none absolute right-8 top-0 h-24 w-auto" loading="lazy"
+                    decoding="async">
                 {% elif classifier_type == 'NAICS' %}
                 <img src="{{ url_for('static', path='images/naics-logo.png') }}"
                     alt="NAICS classification standard logo" data-classifier-logo="true"
                     class="hidden lg:block pointer-events-none absolute right-8 -top-4 h-32 w-auto"
-                    fetchpriority="high">
+                    loading="lazy" decoding="async">
                 {% elif classifier_type == 'UNSPSC' %}
                 <img src="{{ url_for('static', path='images/unspsc-logo.gif') }}"
                     alt="UNSPSC classification standard logo" data-classifier-logo="true"
-                    class="hidden lg:block pointer-events-none absolute right-8 top-1 h-24 w-auto" fetchpriority="high">
+                    class="hidden lg:block pointer-events-none absolute right-8 top-1 h-24 w-auto" loading="lazy"
+                    decoding="async">
                 {% elif classifier_type == 'GPC' %}
                 <img src="{{ url_for('static', path='images/GS1.png') }}" alt="GS1 GPC classification standard logo"
                     data-classifier-logo="true"
-                    class="hidden lg:block pointer-events-none absolute right-8 top-1 h-24 w-auto" fetchpriority="high">
+                    class="hidden lg:block pointer-events-none absolute right-8 top-1 h-24 w-auto" loading="lazy"
+                    decoding="async">
                 {% elif classifier_type == 'ETIM' %}
                 <img src="{{ url_for('static', path='images/ETIM-International_logo.svg') }}"
                     alt="ETIM International classification standard logo" data-classifier-logo="true"
-                    class="hidden lg:block pointer-events-none absolute right-8 top-4 h-20 w-auto" fetchpriority="high">
+                    class="hidden lg:block pointer-events-none absolute right-8 top-4 h-20 w-auto" loading="lazy"
+                    decoding="async">
                 {% elif classifier_type == 'HTS' %}
                 <img src="{{ url_for('static', path='images/hts-logo.jpg') }}" alt="HTS classification standard logo"
                     data-classifier-logo="true"
-                    class="hidden lg:block pointer-events-none absolute right-8 top-0 h-24 w-auto" fetchpriority="high">
+                    class="hidden lg:block pointer-events-none absolute right-8 top-0 h-24 w-auto" loading="lazy"
+                    decoding="async">
                 {% elif classifier_type == 'NIC' %}
                 <div data-classifier-logo="true"
                     class="hidden lg:flex items-center gap-3 pointer-events-none absolute right-8 top-0">
                     <img src="{{ url_for('static', path='images/cats-150.jpg') }}"
                         alt="Ministry of Statistics and Programme Implementation, Government of India logo"
-                        class="h-28 w-auto" fetchpriority="high">
+                        class="h-28 w-auto" loading="lazy" decoding="async">
                     <span aria-hidden="true" class="h-16 w-px bg-gray-200"></span>
                     <img src="{{ url_for('static', path='images/image001A5QD.png') }}"
-                        alt="MoSPI Data for Development logo" class="h-28 w-auto" fetchpriority="high">
+                        alt="MoSPI Data for Development logo" class="h-28 w-auto" loading="lazy" decoding="async">
                 </div>
                 {% endif %}
             </div>
 
             <button id="description-toggle" type="button" aria-expanded="false"
                 class="cursor-pointer bg-transparent text-sky-700 hover:text-sky-800 rounded-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 hover:underline decoration-sky-700 underline-offset-2"
-                aria-controls="description-content" aria-label="Learn more about {{ classifier_label }} button"
+                aria-controls="description-content"
                 data-classifier-type="{{ classifier_label }}">
                 Learn more
             </button>
@@ -1088,7 +1101,7 @@
                                 aria-label="Find {{ classifier_label }} code for product description"
                                 class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-medium px-10 py-2 rounded text-base transition-all duration-150 ease-in-out transform focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2">
                                 <span class="hidden md:inline">Find {{ classifier_label }} code</span>
-                                <span class="md:hidden">🔍︎</span>
+                                <span class="md:hidden" aria-hidden="true">🔍︎</span>
                             </button>
                             <select name="top_k" id="show_top_k_categories" aria-label="Number of results to show"
                                 class="border border-gray-400 rounded text-left px-1 py-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
