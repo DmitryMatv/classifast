@@ -4,8 +4,9 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [tailwindcss()],
   build: {
-    outDir: "app/static",
-    emptyOutDir: false,
+    outDir: "app/static/dist",
+    emptyOutDir: true,
+    manifest: true,
     sourcemap: false,
     target: "es2022",
     rollupOptions: {
@@ -17,12 +18,12 @@ export default defineConfig({
         styles: "app/assets/css/input.css",
       },
       output: {
-        entryFileNames: "js/[name].js",
-        chunkFileNames: "js/[name].js",
+        entryFileNames: "js/[name]-[hash].js",
+        chunkFileNames: "js/[name]-[hash].js",
         assetFileNames: (assetInfo) =>
           assetInfo.names?.some((name) => name.endsWith(".css"))
-            ? "css/styles.css"
-            : "assets/[name][extname]",
+            ? "css/styles-[hash].css"
+            : "assets/[name]-[hash][extname]",
       },
     },
   },

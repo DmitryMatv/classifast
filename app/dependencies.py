@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -170,12 +171,49 @@ templates.env.filters["group_original_id_tokens"] = group_original_id_tokens
 templates.env.filters["format_definition"] = format_definition
 templates.env.filters["format_comparisons"] = format_comparisons
 
-# Content-hash versioning for static assets. Appending ?v=<hash> to built
-# js/css URLs keeps Cloudflare's cache key per deploy, so freshly deployed
-# bundles are fetched instead of serving stale code against new HTML.
+# Content-hash versioning for static assets. Vite entry points resolve through
+# app/static/dist/.vite/manifest.json so HTML tags and internal ES module
+# imports share the same content-hashed URL. Non-Vite static files fall back to
+# ?v=<hash> query parameters so Cloudflare caches per deploy.
 _STATIC_DIR = APP_DIR / "static"
+_DIST_DIR = _STATIC_DIR / "dist"
+_VITE_MANIFEST_PATH = _DIST_DIR / ".vite" / "manifest.json"
+_VITE_ENTRY_POINTS: dict[str, str] = {
+    "/js/common.js": "app/assets/ts/common.ts",
+    "/js/classifier.js": "app/assets/ts/classifier.ts",
+    "/js/paywall.js": "app/assets/ts/paywall.ts",
+    "/js/storefront.js": "app/assets/ts/storefront.ts",
+    "/css/styles.css": "app/assets/css/input.css",
+}
 _ASSET_VERSION_LENGTH = 10
 _asset_version_cache: dict[str, str] = {}
+_vite_manifest_cache: dict[str, dict[str, Any]] | None = None
+
+
+def clear_asset_caches() -> None:
+    """Clear cached Vite manifest data and static asset content hashes."""
+    global _vite_manifest_cache
+    _asset_version_cache.clear()
+    _vite_manifest_cache = None
+
+
+def _load_vite_manifest() -> dict[str, dict[str, Any]]:
+    global _vite_manifest_cache
+    if _vite_manifest_cache is not None:
+        return _vite_manifest_cache
+    try:
+        raw = json.loads(_VITE_MANIFEST_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    manifest = {
+        key: value
+        for key, value in raw.items()
+        if isinstance(key, str) and isinstance(value, dict)
+    }
+    _vite_manifest_cache = manifest
+    return manifest
 
 
 def _asset_content_version(path: str) -> str | None:
@@ -188,11 +226,21 @@ def _asset_content_version(path: str) -> str | None:
 
 
 def asset_url(path: str) -> str:
-    """Static URL with a content-hash version query for cache busting.
+    """Resolve a static asset URL with content-hash cache busting.
 
-    Missing files fall back to the unversioned URL so pages still render
-    before the first frontend build (e.g. in development).
+    Vite entry points resolve to content-hashed bundles under /static/dist/
+    via Vite's manifest so HTML tags and internal ES module imports share the
+    same URL. Other static files use ?v=<hash>, and missing files fall back to
+    the unversioned URL so pages still render before the first frontend build.
     """
+    manifest_key = _VITE_ENTRY_POINTS.get(path)
+    if manifest_key is not None:
+        entry = _load_vite_manifest().get(manifest_key)
+        if isinstance(entry, dict):
+            built_file = entry.get("file")
+            if isinstance(built_file, str) and built_file:
+                return f"/static/dist/{built_file.lstrip('/')}"
+
     version = _asset_version_cache.get(path)
     if version is None:
         version = _asset_content_version(path) or ""
@@ -202,8 +250,49 @@ def asset_url(path: str) -> str:
     return f"/static{path}{suffix}"
 
 
+def asset_module_preloads(*paths: str) -> list[str]:
+    """Return deduplicated /static/dist/... URLs for chunks imported by Vite entries."""
+    manifest = _load_vite_manifest()
+    if not manifest:
+        return []
+
+    entry_keys = [
+        _VITE_ENTRY_POINTS[path] for path in paths if path in _VITE_ENTRY_POINTS
+    ]
+    direct_entry_keys = set(entry_keys)
+    visited: set[str] = set()
+    seen_urls: set[str] = set()
+    preloads: list[str] = []
+
+    def visit(key: str) -> None:
+        if key in visited:
+            return
+        visited.add(key)
+        entry = manifest.get(key)
+        if not isinstance(entry, dict):
+            return
+        if key not in direct_entry_keys:
+            built_file = entry.get("file")
+            if isinstance(built_file, str) and built_file:
+                url = f"/static/dist/{built_file.lstrip('/')}"
+                if url not in seen_urls:
+                    seen_urls.add(url)
+                    preloads.append(url)
+        imports = entry.get("imports")
+        if isinstance(imports, list):
+            for imported_key in imports:
+                if isinstance(imported_key, str):
+                    visit(imported_key)
+
+    for key in entry_keys:
+        visit(key)
+
+    return preloads
+
+
 env_globals: dict[str, Any] = templates.env.globals
 env_globals["asset_url"] = asset_url
+env_globals["asset_module_preloads"] = asset_module_preloads
 env_globals["build_code_detail_url"] = build_code_detail_url
 env_globals["is_hierarchy_path_definition"] = is_hierarchy_path_definition
 
