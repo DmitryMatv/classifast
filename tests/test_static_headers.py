@@ -145,6 +145,23 @@ async def test_mounted_static_changed_file_returns_new_etag(
     assert revalidated.headers["ETag"] == changed.headers["ETag"]
 
 
+@pytest.mark.anyio
+async def test_indexnow_key_served_at_root() -> None:
+    key = "1ea2bae9f7fe1f64498f8e105fcd677e"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        response = await client.get(f"/{key}.txt", headers={"Accept-Encoding": "gzip"})
+
+    assert response.status_code == 200
+    assert response.text.strip() == key
+    assert response.headers["Content-Type"].startswith("text/plain")
+    assert "Content-Encoding" not in response.headers
+    for name, value in build_cache_headers(STATIC_TEXT).items():
+        assert response.headers[name] == value
+    assert response.headers["Cache-Tag"] == "static-files"
+
+
 class StaticHeaderTests(unittest.TestCase):
     def test_js_assets_use_static_code_profile(self) -> None:
         response_headers = build_cache_headers(get_static_cache_profile("htmx.min.js"))

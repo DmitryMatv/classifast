@@ -619,6 +619,17 @@ async def sitemap_xml():
     return static_file_response("sitemap.xml", cache_profile=STATIC_TEXT)
 
 
+@app.get(
+    "/1ea2bae9f7fe1f64498f8e105fcd677e.txt",
+    response_class=FileResponse,
+    include_in_schema=False,
+)
+async def indexnow_key():
+    return static_file_response(
+        "1ea2bae9f7fe1f64498f8e105fcd677e.txt", cache_profile=STATIC_TEXT
+    )
+
+
 # Healthcheck
 @app.get("/health")
 async def health_check(request: Request):
