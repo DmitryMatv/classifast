@@ -191,7 +191,6 @@ _vite_manifest_cache: dict[str, dict[str, Any]] | None = None
 
 
 def clear_asset_caches() -> None:
-    """Clear cached Vite manifest data and static asset content hashes."""
     global _vite_manifest_cache
     _asset_version_cache.clear()
     _vite_manifest_cache = None
@@ -226,13 +225,6 @@ def _asset_content_version(path: str) -> str | None:
 
 
 def asset_url(path: str) -> str:
-    """Resolve a static asset URL with content-hash cache busting.
-
-    Vite entry points resolve to content-hashed bundles under /static/dist/
-    via Vite's manifest so HTML tags and internal ES module imports share the
-    same URL. Other static files use ?v=<hash>, and missing files fall back to
-    the unversioned URL so pages still render before the first frontend build.
-    """
     manifest_key = _VITE_ENTRY_POINTS.get(path)
     if manifest_key is not None:
         entry = _load_vite_manifest().get(manifest_key)
@@ -251,7 +243,6 @@ def asset_url(path: str) -> str:
 
 
 def asset_module_preloads(*paths: str) -> list[str]:
-    """Return deduplicated /static/dist/... URLs for chunks imported by Vite entries."""
     manifest = _load_vite_manifest()
     if not manifest:
         return []
