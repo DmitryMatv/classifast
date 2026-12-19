@@ -484,15 +484,13 @@ describe("sealed Pro results", () => {
     await import("./classifier");
     const { key, html } = await buildLockedFragment();
     let firstSignal: AbortSignal | null | undefined;
-    const fetchMock = vi.fn(
-      (_input: RequestInfo | URL, init?: RequestInit) => {
-        if (fetchMock.mock.calls.length === 1) {
-          firstSignal = init?.signal;
-          return new Promise<Response>(() => {});
-        }
-        return Promise.resolve(keyResponse(key));
-      },
-    );
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      if (fetchMock.mock.calls.length === 1) {
+        firstSignal = init?.signal;
+        return new Promise<Response>(() => {});
+      }
+      return Promise.resolve(keyResponse(key));
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const firstCtx = createResultsContext(
@@ -638,7 +636,10 @@ describe("sealed Pro results", () => {
     };
 
     const { key } = await renderLockedResults();
-    vi.stubGlobal("fetch", vi.fn(async () => keyResponse(key)));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => keyResponse(key)),
+    );
 
     await import("./classifier");
     flushFrame();

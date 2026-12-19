@@ -871,8 +871,8 @@
                 {% elif classifier_type == 'NAICS' %}
                 <img src="{{ url_for('static', path='images/naics-logo.png') }}"
                     alt="NAICS classification standard logo" data-classifier-logo="true"
-                    class="hidden lg:block pointer-events-none absolute right-8 -top-4 h-32 w-auto"
-                    loading="lazy" decoding="async">
+                    class="hidden lg:block pointer-events-none absolute right-8 -top-4 h-32 w-auto" loading="lazy"
+                    decoding="async">
                 {% elif classifier_type == 'UNSPSC' %}
                 <img src="{{ url_for('static', path='images/unspsc-logo.gif') }}"
                     alt="UNSPSC classification standard logo" data-classifier-logo="true"
@@ -908,8 +908,7 @@
 
             <button id="description-toggle" type="button" aria-expanded="false"
                 class="cursor-pointer bg-transparent text-sky-700 hover:text-sky-800 rounded-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 hover:underline decoration-sky-700 underline-offset-2"
-                aria-controls="description-content"
-                data-classifier-type="{{ classifier_label }}">
+                aria-controls="description-content" data-classifier-type="{{ classifier_label }}">
                 Learn more
             </button>
             <!-- Description is completely hidden by default and shown when the button is pressed -->
@@ -1069,8 +1068,7 @@
             <form id="classifier-form"
                 hx-get="{{ url_for('get_classification_fragment', classifier_type=classifier_type) }}"
                 hx-target="#results-container" hx-swap="innerHTML" hx-indicator="#loading-indicator"
-                hx-sync="this:replace"
-                data-classifier-type="{{ classifier_type }}"
+                hx-sync="this:replace" data-classifier-type="{{ classifier_type }}"
                 data-initial-query-present="{% if url_params.search %}true{% else %}false{% endif %}"
                 data-default-example-prefill="{% if default_example_prefill %}true{% else %}false{% endif %}"
                 data-autoload-enabled="{% if trigger_search_on_load and versions %}true{% else %}false{% endif %}"
