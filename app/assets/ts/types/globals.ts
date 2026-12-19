@@ -7,6 +7,7 @@ declare global {
   interface Window {
     Clerk?: ClerkInstance;
     __authReady?: boolean;
+    __checkoutRecoveryActive?: boolean;
     __checkoutReturnUrl?: string;
     __commonLifecycleAbort?: AbortController;
     __commonController?: {

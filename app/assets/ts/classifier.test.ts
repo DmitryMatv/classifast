@@ -1005,6 +1005,95 @@ describe("classifier.ts", () => {
     expect(window.htmx?.trigger).toHaveBeenCalledWith(form, "submit");
   });
 
+  it("autoloads immediately without authReady when the form is not auth-gated", async () => {
+    window.__authReady = false;
+    vi.doMock("./common", () => ({
+      ShareLink: {
+        copyShareableLink: vi.fn(),
+      },
+    }));
+    const form = getClassifierForm();
+    form.dataset["autoloadEnabled"] = "true";
+    form.dataset["authGated"] = "false";
+
+    await import("./classifier");
+    vi.advanceTimersByTime(0);
+
+    expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
+      form,
+      "submit",
+    );
+  });
+
+  it("does not prevent manual submission without authReady when the form is not auth-gated", async () => {
+    window.__authReady = false;
+    const form = getClassifierForm();
+    form.dataset["authGated"] = "false";
+
+    await import("./classifier");
+    const submitEvent = new Event("submit", {
+      bubbles: true,
+      cancelable: true,
+    });
+    form.dispatchEvent(submitEvent);
+
+    expect(submitEvent.defaultPrevented).toBe(false);
+    expect(window.htmx?.trigger).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "checkout=success query param",
+      () => {
+        window.history.replaceState({}, "", "/NAICS/?checkout=success");
+      },
+    ],
+    [
+      "window.__checkoutReturnUrl",
+      () => {
+        window.__checkoutReturnUrl = "http://localhost:3000/NAICS/";
+      },
+    ],
+    [
+      "window.__checkoutRecoveryActive",
+      () => {
+        window.__checkoutRecoveryActive = true;
+      },
+    ],
+  ])(
+    "waits for authReady before autoloading during checkout recovery (%s)",
+    async (_label, configureRecovery) => {
+      window.__authReady = false;
+      vi.doMock("./common", () => ({
+        ShareLink: {
+          copyShareableLink: vi.fn(),
+        },
+      }));
+      const initialUrl = window.location.href;
+      const form = getClassifierForm();
+      form.dataset["autoloadEnabled"] = "true";
+      form.dataset["authGated"] = "false";
+      configureRecovery();
+
+      try {
+        await import("./classifier");
+        vi.advanceTimersByTime(0);
+
+        expect(window.htmx?.trigger).not.toHaveBeenCalledWith(form, "submit");
+
+        document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+        vi.advanceTimersByTime(0);
+
+        expect(window.htmx?.trigger).toHaveBeenCalledExactlyOnceWith(
+          form,
+          "submit",
+        );
+      } finally {
+        window.history.replaceState({}, "", initialUrl);
+      }
+    },
+  );
+
   it("suppresses deep-link autoload history pushes without changing the request URL", async () => {
     vi.doMock("./common", () => ({
       ShareLink: {

@@ -127,6 +127,18 @@ class ClassifierPage {
     return this.form.isConnected ? this.form : null;
   }
 
+  private isRequestAuthGated(): boolean {
+    return (
+      this.getClassifierForm()?.dataset["authGated"] !== "false" ||
+      Boolean(
+        window.__checkoutRecoveryActive ||
+          window.__checkoutReturnUrl ||
+          new URLSearchParams(window.location.search).get("checkout") ===
+            "success",
+      )
+    );
+  }
+
   private getAutoloadConfig(): {
     enabled: boolean;
     suppressUrlChange: boolean;
@@ -333,7 +345,7 @@ class ClassifierPage {
 
     this.autoloadStatus = "pending";
 
-    if (window.__authReady) {
+    if (window.__authReady || !this.isRequestAuthGated()) {
       scheduleInitialResultsLoad();
       return;
     }
@@ -363,7 +375,7 @@ class ClassifierPage {
     form.addEventListener(
       "submit",
       (event) => {
-        if (window.__authReady) {
+        if (window.__authReady || !this.isRequestAuthGated()) {
           return;
         }
 
