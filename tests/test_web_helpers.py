@@ -15,6 +15,7 @@ from app.classifier_page_delivery import (
     maybe_seed_classifier_page_results,
     slugify,
 )
+from app.dependencies import asset_url
 from app.usage_tracker import QuotaUnavailableError, UsageStatus
 from tests.helpers import build_classification_service, build_web_test_app
 
@@ -1123,6 +1124,29 @@ class BaseClassifierPageSSRTests(unittest.IsolatedAsyncioTestCase):
         script_url = urlsplit(script.group(1))
         self.assertEqual(script_url.path, "/static/htmx.min.js")
         self.assertRegex(script_url.query, r"^v=[0-9a-f]{10}$")
+
+    @patch("app.classification_service.perform_classification")
+    async def test_classifier_page_inlines_import_map_and_preloads_clerk_helpers(
+        self,
+        perform_classification_mock: Mock,
+    ) -> None:
+        perform_classification_mock.return_value = self._classification_result(
+            "43211503", "Laptop computers"
+        )
+
+        response = await self._request("/UNSPSC/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('<script type="importmap">', response.text)
+        self.assertIn('<script type="module"', response.text)
+        self.assertLess(
+            response.text.index('<script type="importmap">'),
+            response.text.index('<script type="module"'),
+        )
+        self.assertIn(
+            f'<link rel="modulepreload" href="{asset_url("/js/clerk-helpers.js")}">',
+            response.text,
+        )
 
     @patch("app.classification_service.perform_classification")
     async def test_base_page_normalizes_invalid_version_before_ssr(
