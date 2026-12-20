@@ -326,6 +326,18 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("data-sealed", response.text)
         self.assertNotIn("data-result-key-id", response.text)
 
+    async def test_base_page_sets_auth_gated_attribute_from_result_lock_flag(
+        self,
+    ) -> None:
+        enabled_response = await self._get_page("/UNSPSC/")
+        self.assertEqual(enabled_response.status_code, 200)
+        self.assertIn('data-auth-gated="false"', enabled_response.text)
+
+        _enable_lock(False)
+        disabled_response = await self._get_page("/UNSPSC/")
+        self.assertEqual(disabled_response.status_code, 200)
+        self.assertIn('data-auth-gated="true"', disabled_response.text)
+
     async def test_rate_limited_base_page_loads_the_example_in_the_browser(
         self,
     ) -> None:
@@ -338,6 +350,7 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
         self.classify.assert_not_called()
         self.assertNotIn(RANKED_NAMES[0], response.text)
         self.assertIn('data-autoload-enabled="true"', response.text)
+        self.assertIn('data-auth-gated="true"', response.text)
         self.assertEqual(response.headers["Cloudflare-CDN-Cache-Control"], "no-store")
 
     async def test_verified_crawler_base_page_skips_the_cap(self) -> None:

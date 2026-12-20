@@ -1,6 +1,10 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from app.dependencies import _asset_version_cache, asset_url
+from app.dependencies import _asset_version_cache, asset_import_map, asset_url
 
 
 class AssetUrlTests(unittest.TestCase):
@@ -27,6 +31,23 @@ class AssetUrlTests(unittest.TestCase):
         url = asset_url("/css/styles.css")
 
         self.assertIn("?v=", url)
+
+    def test_asset_import_map_maps_js_modules_to_versioned_urls(self) -> None:
+        parsed = json.loads(str(asset_import_map()))
+        imports = parsed["imports"]
+
+        self.assertEqual(imports["/static/js/common.js"], asset_url("/js/common.js"))
+        self.assertEqual(
+            imports["/static/js/clerk-helpers.js"],
+            asset_url("/js/clerk-helpers.js"),
+        )
+        self.assertIn("?v=", imports["/static/js/common.js"])
+        self.assertIn("?v=", imports["/static/js/clerk-helpers.js"])
+
+    def test_asset_import_map_returns_empty_imports_when_js_dir_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with patch("app.dependencies._STATIC_DIR", Path(tmpdir)):
+                self.assertEqual(str(asset_import_map()), '{"imports":{}}')
 
 
 if __name__ == "__main__":

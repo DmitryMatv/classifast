@@ -547,6 +547,7 @@ def build_classifier_page_context(
     default_example_prefill: bool,
     trigger_search_on_load: bool,
     results_loaded: bool,
+    ssr_state: SSRState = "not_attempted",
 ) -> dict[str, object]:
     today = datetime.now()
     return {
@@ -568,6 +569,7 @@ def build_classifier_page_context(
         "default_example_prefill": default_example_prefill,
         "trigger_search_on_load": trigger_search_on_load,
         "results_loaded": results_loaded,
+        "auth_gated": not RESULT_LOCK_ENABLED or ssr_state == "rate_limited",
         "default_top_k": default_top_k,
         "first_version": first_version,
         "canonical_url": canonical_url,

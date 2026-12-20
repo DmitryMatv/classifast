@@ -262,6 +262,7 @@ describe("paywall.ts", () => {
   it("keeps checking activation until results arrive without locked ranks", async () => {
     window.__checkoutReturnUrl = "http://localhost:3000/?checkout=success";
     await initialize();
+    expect(window.__checkoutRecoveryActive).toBe(true);
     const initial = request();
     emit("htmx:config:request", initial);
     complete(initial, 200, LOCKED_RESULTS);
@@ -277,6 +278,7 @@ describe("paywall.ts", () => {
     expect(window.htmx?.ajax).toHaveBeenCalledTimes(1);
 
     complete(retry, 200, '<p id="full-results">Every rank</p>');
+    expect(window.__checkoutRecoveryActive).toBe(false);
     await vi.advanceTimersByTimeAsync(10000);
     expect(window.htmx?.ajax).toHaveBeenCalledTimes(1);
     expect(document.getElementById("full-results")).not.toBeNull();

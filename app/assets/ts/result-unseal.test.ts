@@ -624,6 +624,75 @@ describe("sealed Pro results", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("unseals before swap when Pro signs in while a request started before authReady is in flight", async () => {
+    const clerk = window.Clerk;
+    if (!clerk) throw new Error("Missing Clerk");
+    await import("./classifier");
+    window.__authReady = false;
+    delete window.Clerk;
+    const { key, html } = await buildLockedFragment();
+    const fetchMock = vi.fn(async () => keyResponse(key));
+    vi.stubGlobal("fetch", fetchMock);
+
+    let resolveTransport: (response: Response) => void = () => {};
+    const transport = vi.fn(
+      () => new Promise<Response>((resolve) => (resolveTransport = resolve)),
+    );
+    const ctx = createResultsContext(transport);
+    beforeResultsRequest(ctx);
+    expect(ctx.fetch).not.toBe(transport);
+    const pending = ctx.fetch!("/NAICS/fragment", { method: "GET" });
+
+    window.Clerk = clerk;
+    signIn("pro");
+    window.__authReady = true;
+    resolveTransport(htmlResponse(html));
+
+    const response = await pending;
+    results().innerHTML = await response.text();
+    expect(exportedCodes()).toEqual(["1010", "2020", "3030"]);
+    expect(results().querySelector("[data-result-lock]")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    swapResults(ctx);
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("unseals swapped cards on htmx:authReady when a request finishes before Clerk resolves", async () => {
+    const clerk = window.Clerk;
+    if (!clerk) throw new Error("Missing Clerk");
+    await import("./classifier");
+    window.__authReady = false;
+    delete window.Clerk;
+    const { key, html } = await buildLockedFragment();
+    const fetchMock = vi.fn(async () => keyResponse(key));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const transport = vi.fn(async () => htmlResponse(html));
+    const ctx = createResultsContext(transport);
+    beforeResultsRequest(ctx);
+    expect(ctx.fetch).not.toBe(transport);
+    const response = await ctx.fetch!("/NAICS/fragment", { method: "GET" });
+    results().innerHTML = await response.text();
+    swapResults(ctx);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(exportedCodes()).toEqual(["1010"]);
+    expect(lockCards()).toHaveLength(2);
+
+    window.Clerk = clerk;
+    signIn("pro");
+    window.__authReady = true;
+    document.body.dispatchEvent(new CustomEvent("htmx:authReady"));
+
+    await vi.waitFor(() =>
+      expect(exportedCodes()).toEqual(["1010", "2020", "3030"]),
+    );
+    expect(results().querySelector("[data-result-lock]")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("animates freshly opened live-DOM score bars across two animation frames", async () => {
     const frames: FrameRequestCallback[] = [];
     const raf = vi.fn((callback: FrameRequestCallback) => {

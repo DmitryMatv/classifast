@@ -479,6 +479,7 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('aria-describedby="description-help"', response.text)
         self.assertIn('id="description-help"', response.text)
 
+    @patch("app.classifier_page_delivery.RESULT_LOCK_ENABLED", False)
     async def test_search_page_gates_initial_loader_on_auth_ready(self):
         transport = httpx.ASGITransport(app=self.app)
 
@@ -494,7 +495,7 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("data-initial-track-usage", response.text)
         self.assertIn('hx-sync="this:replace"', response.text)
         self.assertNotIn('id="initial-results-loader"', response.text)
-        self.assertNotIn("data-auth-gated=", response.text)
+        self.assertIn('data-auth-gated="true"', response.text)
 
     async def test_search_page_normalizes_invalid_version_in_rendered_form(self):
         transport = httpx.ASGITransport(app=self.app)
@@ -519,6 +520,7 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
             response.text,
         )
 
+    @patch("app.classifier_page_delivery.RESULT_LOCK_ENABLED", False)
     @patch(
         "app.classification_service.perform_classification",
         side_effect=RuntimeError("no backend"),
@@ -541,7 +543,7 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("data-initial-track-usage", response.text)
         self.assertIn('hx-sync="this:replace"', response.text)
         self.assertNotIn('id="initial-results-loader"', response.text)
-        self.assertNotIn("data-auth-gated=", response.text)
+        self.assertIn('data-auth-gated="true"', response.text)
         perform_classification_mock.assert_called_once()
 
     async def test_every_configured_classifier_page_renders_valid_metadata(self):

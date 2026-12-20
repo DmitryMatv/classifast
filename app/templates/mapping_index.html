@@ -36,6 +36,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <script type="importmap">{{ asset_import_map() }}</script>
+    <link rel="modulepreload" href="{{ asset_url('/js/clerk-helpers.js') }}">
     <link rel="preload" as="style"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap">
     <link

@@ -495,6 +495,7 @@ if (!window.__paywallScriptParsed) {
         attempt: { kind: "initial" },
       };
       this.recovery = recovery;
+      window.__checkoutRecoveryActive = true;
       this.clearUpgrade();
       this.writeStorage(RECOVERY_KEY, JSON.stringify({ returnUrl, deadline }));
       recovery.deadlineTimer = window.setTimeout(
@@ -628,6 +629,7 @@ if (!window.__paywallScriptParsed) {
     private stopRecovery(keepStored = false): void {
       const recovery = this.recovery;
       this.recovery = null;
+      window.__checkoutRecoveryActive = false;
       if (recovery) {
         window.clearTimeout(recovery.deadlineTimer);
         this.abortAttempt(recovery.attempt);

@@ -44,6 +44,7 @@ beforeEach(() => {
   delete window.__classifierLifecycleAbort;
   delete window.__classifierHistoryAbort;
   delete window.__storefrontLifecycleAbort;
+  delete window.__checkoutRecoveryActive;
   delete window.__checkoutReturnUrl;
   document.body.innerHTML = "";
   document.head.innerHTML = "";

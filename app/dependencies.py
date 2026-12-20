@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -202,7 +203,22 @@ def asset_url(path: str) -> str:
     return f"/static{path}{suffix}"
 
 
+def asset_import_map() -> Markup:
+    js_dir = _STATIC_DIR / "js"
+    if js_dir.is_dir():
+        imports = {
+            f"/static/js/{file_path.name}": asset_url(f"/js/{file_path.name}")
+            for file_path in sorted(js_dir.glob("*.js"))
+        }
+    else:
+        imports = {}
+    return Markup(
+        json.dumps({"imports": imports}, separators=(",", ":")).replace("</", "<\\/")
+    )
+
+
 env_globals: dict[str, Any] = templates.env.globals
+env_globals["asset_import_map"] = asset_import_map
 env_globals["asset_url"] = asset_url
 env_globals["build_code_detail_url"] = build_code_detail_url
 env_globals["is_hierarchy_path_definition"] = is_hierarchy_path_definition
