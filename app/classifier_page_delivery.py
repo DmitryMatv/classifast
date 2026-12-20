@@ -1,6 +1,10 @@
+import asyncio
 import logging
 import os
 import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -12,7 +16,7 @@ from starlette.templating import _TemplateResponse
 
 from .cache_profiles import CLASSIFICATION_FRAGMENT, build_cache_headers
 from .classification_executor import ClassificationQueueFull
-from .classification_service import ClassificationOutcome
+from .classification_service import ClassificationOutcome, ClassificationService
 from .classifier_config import CLASSIFIER_CONFIG, ClassifierConfig
 from .dependencies import templates
 from .rate_limit import lookup_rate_limit_exceeded
@@ -25,6 +29,108 @@ SSRState = Literal["not_attempted", "success", "failure", "overloaded", "rate_li
 
 RESULT_LOCK_ENABLED = os.getenv("RESULT_LOCK_ENABLED", "").strip() == "1"
 LOCKED_RESULT_RANKS = frozenset({2, 3})
+BASE_EXAMPLE_CACHE_TTL_SECONDS = 86400.0
+BaseExampleKey = tuple[str, str, int]
+
+
+@dataclass(frozen=True)
+class _CachedExampleEntry:
+    outcome: ClassificationOutcome
+    expires_at: float
+
+
+class BaseExampleCache:
+    def __init__(
+        self,
+        *,
+        ttl_seconds: float = BASE_EXAMPLE_CACHE_TTL_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._ttl_seconds = ttl_seconds
+        self._clock = clock
+        self._entries: dict[BaseExampleKey, _CachedExampleEntry] = {}
+
+    def get(self, key: BaseExampleKey) -> ClassificationOutcome | None:
+        entry = self._entries.get(key)
+        if entry is None:
+            return None
+        if self._clock() < entry.expires_at:
+            return entry.outcome
+        self._entries.pop(key, None)
+        return None
+
+    def set(self, key: BaseExampleKey, outcome: ClassificationOutcome) -> None:
+        self._entries[key] = _CachedExampleEntry(
+            outcome=outcome,
+            expires_at=self._clock() + self._ttl_seconds,
+        )
+
+
+def _canonical_example_spec(classifier_type: str) -> tuple[BaseExampleKey, str] | None:
+    upper_type = classifier_type.strip().upper()
+    config = CLASSIFIER_CONFIG.get(upper_type)
+    if not config:
+        return None
+    first_version = next(iter(config["versions"]), "")
+    example = normalize_product_description(config["example"])
+    if not first_version or not example:
+        return None
+    return (upper_type, first_version, get_default_top_k(upper_type)), example
+
+
+def canonical_base_example_key(
+    classifier_type: str,
+    version: str,
+    top_k: int,
+    query: str,
+) -> BaseExampleKey | None:
+    spec = _canonical_example_spec(classifier_type)
+    if spec is None:
+        return None
+    key, example = spec
+    if (version, top_k, query) != (key[1], key[2], example):
+        return None
+    return key
+
+
+async def warm_base_example_cache(
+    classification_service: ClassificationService,
+    cache: BaseExampleCache,
+) -> None:
+    warmed = 0
+    failed = 0
+    for classifier_type in CLASSIFIER_CONFIG:
+        spec = _canonical_example_spec(classifier_type)
+        if spec is None:
+            continue
+        key, example = spec
+        if cache.get(key) is not None:
+            continue
+        try:
+            outcome = await classification_service.classify(
+                query=example,
+                classifier_type=key[0],
+                version=key[1],
+                top_k=key[2],
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            failed += 1
+            logger.warning(
+                "Base example warmup failed for '%s' due to %s: %s",
+                classifier_type,
+                type(exc).__name__,
+                exc,
+            )
+            continue
+        cache.set(key, outcome)
+        warmed += 1
+    logger.info(
+        "Base example cache warmup completed: warmed=%d failed=%d",
+        warmed,
+        failed,
+    )
 
 
 def _load_sitemap_query_paths() -> frozenset[str]:
@@ -494,6 +600,27 @@ async def maybe_seed_classifier_page_results(
         return results_data, False, False, "not_attempted"
 
     results_data["query"] = query
+    cache: BaseExampleCache | None = (
+        getattr(request.app.state, "base_example_cache", None)
+        if not decoded_query
+        else None
+    )
+    cache_key = (
+        canonical_base_example_key(classifier_type, version, top_k, query)
+        if cache is not None
+        else None
+    )
+    if cache is not None and cache_key is not None:
+        cached_outcome = cache.get(cache_key)
+        if cached_outcome is not None:
+            seeded_results = build_classification_results_context(
+                outcome=cached_outcome,
+                classifier_type=classifier_type,
+                query=query,
+                unlocked=True,
+            )
+            return seeded_results, True, False, "success"
+
     # Query strings bypass the page cache, so base-page SSR is unmetered work
     # without the quota. Limited callers load the example through the fragment.
     # Verified crawlers skip the cap, as on the fragment route.
@@ -511,6 +638,8 @@ async def maybe_seed_classifier_page_results(
             version=version,
             top_k=top_k,
         )
+        if cache is not None and cache_key is not None:
+            cache.set(cache_key, outcome)
         seeded_results = build_classification_results_context(
             outcome=outcome,
             classifier_type=classifier_type,

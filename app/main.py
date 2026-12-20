@@ -29,7 +29,11 @@ from .cache_profiles import (
 )
 from .classification_executor import ClassificationExecutor
 from .classification_service import ClassificationService
-from .classifier_page_delivery import RESULT_LOCK_ENABLED
+from .classifier_page_delivery import (
+    RESULT_LOCK_ENABLED,
+    BaseExampleCache,
+    warm_base_example_cache,
+)
 from .dependencies import close_clerk_http_client
 from .embedder import AUTO_PROVIDER, OpenRouterEmbedder
 from .qdrant_connection import create_qdrant_client, resolve_qdrant_url
@@ -257,6 +261,43 @@ def assign_startup_clients(
         executor=classification_executor,
         enhancer=clients.query_enhancer,
     )
+    app.state.base_example_cache = BaseExampleCache()
+
+
+def start_base_example_warmup(
+    app: FastAPI,
+    clients: StartupClients,
+) -> asyncio.Task[None] | None:
+    if clients.embed_client is None or clients.qdrant_client is None:
+        return None
+    classification_service: ClassificationService | None = getattr(
+        app.state, "classification_service", None
+    )
+    base_example_cache: BaseExampleCache | None = getattr(
+        app.state, "base_example_cache", None
+    )
+    if classification_service is None or base_example_cache is None:
+        return None
+    return asyncio.create_task(
+        warm_base_example_cache(classification_service, base_example_cache),
+        name="base-example-warmup",
+    )
+
+
+async def _stop_base_example_warmup(
+    warmup_task: asyncio.Task[None] | None,
+) -> None:
+    if warmup_task is None:
+        return
+    if not warmup_task.done():
+        warmup_task.cancel()
+    try:
+        await warmup_task
+    except asyncio.CancelledError:
+        if not warmup_task.cancelled():
+            raise
+    except Exception as exc:
+        logger.warning("Base example warmup task ended with error: %s", exc)
 
 
 async def close_startup_clients(clients: StartupClients) -> None:
@@ -299,23 +340,28 @@ async def lifespan(app: FastAPI):
         require_result_key_secret()
     classification_executor = ClassificationExecutor()
     clients: StartupClients | None = None
+    warmup_task: asyncio.Task[None] | None = None
     try:
         clients = await initialize_startup_clients()
         assign_startup_clients(app, clients, classification_executor)
+        warmup_task = start_base_example_warmup(app, clients)
         yield
     finally:
         logger.info("FastAPI application shutdown...")
         try:
-            await classification_executor.close()
+            await _stop_base_example_warmup(warmup_task)
         finally:
             try:
-                if clients is not None:
-                    await close_startup_clients(clients)
+                await classification_executor.close()
             finally:
                 try:
-                    await close_clerk_http_client()
-                except Exception as exc:
-                    logger.error("Error closing Clerk HTTP client: %s", exc)
+                    if clients is not None:
+                        await close_startup_clients(clients)
+                finally:
+                    try:
+                        await close_clerk_http_client()
+                    except Exception as exc:
+                        logger.error("Error closing Clerk HTTP client: %s", exc)
 
 
 app = FastAPI(lifespan=lifespan)
