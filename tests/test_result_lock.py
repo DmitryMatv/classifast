@@ -350,6 +350,7 @@ class ResultLockSsrTests(unittest.IsolatedAsyncioTestCase):
         self.classify.assert_not_called()
         self.assertNotIn(RANKED_NAMES[0], response.text)
         self.assertIn('data-autoload-enabled="true"', response.text)
+        self.assertIn('data-auth-gated="true"', response.text)
         self.assertEqual(response.headers["Cloudflare-CDN-Cache-Control"], "no-store")
 
     async def test_verified_crawler_base_page_skips_the_cap(self) -> None:

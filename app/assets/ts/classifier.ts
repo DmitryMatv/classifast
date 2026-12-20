@@ -531,12 +531,15 @@ class ClassifierPage {
   }
 
   private wrapResultsFetchForUnseal(ctx: HtmxRequestContext): void {
-    if (!isProUser()) {
+    if (!isProUser() && window.__authReady) {
       return;
     }
     const transport = ctx.fetch ?? window.fetch.bind(window);
     ctx.fetch = async (input, request) => {
       const response = await transport(input, request);
+      if (!isProUser()) {
+        return response;
+      }
       const contentType = response.headers.get("content-type");
       if (
         !response.ok ||

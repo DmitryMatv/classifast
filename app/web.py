@@ -555,6 +555,7 @@ async def show_classifier_page_with_query(
             default_example_prefill,
             trigger_search_on_load,
             results_loaded=ssr_state == "success",
+            ssr_state=ssr_state,
         ),
         status_code=503 if retry_crawler_later else 200,
     )
