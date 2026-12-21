@@ -24,6 +24,7 @@ class ClassificationOutcome:
     query: str
     elapsed_seconds: float
     enhancement_status: EnhancementStatus | None = None
+    rerank_degraded: bool = False
 
 
 class ClassificationService:
@@ -154,4 +155,5 @@ class ClassificationService:
             query=result["query"],
             elapsed_seconds=perf_counter() - started,
             enhancement_status=enhancement_status,
+            rerank_degraded=bool(result.get("rerank_degraded", False)),
         )

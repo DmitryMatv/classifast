@@ -291,13 +291,18 @@ async def _stop_base_example_warmup(
         return
     if not warmup_task.done():
         warmup_task.cancel()
-    try:
-        await warmup_task
-    except asyncio.CancelledError:
-        if not warmup_task.cancelled():
-            raise
-    except Exception as exc:
-        logger.warning("Base example warmup task ended with error: %s", exc)
+    cancellation: asyncio.CancelledError | None = None
+    while not warmup_task.done():
+        try:
+            await asyncio.wait((warmup_task,))
+        except asyncio.CancelledError as exc:
+            cancellation = exc
+    if not warmup_task.cancelled():
+        task_exc = warmup_task.exception()
+        if task_exc is not None:
+            logger.warning("Base example warmup task ended with error: %s", task_exc)
+    if cancellation is not None:
+        raise cancellation
 
 
 async def close_startup_clients(clients: StartupClients) -> None:

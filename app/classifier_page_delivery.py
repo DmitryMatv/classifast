@@ -30,7 +30,13 @@ SSRState = Literal["not_attempted", "success", "failure", "overloaded", "rate_li
 RESULT_LOCK_ENABLED = os.getenv("RESULT_LOCK_ENABLED", "").strip() == "1"
 LOCKED_RESULT_RANKS = frozenset({2, 3})
 BASE_EXAMPLE_CACHE_TTL_SECONDS = 86400.0
-BaseExampleKey = tuple[str, str, int]
+
+
+@dataclass(frozen=True)
+class BaseExampleKey:
+    classifier_type: str
+    version: str
+    top_k: int
 
 
 @dataclass(frozen=True)
@@ -66,6 +72,10 @@ class BaseExampleCache:
         )
 
 
+def _is_cacheable_base_outcome(outcome: ClassificationOutcome) -> bool:
+    return bool(outcome.results) and not outcome.rerank_degraded
+
+
 def _canonical_example_spec(classifier_type: str) -> tuple[BaseExampleKey, str] | None:
     upper_type = classifier_type.strip().upper()
     config = CLASSIFIER_CONFIG.get(upper_type)
@@ -75,7 +85,14 @@ def _canonical_example_spec(classifier_type: str) -> tuple[BaseExampleKey, str] 
     example = normalize_product_description(config["example"])
     if not first_version or not example:
         return None
-    return (upper_type, first_version, get_default_top_k(upper_type)), example
+    return (
+        BaseExampleKey(
+            classifier_type=upper_type,
+            version=first_version,
+            top_k=get_default_top_k(upper_type),
+        ),
+        example,
+    )
 
 
 def canonical_base_example_key(
@@ -88,7 +105,7 @@ def canonical_base_example_key(
     if spec is None:
         return None
     key, example = spec
-    if (version, top_k, query) != (key[1], key[2], example):
+    if (version, top_k, query) != (key.version, key.top_k, example):
         return None
     return key
 
@@ -109,9 +126,9 @@ async def warm_base_example_cache(
         try:
             outcome = await classification_service.classify(
                 query=example,
-                classifier_type=key[0],
-                version=key[1],
-                top_k=key[2],
+                classifier_type=key.classifier_type,
+                version=key.version,
+                top_k=key.top_k,
             )
         except asyncio.CancelledError:
             raise
@@ -122,6 +139,15 @@ async def warm_base_example_cache(
                 classifier_type,
                 type(exc).__name__,
                 exc,
+            )
+            continue
+        if not _is_cacheable_base_outcome(outcome):
+            failed += 1
+            logger.warning(
+                "Base example warmup skipped non-cacheable outcome for '%s' (results=%d rerank_degraded=%s)",
+                classifier_type,
+                len(outcome.results),
+                outcome.rerank_degraded,
             )
             continue
         cache.set(key, outcome)
@@ -600,18 +626,20 @@ async def maybe_seed_classifier_page_results(
         return results_data, False, False, "not_attempted"
 
     results_data["query"] = query
-    cache: BaseExampleCache | None = (
-        getattr(request.app.state, "base_example_cache", None)
-        if not decoded_query
-        else None
-    )
-    cache_key = (
-        canonical_base_example_key(classifier_type, version, top_k, query)
-        if cache is not None
-        else None
-    )
-    if cache is not None and cache_key is not None:
-        cached_outcome = cache.get(cache_key)
+    cache_target: tuple[BaseExampleCache, BaseExampleKey] | None = None
+    if not decoded_query:
+        cache: BaseExampleCache | None = getattr(
+            request.app.state, "base_example_cache", None
+        )
+        if cache is not None:
+            cache_key = canonical_base_example_key(
+                classifier_type, version, top_k, query
+            )
+            if cache_key is not None:
+                cache_target = (cache, cache_key)
+    if cache_target is not None:
+        base_cache, key = cache_target
+        cached_outcome = base_cache.get(key)
         if cached_outcome is not None:
             seeded_results = build_classification_results_context(
                 outcome=cached_outcome,
@@ -638,8 +666,9 @@ async def maybe_seed_classifier_page_results(
             version=version,
             top_k=top_k,
         )
-        if cache is not None and cache_key is not None:
-            cache.set(cache_key, outcome)
+        if cache_target is not None and _is_cacheable_base_outcome(outcome):
+            base_cache, key = cache_target
+            base_cache.set(key, outcome)
         seeded_results = build_classification_results_context(
             outcome=outcome,
             classifier_type=classifier_type,

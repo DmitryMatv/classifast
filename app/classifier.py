@@ -865,6 +865,8 @@ def _prepare_classification_context(
 def _classification_response(
     context: _ClassificationContext,
     results: list[dict[str, Any]],
+    *,
+    rerank_degraded: bool = False,
 ) -> dict[str, Any]:
     return {
         "results": results,
@@ -873,6 +875,7 @@ def _classification_response(
         "version_config": context.version_config,
         "config": context.config,
         "query": context.normalized_query,
+        "rerank_degraded": rerank_degraded,
     }
 
 
@@ -981,7 +984,7 @@ def _semantic_retrieve_limit(
     return max(top_k, candidate_limit)
 
 
-def _rank_semantic_results(
+def _rank_semantic_results_with_status(
     reranker: Optional[OpenRouterReranker],
     normalized_query: str,
     filtered_semantic: list[dict[str, Any]],
@@ -991,7 +994,7 @@ def _rank_semantic_results(
     rerank_instruction: Optional[str],
     deadline: Optional[float] = None,
     query_format: QueryFormat = QueryFormat.LEGACY,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], bool]:
     if reranker is not None and not id_match_results and filtered_semantic:
         remaining_seconds: Optional[float] = None
         if deadline is not None:
@@ -1001,7 +1004,7 @@ def _rank_semantic_results(
                     "RERANK_STATUS: Skipped - outbound budget exhausted (%.2fs left)",
                     max(0.0, remaining_seconds),
                 )
-                return _zero_score_candidates(filtered_semantic[:top_k])
+                return _zero_score_candidates(filtered_semantic[:top_k]), True
         logger.info(
             "RERANK_STATUS: Using OpenRouter for %d semantic candidates",
             len(filtered_semantic),
@@ -1016,17 +1019,45 @@ def _rank_semantic_results(
             timeout_seconds=remaining_seconds,
             query_format=query_format,
         )
+        rerank_degraded = not any(
+            "rerank_relevance_score" in item for item in reranked_semantic
+        )
         for result in reranked_semantic:
             if "rerank_relevance_score" in result:
                 result["score"] = result["rerank_relevance_score"]
-        return reranked_semantic
+        return reranked_semantic, rerank_degraded
 
     if id_match_results:
         logger.info("RERANK_STATUS: Skipped - ID matches present")
     elif not reranker:
         logger.info("RERANK_STATUS: Skipped - OpenRouter reranker not available")
 
-    return _zero_score_candidates(filtered_semantic[:top_k])
+    return _zero_score_candidates(filtered_semantic[:top_k]), False
+
+
+def _rank_semantic_results(
+    reranker: Optional[OpenRouterReranker],
+    normalized_query: str,
+    filtered_semantic: list[dict[str, Any]],
+    id_match_results: list[dict[str, Any]],
+    top_k: int,
+    rerank_top_n: int,
+    rerank_instruction: Optional[str],
+    deadline: Optional[float] = None,
+    query_format: QueryFormat = QueryFormat.LEGACY,
+) -> list[dict[str, Any]]:
+    ranked_semantic, _ = _rank_semantic_results_with_status(
+        reranker=reranker,
+        normalized_query=normalized_query,
+        filtered_semantic=filtered_semantic,
+        id_match_results=id_match_results,
+        top_k=top_k,
+        rerank_top_n=rerank_top_n,
+        rerank_instruction=rerank_instruction,
+        deadline=deadline,
+        query_format=query_format,
+    )
+    return ranked_semantic
 
 
 def _merge_classification_results(
@@ -1125,7 +1156,7 @@ def complete_classification(
             semantic_query=semantic_query,
         )
         filtered_semantic = _exclude_id_match_results(semantic_results, partial_results)
-        ranked_semantic = _rank_semantic_results(
+        ranked_semantic, rerank_degraded = _rank_semantic_results_with_status(
             reranker,
             semantic_query or context.normalized_query,
             filtered_semantic,
@@ -1143,7 +1174,11 @@ def complete_classification(
             partial_results, ranked_semantic, top_k
         )
 
-        return _classification_response(context, classification_results)
+        return _classification_response(
+            context,
+            classification_results,
+            rerank_degraded=rerank_degraded,
+        )
 
     except HTTPException:
         raise
