@@ -984,7 +984,7 @@ def _semantic_retrieve_limit(
     return max(top_k, candidate_limit)
 
 
-def _rank_semantic_results_with_status(
+def _rank_semantic_results(
     reranker: Optional[OpenRouterReranker],
     normalized_query: str,
     filtered_semantic: list[dict[str, Any]],
@@ -1033,31 +1033,6 @@ def _rank_semantic_results_with_status(
         logger.info("RERANK_STATUS: Skipped - OpenRouter reranker not available")
 
     return _zero_score_candidates(filtered_semantic[:top_k]), False
-
-
-def _rank_semantic_results(
-    reranker: Optional[OpenRouterReranker],
-    normalized_query: str,
-    filtered_semantic: list[dict[str, Any]],
-    id_match_results: list[dict[str, Any]],
-    top_k: int,
-    rerank_top_n: int,
-    rerank_instruction: Optional[str],
-    deadline: Optional[float] = None,
-    query_format: QueryFormat = QueryFormat.LEGACY,
-) -> list[dict[str, Any]]:
-    ranked_semantic, _ = _rank_semantic_results_with_status(
-        reranker=reranker,
-        normalized_query=normalized_query,
-        filtered_semantic=filtered_semantic,
-        id_match_results=id_match_results,
-        top_k=top_k,
-        rerank_top_n=rerank_top_n,
-        rerank_instruction=rerank_instruction,
-        deadline=deadline,
-        query_format=query_format,
-    )
-    return ranked_semantic
 
 
 def _merge_classification_results(
@@ -1156,7 +1131,7 @@ def complete_classification(
             semantic_query=semantic_query,
         )
         filtered_semantic = _exclude_id_match_results(semantic_results, partial_results)
-        ranked_semantic, rerank_degraded = _rank_semantic_results_with_status(
+        ranked_semantic, rerank_degraded = _rank_semantic_results(
             reranker,
             semantic_query or context.normalized_query,
             filtered_semantic,

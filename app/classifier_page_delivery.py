@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import os
 import re
@@ -16,7 +15,7 @@ from starlette.templating import _TemplateResponse
 
 from .cache_profiles import CLASSIFICATION_FRAGMENT, build_cache_headers
 from .classification_executor import ClassificationQueueFull
-from .classification_service import ClassificationOutcome, ClassificationService
+from .classification_service import ClassificationOutcome
 from .classifier_config import CLASSIFIER_CONFIG, ClassifierConfig
 from .dependencies import templates
 from .rate_limit import lookup_rate_limit_exceeded
@@ -72,91 +71,26 @@ class BaseExampleCache:
         )
 
 
-def _is_cacheable_base_outcome(outcome: ClassificationOutcome) -> bool:
-    return bool(outcome.results) and not outcome.rerank_degraded
-
-
-def _canonical_example_spec(classifier_type: str) -> tuple[BaseExampleKey, str] | None:
-    upper_type = classifier_type.strip().upper()
-    config = CLASSIFIER_CONFIG.get(upper_type)
-    if not config:
-        return None
-    first_version = next(iter(config["versions"]), "")
-    example = normalize_product_description(config["example"])
-    if not first_version or not example:
-        return None
-    return (
-        BaseExampleKey(
-            classifier_type=upper_type,
-            version=first_version,
-            top_k=get_default_top_k(upper_type),
-        ),
-        example,
-    )
-
-
 def canonical_base_example_key(
     classifier_type: str,
     version: str,
     top_k: int,
     query: str,
 ) -> BaseExampleKey | None:
-    spec = _canonical_example_spec(classifier_type)
-    if spec is None:
+    upper_type = classifier_type.strip().upper()
+    config = CLASSIFIER_CONFIG.get(upper_type)
+    if not config:
         return None
-    key, example = spec
-    if (version, top_k, query) != (key.version, key.top_k, example):
+    first_version = next(iter(config["versions"]), "")
+    example = normalize_product_description(config["example"])
+    default_top_k = get_default_top_k(upper_type)
+    if (
+        not first_version
+        or not example
+        or (version, top_k, query) != (first_version, default_top_k, example)
+    ):
         return None
-    return key
-
-
-async def warm_base_example_cache(
-    classification_service: ClassificationService,
-    cache: BaseExampleCache,
-) -> None:
-    warmed = 0
-    failed = 0
-    for classifier_type in CLASSIFIER_CONFIG:
-        spec = _canonical_example_spec(classifier_type)
-        if spec is None:
-            continue
-        key, example = spec
-        if cache.get(key) is not None:
-            continue
-        try:
-            outcome = await classification_service.classify(
-                query=example,
-                classifier_type=key.classifier_type,
-                version=key.version,
-                top_k=key.top_k,
-            )
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            failed += 1
-            logger.warning(
-                "Base example warmup failed for '%s' due to %s: %s",
-                classifier_type,
-                type(exc).__name__,
-                exc,
-            )
-            continue
-        if not _is_cacheable_base_outcome(outcome):
-            failed += 1
-            logger.warning(
-                "Base example warmup skipped non-cacheable outcome for '%s' (results=%d rerank_degraded=%s)",
-                classifier_type,
-                len(outcome.results),
-                outcome.rerank_degraded,
-            )
-            continue
-        cache.set(key, outcome)
-        warmed += 1
-    logger.info(
-        "Base example cache warmup completed: warmed=%d failed=%d",
-        warmed,
-        failed,
-    )
+    return BaseExampleKey(upper_type, first_version, default_top_k)
 
 
 def _load_sitemap_query_paths() -> frozenset[str]:
@@ -626,19 +560,17 @@ async def maybe_seed_classifier_page_results(
         return results_data, False, False, "not_attempted"
 
     results_data["query"] = query
-    cache_target: tuple[BaseExampleCache, BaseExampleKey] | None = None
-    if not decoded_query:
-        cache: BaseExampleCache | None = getattr(
-            request.app.state, "base_example_cache", None
-        )
-        if cache is not None:
-            cache_key = canonical_base_example_key(
-                classifier_type, version, top_k, query
-            )
-            if cache_key is not None:
-                cache_target = (cache, cache_key)
-    if cache_target is not None:
-        base_cache, key = cache_target
+    base_cache: BaseExampleCache | None = (
+        getattr(request.app.state, "base_example_cache", None)
+        if not decoded_query
+        else None
+    )
+    key = (
+        canonical_base_example_key(classifier_type, version, top_k, query)
+        if base_cache is not None
+        else None
+    )
+    if base_cache is not None and key is not None:
         cached_outcome = base_cache.get(key)
         if cached_outcome is not None:
             seeded_results = build_classification_results_context(
@@ -666,8 +598,12 @@ async def maybe_seed_classifier_page_results(
             version=version,
             top_k=top_k,
         )
-        if cache_target is not None and _is_cacheable_base_outcome(outcome):
-            base_cache, key = cache_target
+        if (
+            base_cache is not None
+            and key is not None
+            and outcome.results
+            and not outcome.rerank_degraded
+        ):
             base_cache.set(key, outcome)
         seeded_results = build_classification_results_context(
             outcome=outcome,
