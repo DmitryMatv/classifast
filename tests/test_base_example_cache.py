@@ -1,3 +1,5 @@
+import asyncio
+import threading
 import unittest
 from types import SimpleNamespace
 from typing import Any
@@ -8,7 +10,7 @@ from fastapi import FastAPI
 from starlette.requests import Request
 
 from app import main
-from app.classification_executor import ClassificationQueueFull
+from app.classification_executor import ClassificationExecutor, ClassificationQueueFull
 from app.classifier import complete_classification, prepare_classification
 from app.classifier_config import CLASSIFIER_CONFIG
 from app.classifier_page_delivery import (
@@ -18,7 +20,12 @@ from app.classifier_page_delivery import (
     maybe_seed_classifier_page_results,
     normalize_product_description,
 )
-from tests.helpers import build_classification_outcome, build_web_test_app
+from tests.helpers import (
+    build_classification_outcome,
+    build_classification_service,
+    build_web_test_app,
+    event_loop_turn,
+)
 
 
 def _results(first: str = "Notebook computers") -> list[dict[str, Any]]:
@@ -62,7 +69,7 @@ class BaseExampleCacheTests(unittest.IsolatedAsyncioTestCase):
         self.now = 100.0
         self.cache = BaseExampleCache(ttl_seconds=60.0, clock=lambda: self.now)
         self.app = build_web_test_app(base_example_cache=self.cache)
-        patch(
+        self.crawler_check = patch(
             "app.web.is_verified_google_search_crawler_request",
             new=AsyncMock(return_value=False),
         ).start()
@@ -76,7 +83,9 @@ class BaseExampleCacheTests(unittest.IsolatedAsyncioTestCase):
         ).start()
 
     async def test_canonical_base_page_caches_unlocked_past_rate_limit(self) -> None:
-        self.assertEqual((await _get(self.app, "/UNSPSC/")).status_code, 200)
+        first = await _get(self.app, "/UNSPSC/")
+        self.assertEqual(first.status_code, 200)
+        self.assertIn("Finished in", first.text)
         self.assertEqual(self.classify.call_count, 1)
 
         patch("app.classifier_page_delivery.RESULT_LOCK_ENABLED", True).start()
@@ -90,6 +99,7 @@ class BaseExampleCacheTests(unittest.IsolatedAsyncioTestCase):
         self.rate_limited.assert_not_awaited()
         self.assertIn("Desktop computers", res.text)
         self.assertNotIn("data-result-lock", res.text)
+        self.assertNotIn("Finished in", res.text)
 
     async def test_non_canonical_and_matching_query_ssr_bypass_cache(self) -> None:
         config = CLASSIFIER_CONFIG["UNSPSC"]
@@ -97,6 +107,7 @@ class BaseExampleCacheTests(unittest.IsolatedAsyncioTestCase):
         example = normalize_product_description(config["example"])
         top_k = get_default_top_k("UNSPSC")
         key = canonical_base_example_key("UNSPSC", ver, top_k, example)
+        self.assertEqual(key, "UNSPSC")
         assert key is not None
 
         isic_v2 = list(CLASSIFIER_CONFIG["ISIC"]["versions"])[1].replace(" ", "%20")
@@ -165,6 +176,109 @@ class BaseExampleCacheTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Healthy", (await _get(self.app, "/UNSPSC/")).text)
         self.assertIn("Healthy", (await _get(self.app, "/UNSPSC/")).text)
         self.assertEqual(self.classify.call_count, 5)
+
+    async def test_concurrent_cold_misses_coalesce_to_single_classification(
+        self,
+    ) -> None:
+        executor = ClassificationExecutor()
+        self.addAsyncCleanup(executor.close)
+        self.app.state.classification_service = build_classification_service(
+            executor=executor
+        )
+
+        started = threading.Event()
+        release = threading.Event()
+        all_entered = asyncio.Event()
+        entered = 0
+
+        async def track_entry(_request: Request) -> bool:
+            nonlocal entered
+            entered += 1
+            if entered == 3:
+                all_entered.set()
+            return False
+
+        def slow_classify(**kw: Any) -> dict[str, Any]:
+            started.set()
+            if not release.wait(timeout=5.0):
+                raise TimeoutError("timed out waiting to release classification")
+            return _outcome(kw["query"], "Coalesced")
+
+        self.crawler_check.side_effect = track_entry
+        self.classify.side_effect = slow_classify
+
+        tasks = [asyncio.create_task(_get(self.app, "/UNSPSC/")) for _ in range(3)]
+        try:
+            self.assertTrue(await asyncio.to_thread(started.wait, 5.0))
+            await asyncio.wait_for(all_entered.wait(), timeout=5.0)
+            await event_loop_turn()
+        finally:
+            release.set()
+
+        responses = await asyncio.gather(*tasks)
+        self.assertEqual(self.classify.call_count, 1)
+        for res in responses:
+            self.assertEqual(res.status_code, 200)
+            self.assertIn("Coalesced", res.text)
+        timed_responses = [res for res in responses if "Finished in" in res.text]
+        self.assertEqual(len(timed_responses), 1)
+
+    async def test_concurrent_waiter_succeeds_after_first_cold_miss_fails(
+        self,
+    ) -> None:
+        executor = ClassificationExecutor()
+        self.addAsyncCleanup(executor.close)
+        self.app.state.classification_service = build_classification_service(
+            executor=executor
+        )
+
+        first_started = threading.Event()
+        release_first = threading.Event()
+        both_entered = asyncio.Event()
+        entered = 0
+        calls = 0
+
+        async def track_entry(_request: Request) -> bool:
+            nonlocal entered
+            entered += 1
+            if entered == 2:
+                both_entered.set()
+            return False
+
+        def flaky_classify(**kw: Any) -> dict[str, Any]:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                first_started.set()
+                if not release_first.wait(timeout=5.0):
+                    raise TimeoutError("timed out waiting to release failing call")
+                raise RuntimeError("transient upstream failure")
+            return _outcome(kw["query"], "Recovered")
+
+        self.crawler_check.side_effect = track_entry
+        self.classify.side_effect = flaky_classify
+
+        tasks = [asyncio.create_task(_get(self.app, "/UNSPSC/")) for _ in range(2)]
+        try:
+            self.assertTrue(await asyncio.to_thread(first_started.wait, 5.0))
+            await asyncio.wait_for(both_entered.wait(), timeout=5.0)
+            await event_loop_turn()
+        finally:
+            release_first.set()
+
+        responses = await asyncio.gather(*tasks)
+        self.assertEqual(self.classify.call_count, 2)
+        for res in responses:
+            self.assertEqual(res.status_code, 200)
+        succeeded = [res for res in responses if "Recovered" in res.text]
+        self.assertEqual(len(succeeded), 1)
+        self.assertIn("Finished in", succeeded[0].text)
+
+        self.crawler_check.side_effect = None
+        cached = await _get(self.app, "/UNSPSC/")
+        self.assertEqual(self.classify.call_count, 2)
+        self.assertIn("Recovered", cached.text)
+        self.assertNotIn("Finished in", cached.text)
 
 
 class RerankDegradedAndStartupTests(unittest.TestCase):
