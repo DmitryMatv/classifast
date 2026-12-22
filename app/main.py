@@ -623,8 +623,11 @@ def build_sitemap_xml() -> str:
         raise HTTPException(status_code=404, detail="File not found")
 
     base_xml = sitemap_path.read_text(encoding="utf-8")
+    posts = list_blog_posts()
+    if not posts:
+        return base_xml
     urls = [build_blog_canonical_url()] + [
-        build_blog_canonical_url(post.slug) for post in list_blog_posts()
+        build_blog_canonical_url(post.slug) for post in posts
     ]
     entries = [
         f"    <url>\n"

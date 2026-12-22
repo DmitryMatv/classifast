@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import posixpath
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -17,6 +18,10 @@ logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_BLOG_DIR = BASE_DIR / "blog"
 SITE_TITLE_SUFFIX = " | Classifast"
+BLOG_ASSET_EXTENSIONS = frozenset(
+    {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".ico", ".pdf"}
+)
+_RESERVED_SLUGS = frozenset({"assets"})
 
 _SLUG_SAFE_RE = re.compile(r"^[a-z0-9]+(?:[-_][a-z0-9]+)*$")
 _SLUG_CLEAN_RE = re.compile(r"[^a-z0-9_-]+")
@@ -35,6 +40,7 @@ class BlogPost:
     published_at: date | None
     author: str
     body_html: Markup
+    source_filename: str
 
     @property
     def published_iso(self) -> str | None:
@@ -75,7 +81,9 @@ def _parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
 
 def _normalize_slug(raw: str) -> str:
     candidate = _SLUG_CLEAN_RE.sub("-", raw.strip().strip("/").lower()).strip("-_")
-    return candidate if _SLUG_SAFE_RE.match(candidate) else ""
+    if candidate in _RESERVED_SLUGS or not _SLUG_SAFE_RE.match(candidate):
+        return ""
+    return candidate
 
 
 def _parse_date(raw: str) -> date | None:
@@ -95,6 +103,39 @@ def _inline_plain_text(token: Token) -> str:
         elif child.children:
             parts.append(_inline_plain_text(child))
     return "".join(parts).strip()
+
+
+def _rewrite_relative_image_srcs(tokens: list[Token]) -> None:
+    """Point relative Markdown image paths to /blog/assets/."""
+    for token in tokens:
+        if token.type == "image":
+            src = str(token.attrGet("src") or "").strip()
+            if src and not src.startswith(("/", "http://", "https://", "data:", "#")):
+                normalized = posixpath.normpath(src)
+                if not normalized.startswith("..") and normalized != ".":
+                    token.attrSet("src", f"/blog/assets/{quote(normalized, safe='/')}")
+        if token.children:
+            _rewrite_relative_image_srcs(token.children)
+
+
+def resolve_blog_asset_path(
+    asset_path: str, blog_dir: Path | None = None
+) -> Path | None:
+    """Resolve a safe static asset file inside the blog directory."""
+    if not asset_path or asset_path.startswith("/"):
+        return None
+    normalized = posixpath.normpath(asset_path)
+    parts = normalized.split("/")
+    if any(part in ("", ".", "..") or part.startswith(".") for part in parts):
+        return None
+    if Path(normalized).suffix.lower() not in BLOG_ASSET_EXTENSIONS:
+        return None
+
+    base = (blog_dir or DEFAULT_BLOG_DIR).resolve()
+    candidate = (base / normalized).resolve()
+    if not candidate.is_relative_to(base) or not candidate.is_file():
+        return None
+    return candidate
 
 
 def _load_post(file_path: Path) -> BlogPost | None:
@@ -128,6 +169,7 @@ def _load_post(file_path: Path) -> BlogPost | None:
         else:
             h1 = raw_title or slug.replace("-", " ").replace("_", " ").title()
 
+    _rewrite_relative_image_srcs(tokens)
     rendered_html = _MARKDOWN.renderer.render(tokens, _MARKDOWN.options, {})
     return BlogPost(
         slug=slug,
@@ -137,6 +179,7 @@ def _load_post(file_path: Path) -> BlogPost | None:
         published_at=_parse_date(meta.get("date", "")),
         author=meta.get("author") or "Dmitry Matv",
         body_html=Markup(rendered_html),
+        source_filename=file_path.name,
     )
 
 
@@ -164,8 +207,14 @@ def _load_posts_cached(
         except Exception:
             logger.exception("Failed to parse blog post %s", filename)
             continue
-        if post and post.slug not in by_slug:
-            by_slug[post.slug] = post
+        if not post:
+            continue
+        if post.slug in by_slug:
+            raise ValueError(
+                f"Duplicate blog slug '{post.slug}' in "
+                f"'{by_slug[post.slug].source_filename}' and '{filename}'"
+            )
+        by_slug[post.slug] = post
 
     ordered = tuple(
         sorted(
@@ -178,6 +227,10 @@ def _load_posts_cached(
         )
     )
     return ordered, by_slug
+
+
+def has_blog_posts(blog_dir: Path | None = None) -> bool:
+    return bool(list_blog_posts(blog_dir))
 
 
 def list_blog_posts(blog_dir: Path | None = None) -> list[BlogPost]:

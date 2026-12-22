@@ -13,6 +13,7 @@ from .blog_store import (
     build_blog_canonical_url,
     get_blog_post,
     list_blog_posts,
+    resolve_blog_asset_path,
 )
 from .cache_profiles import (
     HTML_PAGE,
@@ -335,6 +336,18 @@ async def show_blog_index(request: Request):
         },
     )
     response.headers.update(build_page_headers(canonical_url))
+    return response
+
+
+@router.get("/blog/assets/{asset_path:path}", include_in_schema=False)
+@router.head("/blog/assets/{asset_path:path}", include_in_schema=False)
+async def serve_blog_asset(asset_path: str):
+    file_path = resolve_blog_asset_path(asset_path)
+    if not file_path:
+        raise HTTPException(status_code=404, detail="Blog asset not found")
+    response = FileResponse(file_path)
+    response.headers.update(build_cache_headers(STATIC_MEDIA))
+    response.headers["Vary"] = "Accept-Encoding"
     return response
 
 

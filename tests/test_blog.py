@@ -13,7 +13,7 @@ from app.blog_store import (
     get_blog_post,
     list_blog_posts,
 )
-from app.cache_profiles import STATIC_TEXT, build_cache_headers
+from app.cache_profiles import STATIC_MEDIA, STATIC_TEXT, build_cache_headers
 from app.main import app as main_app
 from tests.helpers import build_web_test_app
 
@@ -108,6 +108,44 @@ class BlogStoreTests(unittest.TestCase):
                     self.assertNotIn("<h1>", str(post.body_html))
                     self.assertIn("<p>Body.</p>", str(post.body_html))
 
+    def test_duplicate_slugs_raise_value_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            (blog_dir / "first.md").write_text(
+                "---\nslug: same-slug\n---\n# First\n", encoding="utf-8"
+            )
+            (blog_dir / "second.md").write_text(
+                "---\nslug: same-slug\n---\n# Second\n", encoding="utf-8"
+            )
+
+            with self.assertRaises(ValueError) as ctx:
+                list_blog_posts(blog_dir)
+            self.assertIn("same-slug", str(ctx.exception))
+            self.assertIn("first.md", str(ctx.exception))
+            self.assertIn("second.md", str(ctx.exception))
+
+    def test_repo_blog_directory_loads_without_duplicate_slugs(self) -> None:
+        list_blog_posts()
+
+    def test_rewrites_relative_markdown_image_srcs_only(self) -> None:
+        md = (
+            "# Post\n\n"
+            "![chart](chart.png)\n\n"
+            "![diagram](./images/diagram.svg)\n\n"
+            "![static](/static/images/preview.png)\n\n"
+            "![remote](https://example.com/a.png)\n"
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            (blog_dir / "post.md").write_text(md, encoding="utf-8")
+            post = get_blog_post("post", blog_dir)
+            assert post is not None
+            rendered = str(post.body_html)
+            self.assertIn('src="/blog/assets/chart.png"', rendered)
+            self.assertIn('src="/blog/assets/images/diagram.svg"', rendered)
+            self.assertIn('src="/static/images/preview.png"', rendered)
+            self.assertIn('src="https://example.com/a.png"', rendered)
+
 
 class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
     @classmethod
@@ -183,23 +221,64 @@ class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_blog_index_empty_state_and_homepage_link(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
-            with patch("app.blog_store.DEFAULT_BLOG_DIR", Path(tmpdir)):
+            blog_dir = Path(tmpdir)
+            with patch("app.blog_store.DEFAULT_BLOG_DIR", blog_dir):
                 empty = await self._request("GET", "/blog/")
                 self.assertEqual(empty.status_code, 200)
                 self.assertIn("No articles published yet", empty.text)
 
-        home = await self._request("GET", "/")
-        self.assertIn('href="http://testserver/blog/"', home.text)
-        self.assertNotIn("https://blog.classifast.com", home.text)
+                home_empty = await self._request("GET", "/")
+                self.assertIn("https://blog.classifast.com", home_empty.text)
+                self.assertNotIn('href="http://testserver/blog/"', home_empty.text)
 
-    async def test_sitemap_includes_blog_urls(self) -> None:
+                (blog_dir / "hs-code-lookup-tools.md").write_text(
+                    SAMPLE_POST_MD, encoding="utf-8"
+                )
+                home_with_posts = await self._request("GET", "/")
+                self.assertIn('href="http://testserver/blog/"', home_with_posts.text)
+                self.assertNotIn("https://blog.classifast.com", home_with_posts.text)
+
+    async def test_serves_blog_assets_and_blocks_markdown_or_traversal(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             blog_dir = Path(tmpdir)
-            (blog_dir / "hs-code-lookup-tools.md").write_text(
-                SAMPLE_POST_MD, encoding="utf-8"
-            )
+            (blog_dir / "post.md").write_text(SAMPLE_POST_MD, encoding="utf-8")
+            (blog_dir / ".gitkeep").write_text("", encoding="utf-8")
+            img_dir = blog_dir / "images"
+            img_dir.mkdir()
+            (img_dir / "chart.png").write_bytes(b"\x89PNG\r\n\x1a\n")
 
             with patch("app.blog_store.DEFAULT_BLOG_DIR", blog_dir):
+                ok = await self._request("GET", "/blog/assets/images/chart.png")
+                self.assertEqual(ok.status_code, 200)
+                self.assertEqual(ok.content, b"\x89PNG\r\n\x1a\n")
+                for name, value in build_cache_headers(STATIC_MEDIA).items():
+                    self.assertEqual(ok.headers[name], value)
+
+                head = await self._request("HEAD", "/blog/assets/images/chart.png")
+                self.assertEqual(head.status_code, 200)
+
+                for blocked in (
+                    "/blog/assets/post.md",
+                    "/blog/assets/.gitkeep",
+                    "/blog/assets/../requirements.txt",
+                    "/blog/assets/missing.png",
+                ):
+                    with self.subTest(path=blocked):
+                        resp = await self._request("GET", blocked)
+                        self.assertEqual(resp.status_code, 404)
+
+    async def test_sitemap_includes_blog_urls_only_when_posts_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            with patch("app.blog_store.DEFAULT_BLOG_DIR", blog_dir):
+                empty_sitemap = await self._request(
+                    "GET", "/sitemap.xml", app_instance=main_app
+                )
+                self.assertNotIn("https://classifast.com/blog/", empty_sitemap.text)
+
+                (blog_dir / "hs-code-lookup-tools.md").write_text(
+                    SAMPLE_POST_MD, encoding="utf-8"
+                )
                 response = await self._request(
                     "GET",
                     "/sitemap.xml",
