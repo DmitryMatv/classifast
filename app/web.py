@@ -9,6 +9,11 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from starlette.templating import _TemplateResponse
 
+from .blog_store import (
+    build_blog_canonical_url,
+    get_blog_post,
+    list_blog_posts,
+)
 from .cache_profiles import (
     HTML_PAGE,
     NO_STORE,
@@ -298,6 +303,74 @@ async def show_mapping_product_page(request: Request, slug: str):
             "canonical_url": canonical_url,
             "related_products": get_related_mapping_products(product),
             "all_products": list_mapping_products(),
+            "current_year": today.year,
+        },
+    )
+    response.headers.update(build_page_headers(canonical_url))
+    return response
+
+
+@router.get("/blog", include_in_schema=False)
+@router.head("/blog", include_in_schema=False)
+async def redirect_blog_index(request: Request):
+    return RedirectResponse(url=f"/blog/{_query_suffix(request)}", status_code=301)
+
+
+@router.get("/blog/", response_class=HTMLResponse)
+@router.head("/blog/")
+async def show_blog_index(request: Request):
+    canonical_url = build_blog_canonical_url()
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    today = datetime.now()
+    posts = list_blog_posts()
+    response = templates.TemplateResponse(
+        request,
+        "blog_index.html",
+        {
+            "posts": posts,
+            "canonical_url": canonical_url,
+            "current_year": today.year,
+        },
+    )
+    response.headers.update(build_page_headers(canonical_url))
+    return response
+
+
+@router.get("/blog/{slug}", include_in_schema=False)
+@router.head("/blog/{slug}", include_in_schema=False)
+async def redirect_blog_post(slug: str, request: Request):
+    post = get_blog_post(slug)
+    if not post:
+        raise HTTPException(status_code=404, detail="Blog post not found")
+    return RedirectResponse(
+        url=f"/blog/{post.slug}/{_query_suffix(request)}", status_code=301
+    )
+
+
+@router.get("/blog/{slug}/", response_class=HTMLResponse)
+@router.head("/blog/{slug}/")
+async def show_blog_post_page(request: Request, slug: str):
+    post = get_blog_post(slug)
+    if not post:
+        raise HTTPException(status_code=404, detail="Blog post not found")
+    if slug != post.slug:
+        return RedirectResponse(
+            url=f"/blog/{post.slug}/{_query_suffix(request)}", status_code=301
+        )
+
+    canonical_url = build_blog_canonical_url(post.slug)
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    today = datetime.now()
+    response = templates.TemplateResponse(
+        request,
+        "blog_post.html",
+        {
+            "post": post,
+            "canonical_url": canonical_url,
             "current_year": today.year,
         },
     )

@@ -1,0 +1,227 @@
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+
+from app.blog_store import (
+    _load_posts_cached,
+    build_blog_canonical_url,
+    get_blog_post,
+    list_blog_posts,
+)
+from app.cache_profiles import STATIC_TEXT, build_cache_headers
+from app.main import app as main_app
+from tests.helpers import build_web_test_app
+
+SAMPLE_POST_MD = """---
+slug: hs-code-lookup-tools
+title: Best HS Code Lookup Tools | Classifast
+h1: Best HS Code Lookup Tools
+description: Compare verified HS code lookup tools by workflow and pricing.
+date: 2026-12-16
+---
+Try [Classifast](/HS/) to find codes fast.
+
+| Tool | Coverage |
+| --- | --- |
+| [Classifast](/HS/) | HS, HTS, CN |
+"""
+
+OLDER_POST_MD = """---
+slug: what-is-hs-code
+title: What is an HS code? | Classifast
+h1: What is an HS code?
+description: Learn how the 6-digit Harmonized System works.
+date: 2026-12-10
+---
+# What is an HS code?
+
+An HS code organizes traded merchandise into six digits.
+"""
+
+
+class BlogStoreTests(unittest.TestCase):
+    def setUp(self) -> None:
+        _load_posts_cached.cache_clear()
+
+    def test_loads_posts_newest_first_and_skips_drafts_and_ignored_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            (blog_dir / "hs-code-lookup-tools.md").write_text(
+                SAMPLE_POST_MD, encoding="utf-8"
+            )
+            (blog_dir / "what-is-hs-code.md").write_text(
+                OLDER_POST_MD, encoding="utf-8"
+            )
+            (blog_dir / "_ignored.md").write_text("# Ignored\n", encoding="utf-8")
+            (blog_dir / "README.md").write_text("# Readme\n", encoding="utf-8")
+            (blog_dir / "draft.md").write_text(
+                "---\ndraft: true\ntitle: Draft\n---\nHidden.\n", encoding="utf-8"
+            )
+
+            posts = list_blog_posts(blog_dir)
+            self.assertEqual(
+                [p.slug for p in posts],
+                ["hs-code-lookup-tools", "what-is-hs-code"],
+            )
+            self.assertEqual(posts[0].published_at, date(2026, 12, 16))
+            self.assertIn("<table>", str(posts[0].body_html))
+            self.assertNotIn("<h1>", str(posts[1].body_html))
+
+    def test_handles_plain_markdown_and_escapes_raw_html(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            (blog_dir / "plain-guide.md").write_text(
+                "# Plain Guide\n\n<script>alert(1)</script>\n", encoding="utf-8"
+            )
+
+            post = get_blog_post("plain-guide", blog_dir)
+            assert post is not None
+            self.assertEqual(post.h1, "Plain Guide")
+            self.assertEqual(post.title, "Plain Guide | Classifast")
+            self.assertNotIn("<script>", str(post.body_html))
+            self.assertIn("&lt;script&gt;", str(post.body_html))
+
+    def test_extracts_commonmark_h1_preserving_hashes_and_stripping_inline_markup(
+        self,
+    ) -> None:
+        cases = [
+            ("csharp.md", "# C#\n\nBody.\n", "C#"),
+            ("guide.md", "# Guide ###\n\nBody.\n", "Guide"),
+            ("hs-bold.md", "# **HS** codes\n\nBody.\n", "HS codes"),
+            ("hs-code-link.md", "# `HS` [codes](/HS/) ###\n\nBody.\n", "HS codes"),
+            ("empty-fm.md", "---\n---\n# Actual Heading\n\nBody.\n", "Actual Heading"),
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            for filename, content, expected_h1 in cases:
+                with self.subTest(filename=filename):
+                    (blog_dir / filename).write_text(content, encoding="utf-8")
+                    post = get_blog_post(Path(filename).stem, blog_dir)
+                    assert post is not None
+                    self.assertEqual(post.h1, expected_h1)
+                    self.assertEqual(post.title, f"{expected_h1} | Classifast")
+                    self.assertNotIn("<h1>", str(post.body_html))
+                    self.assertIn("<p>Body.</p>", str(post.body_html))
+
+
+class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = build_web_test_app(with_state=False)
+
+    def setUp(self) -> None:
+        _load_posts_cached.cache_clear()
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        app_instance=None,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        transport = httpx.ASGITransport(app=app_instance or self.app)
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+            follow_redirects=False,
+        ) as client:
+            return await client.request(method, path, headers=headers)
+
+    async def test_blog_routes_redirects_and_headers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            (blog_dir / "hs-code-lookup-tools.md").write_text(
+                SAMPLE_POST_MD, encoding="utf-8"
+            )
+
+            with patch("app.blog_store.DEFAULT_BLOG_DIR", blog_dir):
+                self.assertEqual(
+                    (await self._request("GET", "/blog")).headers["location"], "/blog/"
+                )
+
+                index = await self._request("GET", "/blog/")
+                self.assertEqual(index.status_code, 200)
+                self.assertEqual(
+                    index.headers["Link"],
+                    '<https://classifast.com/blog/>; rel="canonical"',
+                )
+                self.assertIn("Best HS Code Lookup Tools", index.text)
+
+                self.assertEqual(
+                    (await self._request("GET", "/blog/hs-code-lookup-tools")).headers[
+                        "location"
+                    ],
+                    "/blog/hs-code-lookup-tools/",
+                )
+                self.assertEqual(
+                    (await self._request("GET", "/blog/HS-Code-Lookup-Tools/")).headers[
+                        "location"
+                    ],
+                    "/blog/hs-code-lookup-tools/",
+                )
+
+                post = await self._request("GET", "/blog/hs-code-lookup-tools/")
+                self.assertEqual(post.status_code, 200)
+                self.assertEqual(
+                    post.headers["Link"],
+                    f'<{build_blog_canonical_url("hs-code-lookup-tools")}>; rel="canonical"',
+                )
+                self.assertIn('"@type": "BlogPosting"', post.text)
+
+                head = await self._request("HEAD", "/blog/hs-code-lookup-tools/")
+                self.assertEqual(head.status_code, 200)
+
+                self.assertEqual(
+                    (await self._request("GET", "/blog/missing/")).status_code, 404
+                )
+
+    async def test_blog_index_empty_state_and_homepage_link(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with patch("app.blog_store.DEFAULT_BLOG_DIR", Path(tmpdir)):
+                empty = await self._request("GET", "/blog/")
+                self.assertEqual(empty.status_code, 200)
+                self.assertIn("No articles published yet", empty.text)
+
+        home = await self._request("GET", "/")
+        self.assertIn('href="http://testserver/blog/"', home.text)
+        self.assertNotIn("https://blog.classifast.com", home.text)
+
+    async def test_sitemap_includes_blog_urls(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            (blog_dir / "hs-code-lookup-tools.md").write_text(
+                SAMPLE_POST_MD, encoding="utf-8"
+            )
+
+            with patch("app.blog_store.DEFAULT_BLOG_DIR", blog_dir):
+                response = await self._request(
+                    "GET",
+                    "/sitemap.xml",
+                    app_instance=main_app,
+                    headers={"Accept-Encoding": "gzip"},
+                )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("Content-Encoding", response.headers)
+            for name, value in build_cache_headers(STATIC_TEXT).items():
+                self.assertEqual(response.headers[name], value)
+
+            root = ET.fromstring(response.text)
+            ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+            locs = {
+                loc.text
+                for loc in root.findall("sm:url/sm:loc", ns)
+                if loc.text is not None
+            }
+            self.assertIn("https://classifast.com/blog/", locs)
+            self.assertIn("https://classifast.com/blog/hs-code-lookup-tools/", locs)
+
+
+if __name__ == "__main__":
+    unittest.main()
