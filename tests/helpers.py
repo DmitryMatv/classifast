@@ -69,6 +69,7 @@ def build_classification_outcome(
     collection_name: str = "test_collection",
     query: str = "test query",
     elapsed_seconds: float = 0.0,
+    rerank_degraded: bool = False,
 ) -> ClassificationOutcome:
     return ClassificationOutcome(
         results=results if results is not None else [],
@@ -77,6 +78,7 @@ def build_classification_outcome(
         collection_name=collection_name,
         query=query,
         elapsed_seconds=elapsed_seconds,
+        rerank_degraded=rerank_degraded,
     )
 
 
@@ -85,6 +87,7 @@ def build_web_test_app(
     mount_static: bool = True,
     with_state: bool = True,
     redis_client: Any = None,
+    base_example_cache: Any = None,
 ) -> Any:
     """Build a minimal FastAPI app wired to the web router for route tests."""
     from fastapi import FastAPI
@@ -105,4 +108,6 @@ def build_web_test_app(
         app.state.redis_client = (
             EmptyUsageRedis() if redis_client is None else redis_client
         )
+        if base_example_cache is not None:
+            app.state.base_example_cache = base_example_cache
     return app

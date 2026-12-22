@@ -1,6 +1,10 @@
+import asyncio
 import logging
 import os
 import re
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -25,6 +29,77 @@ SSRState = Literal["not_attempted", "success", "failure", "overloaded", "rate_li
 
 RESULT_LOCK_ENABLED = os.getenv("RESULT_LOCK_ENABLED", "").strip() == "1"
 LOCKED_RESULT_RANKS = frozenset({2, 3})
+BASE_EXAMPLE_CACHE_TTL_SECONDS = 86400.0
+
+
+@dataclass(frozen=True)
+class _CachedExampleEntry:
+    outcome: ClassificationOutcome
+    expires_at: float
+
+
+class BaseExampleCache:
+    def __init__(
+        self,
+        *,
+        ttl_seconds: float = BASE_EXAMPLE_CACHE_TTL_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._ttl_seconds = ttl_seconds
+        self._clock = clock
+        self._entries: dict[str, _CachedExampleEntry] = {}
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    def get(self, key: str) -> ClassificationOutcome | None:
+        entry = self._entries.get(key)
+        if entry is None:
+            return None
+        if self._clock() < entry.expires_at:
+            return entry.outcome
+        self._entries.pop(key, None)
+        return None
+
+    def set(self, key: str, outcome: ClassificationOutcome) -> None:
+        self._entries[key] = _CachedExampleEntry(
+            outcome=outcome,
+            expires_at=self._clock() + self._ttl_seconds,
+        )
+
+    async def get_or_load(
+        self,
+        key: str,
+        loader: Callable[[], Awaitable[ClassificationOutcome]],
+    ) -> tuple[ClassificationOutcome, bool]:
+        async with self._locks.setdefault(key, asyncio.Lock()):
+            cached = self.get(key)
+            if cached is not None:
+                return cached, True
+            outcome = await loader()
+            if outcome.results and not outcome.rerank_degraded:
+                self.set(key, outcome)
+            return outcome, False
+
+
+def canonical_base_example_key(
+    classifier_type: str,
+    version: str,
+    top_k: int,
+    query: str,
+) -> str | None:
+    upper_type = classifier_type.strip().upper()
+    config = CLASSIFIER_CONFIG.get(upper_type)
+    if not config:
+        return None
+    first_version = next(iter(config["versions"]), "")
+    example = normalize_product_description(config["example"])
+    default_top_k = get_default_top_k(upper_type)
+    if (
+        not first_version
+        or not example
+        or (version, top_k, query) != (first_version, default_top_k, example)
+    ):
+        return None
+    return upper_type
 
 
 def _load_sitemap_query_paths() -> frozenset[str]:
@@ -429,6 +504,7 @@ def build_classification_results_context(
     classifier_type: str,
     query: str,
     unlocked: bool = False,
+    include_elapsed_time: bool = True,
 ) -> dict[str, object]:
     """Build the template context used to render classification results."""
     results = outcome.results if unlocked else lock_results(outcome.results)
@@ -442,7 +518,9 @@ def build_classification_results_context(
         "append_code_to_url": outcome.version_config.get("append_code_to_url", True),
         "code_url_suffix": outcome.version_config.get("code_url_suffix", ""),
         "tooltip": outcome.version_config.get("tooltip", ""),
-        "total_request_time": outcome.elapsed_seconds,
+        "total_request_time": (
+            outcome.elapsed_seconds if include_elapsed_time else None
+        ),
         "enhancement_status": outcome.enhancement_status,
         "classifier_type": classifier_type,
     }
@@ -494,6 +572,28 @@ async def maybe_seed_classifier_page_results(
         return results_data, False, False, "not_attempted"
 
     results_data["query"] = query
+    base_cache: BaseExampleCache | None = (
+        getattr(request.app.state, "base_example_cache", None)
+        if not decoded_query
+        else None
+    )
+    key = (
+        canonical_base_example_key(classifier_type, version, top_k, query)
+        if base_cache is not None
+        else None
+    )
+    if base_cache is not None and key is not None:
+        cached_outcome = base_cache.get(key)
+        if cached_outcome is not None:
+            seeded_results = build_classification_results_context(
+                outcome=cached_outcome,
+                classifier_type=classifier_type,
+                query=query,
+                unlocked=True,
+                include_elapsed_time=False,
+            )
+            return seeded_results, True, False, "success"
+
     # Query strings bypass the page cache, so base-page SSR is unmetered work
     # without the quota. Limited callers load the example through the fragment.
     # Verified crawlers skip the cap, as on the fragment route.
@@ -505,17 +605,30 @@ async def maybe_seed_classifier_page_results(
     ):
         return results_data, True, True, "rate_limited"
     try:
-        outcome = await request.app.state.classification_service.classify(
-            query=query,
-            classifier_type=classifier_type,
-            version=version,
-            top_k=top_k,
-        )
+        if base_cache is not None and key is not None:
+            outcome, from_cache = await base_cache.get_or_load(
+                key,
+                lambda: request.app.state.classification_service.classify(
+                    query=query,
+                    classifier_type=classifier_type,
+                    version=version,
+                    top_k=top_k,
+                ),
+            )
+        else:
+            outcome = await request.app.state.classification_service.classify(
+                query=query,
+                classifier_type=classifier_type,
+                version=version,
+                top_k=top_k,
+            )
+            from_cache = False
         seeded_results = build_classification_results_context(
             outcome=outcome,
             classifier_type=classifier_type,
             query=query,
             unlocked=is_example_query(query, example_query),
+            include_elapsed_time=not from_cache,
         )
         return seeded_results, not decoded_query, False, "success"
     except ClassificationQueueFull:

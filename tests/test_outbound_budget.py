@@ -49,7 +49,7 @@ class RankSemanticResultsBudgetTests(unittest.TestCase):
         candidates = [_semantic_candidate(1, 0.8), _semantic_candidate(2, 0.7)]
         expired_deadline = time.monotonic() - 1
 
-        results = _rank_semantic_results(
+        results, degraded = _rank_semantic_results(
             reranker,
             "query",
             candidates,
@@ -61,6 +61,7 @@ class RankSemanticResultsBudgetTests(unittest.TestCase):
         )
 
         reranker.rerank.assert_not_called()
+        self.assertTrue(degraded)
         self.assertEqual([r["id"] for r in results], [1, 2])
         self.assertEqual(results[0]["rerank_relevance_score"], 0.0)
         self.assertEqual(results[0]["score"], 0.8)
@@ -71,7 +72,7 @@ class RankSemanticResultsBudgetTests(unittest.TestCase):
         candidates = [_semantic_candidate(1, 0.8), _semantic_candidate(2, 0.7)]
         deadline = time.monotonic() + 7.5
 
-        results = _rank_semantic_results(
+        results, degraded = _rank_semantic_results(
             reranker,
             "query",
             candidates,
@@ -84,6 +85,7 @@ class RankSemanticResultsBudgetTests(unittest.TestCase):
 
         passed_timeout = reranker.rerank.call_args.kwargs["timeout_seconds"]
         self.assertAlmostEqual(passed_timeout, 7.5, delta=0.5)
+        self.assertFalse(degraded)
         self.assertEqual(results[0]["rerank_relevance_score"], 0.9)
 
     def test_tiny_remaining_budget_skips_rerank(self) -> None:
@@ -91,7 +93,7 @@ class RankSemanticResultsBudgetTests(unittest.TestCase):
         candidates = [_semantic_candidate(1, 0.8)]
         deadline = time.monotonic() + MIN_RERANK_BUDGET_SECONDS / 2
 
-        results = _rank_semantic_results(
+        results, degraded = _rank_semantic_results(
             reranker,
             "query",
             candidates,
@@ -103,6 +105,7 @@ class RankSemanticResultsBudgetTests(unittest.TestCase):
         )
 
         reranker.rerank.assert_not_called()
+        self.assertTrue(degraded)
         self.assertEqual(len(results), 1)
 
     def test_no_deadline_preserves_unbounded_behavior(self) -> None:
@@ -110,7 +113,7 @@ class RankSemanticResultsBudgetTests(unittest.TestCase):
         reranker.rerank.return_value = [0.5]
         candidates = [_semantic_candidate(1, 0.8)]
 
-        _rank_semantic_results(
+        _, degraded = _rank_semantic_results(
             reranker,
             "query",
             candidates,
@@ -123,6 +126,7 @@ class RankSemanticResultsBudgetTests(unittest.TestCase):
 
         passed_timeout = reranker.rerank.call_args.kwargs["timeout_seconds"]
         self.assertIsNone(passed_timeout)
+        self.assertFalse(degraded)
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ from .cache_profiles import (
 )
 from .classification_executor import ClassificationExecutor
 from .classification_service import ClassificationService
-from .classifier_page_delivery import RESULT_LOCK_ENABLED
+from .classifier_page_delivery import RESULT_LOCK_ENABLED, BaseExampleCache
 from .dependencies import close_clerk_http_client
 from .embedder import AUTO_PROVIDER, OpenRouterEmbedder
 from .qdrant_connection import create_qdrant_client, resolve_qdrant_url
@@ -259,6 +259,7 @@ def assign_startup_clients(
         executor=classification_executor,
         enhancer=clients.query_enhancer,
     )
+    app.state.base_example_cache = BaseExampleCache()
 
 
 async def close_startup_clients(clients: StartupClients) -> None:
