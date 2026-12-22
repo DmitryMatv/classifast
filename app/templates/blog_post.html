@@ -1,0 +1,62 @@
+{% extends "blog_base.html" %}
+
+{% block title %}{{ post.title }}{% endblock %}
+{% block description %}{{ post.description }}{% endblock %}
+{% block author %}{{ post.author }}{% endblock %}
+{% block og_type %}article{% endblock %}
+
+{% block head_extra %}
+{% if post.published_iso %}
+<meta property="article:published_time" content="{{ post.published_iso }}">
+{% endif %}
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": {{ post.h1 | tojson }},
+    "description": {{ post.description | tojson }},
+    "url": "{{ canonical_url }}",
+    "author": { "@type": "Person", "name": {{ post.author | tojson }} },
+    "publisher": { "@type": "Organization", "name": "Classifast", "url": "https://classifast.com" }{% if post.published_iso %},
+    "datePublished": {{ post.published_iso | tojson }}{% endif %}
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<nav class="mb-4 text-sm text-slate-600" aria-label="Breadcrumb">
+    <ol class="flex flex-wrap items-center gap-2">
+        <li><a href="{{ url_for('read_root') }}" class="hover:text-sky-700 hover:underline">Home</a></li>
+        <li aria-hidden="true">/</li>
+        <li><a href="{{ url_for('show_blog_index') }}" class="hover:text-sky-700 hover:underline">Blog</a></li>
+        <li aria-hidden="true">/</li>
+        <li class="text-slate-900 font-medium" aria-current="page">{{ post.h1 }}</li>
+    </ol>
+</nav>
+
+<article class="bg-white border border-slate-200 rounded-xl px-5 py-7 md:px-10 md:py-10">
+    <header class="border-b border-slate-200 pb-5 mb-6">
+        <h1 class="text-2xl md:text-4xl font-bold tracking-tight text-slate-900 leading-tight mb-3">
+            {{ post.h1 }}
+        </h1>
+        <p class="text-sm text-slate-500">
+            {% if post.published_display %}
+            <time datetime="{{ post.published_iso }}">{{ post.published_display }}</time>
+            <span aria-hidden="true"> &middot; </span>
+            {% endif %}
+            <span>{{ post.author }}</span>
+        </p>
+    </header>
+
+    <div class="blog-prose">
+        {{ post.body_html }}
+    </div>
+
+    <footer class="border-t border-slate-200 mt-10 pt-6">
+        <a href="{{ url_for('show_blog_index') }}"
+            class="text-sky-700 font-semibold hover:text-sky-800 hover:underline underline-offset-2">
+            &larr; All blog articles
+        </a>
+    </footer>
+</article>
+{% endblock %}

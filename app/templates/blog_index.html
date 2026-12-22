@@ -1,0 +1,42 @@
+{% extends "blog_base.html" %}
+
+{% block content %}
+<section class="bg-white border border-slate-200 rounded-xl p-6 md:p-8 mb-6">
+    <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 mb-2">Classifast Blog</h1>
+    <p class="text-slate-600 leading-7">
+        Practical guides on HS, HTS, CN, UNSPSC, NAICS, CPV, and international product &amp; industry classification.
+    </p>
+</section>
+
+{% if posts %}
+<div class="space-y-4">
+    {% for post in posts %}
+    <article class="bg-white border border-slate-200 rounded-xl p-6 hover:border-sky-300 transition-colors">
+        {% if post.published_display %}
+        <time datetime="{{ post.published_iso }}" class="block text-sm text-slate-500 mb-1.5">{{ post.published_display }}</time>
+        {% endif %}
+        <h2 class="text-xl font-bold text-slate-900 mb-2">
+            <a href="{{ url_for('show_blog_post_page', slug=post.slug) }}" class="hover:text-sky-700 transition-colors">
+                {{ post.h1 }}
+            </a>
+        </h2>
+        {% if post.description %}
+        <p class="text-slate-600 leading-7 mb-3">{{ post.description }}</p>
+        {% endif %}
+        <a href="{{ url_for('show_blog_post_page', slug=post.slug) }}"
+            class="text-sky-700 font-semibold hover:underline underline-offset-2">
+            Read article &rarr;
+        </a>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="bg-white border border-slate-200 rounded-xl p-8 text-center">
+    <h2 class="text-xl font-bold text-slate-900 mb-2">No articles published yet</h2>
+    <p class="text-slate-600 mb-4">Add Markdown files to the repository's <code>/blog</code> directory to publish articles here.</p>
+    <a href="{{ url_for('read_root') }}" class="text-sky-700 font-semibold hover:underline underline-offset-2">
+        Browse Classifiers &rarr;
+    </a>
+</div>
+{% endif %}
+{% endblock %}

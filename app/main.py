@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, quote_from_bytes, urlencode, urlparse, urlunparse
+from xml.sax.saxutils import escape as xml_escape
 
 import redis.asyncio as redis
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -20,6 +21,7 @@ from starlette.datastructures import URL, MutableHeaders, QueryParams
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import api, payments, web
+from .blog_store import build_blog_canonical_url, list_blog_posts
 from .cache_profiles import (
     STATIC_CODE,
     STATIC_MEDIA,
@@ -614,9 +616,46 @@ async def robots_txt():
     return static_file_response("robots.txt", cache_profile=STATIC_TEXT)
 
 
-@app.get("/sitemap.xml", response_class=FileResponse)
-async def sitemap_xml():
-    return static_file_response("sitemap.xml", cache_profile=STATIC_TEXT)
+def build_sitemap_xml() -> str:
+    """Return sitemap.xml with /blog/ and published blog post URLs appended."""
+    sitemap_path = BASE_DIR / "app" / "static" / "sitemap.xml"
+    if not sitemap_path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+
+    base_xml = sitemap_path.read_text(encoding="utf-8")
+    posts = list_blog_posts()
+    if not posts:
+        return base_xml
+    urls = [build_blog_canonical_url()] + [
+        build_blog_canonical_url(post.slug) for post in posts
+    ]
+    entries = [
+        f"    <url>\n"
+        f"        <loc>{xml_escape(url)}</loc>\n"
+        f"        <priority>0.8</priority>\n"
+        f"    </url>"
+        for url in urls
+        if f"<loc>{url}</loc>" not in base_xml
+    ]
+    if not entries or "</urlset>" not in base_xml:
+        return base_xml
+    return base_xml.replace("</urlset>", "\n".join(entries) + "\n</urlset>", 1)
+
+
+@app.get("/sitemap.xml")
+@app.head("/sitemap.xml")
+async def sitemap_xml(request: Request):
+    headers = {
+        **build_cache_headers(STATIC_TEXT),
+        "Cache-Tag": "static-files",
+    }
+    if request.method == "HEAD":
+        return Response(media_type="application/xml; charset=utf-8", headers=headers)
+    return Response(
+        content=build_sitemap_xml(),
+        media_type="application/xml; charset=utf-8",
+        headers=headers,
+    )
 
 
 @app.get(

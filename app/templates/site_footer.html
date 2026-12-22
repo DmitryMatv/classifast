@@ -81,9 +81,11 @@
                                         <li><a href="{{ url_for('show_mapping_index') }}"
                                                         class="text-gray-400 hover:text-white transition-colors">
                                                         Mapping CSVs</a></li>
-                                        <li><a href="https://blog.classifast.com" target="_blank" rel="noopener"
+                                        <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
                                                         class="text-gray-400 hover:text-white transition-colors">
-                                                        Classifast Blog</a></li>
+                                                        Classifast Blog</a>{% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener"
+                                                        class="text-gray-400 hover:text-white transition-colors">
+                                                        Classifast Blog</a>{% endif %}</li>
                                         <li><a href="https://github.com/DmitryMatv/classifast" target="_blank"
                                                         rel="noopener"
                                                         class="text-gray-400 hover:text-white transition-colors">

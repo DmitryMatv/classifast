@@ -770,6 +770,11 @@
                     <li><a href="{{ url_for('show_mapping_index') }}"
                             class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
                             role="link" aria-label="Mapping Files">Mapping</a></li>
+                    <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Blog">Blog</a>{% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Blog">Blog</a>{% endif %}</li>
                     <li><a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank" rel="noopener"
                             class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
                             role="link" aria-label="API Documentation">API</a></li>
@@ -802,6 +807,7 @@
                     <div class="menu-link-list mt-3">
                         <a href="{{ url_for('read_root') }}">Home</a>
                         <a href="{{ url_for('show_mapping_index') }}">Mapping</a>
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>{% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>{% endif %}
                     </div>
                 </section>
                 <section>
