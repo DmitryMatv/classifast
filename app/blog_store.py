@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -110,10 +110,26 @@ def _rewrite_relative_image_srcs(tokens: list[Token]) -> None:
     for token in tokens:
         if token.type == "image":
             src = str(token.attrGet("src") or "").strip()
-            if src and not src.startswith(("/", "http://", "https://", "data:", "#")):
-                normalized = posixpath.normpath(src)
+            parsed = urlsplit(src)
+            if (
+                src
+                and not parsed.scheme
+                and not parsed.netloc
+                and parsed.path
+                and not parsed.path.startswith("/")
+            ):
+                normalized = posixpath.normpath(unquote(parsed.path))
                 if not normalized.startswith("..") and normalized != ".":
-                    token.attrSet("src", f"/blog/assets/{quote(normalized, safe='/')}")
+                    rewritten = urlunsplit(
+                        (
+                            "",
+                            "",
+                            f"/blog/assets/{quote(normalized, safe='/')}",
+                            parsed.query,
+                            parsed.fragment,
+                        )
+                    )
+                    token.attrSet("src", rewritten)
         if token.children:
             _rewrite_relative_image_srcs(token.children)
 
@@ -199,8 +215,9 @@ def _dir_signature(blog_dir: Path) -> tuple[tuple[str, int, int], ...]:
 @lru_cache(maxsize=8)
 def _load_posts_cached(
     blog_dir: Path, signature: tuple[tuple[str, int, int], ...]
-) -> tuple[tuple[BlogPost, ...], dict[str, BlogPost]]:
+) -> tuple[tuple[BlogPost, ...], dict[str, BlogPost], tuple[str, ...]]:
     by_slug: dict[str, BlogPost] = {}
+    errors: list[str] = []
     for filename, _, _ in signature:
         try:
             post = _load_post(blog_dir / filename)
@@ -210,10 +227,13 @@ def _load_posts_cached(
         if not post:
             continue
         if post.slug in by_slug:
-            raise ValueError(
+            message = (
                 f"Duplicate blog slug '{post.slug}' in "
                 f"'{by_slug[post.slug].source_filename}' and '{filename}'"
             )
+            logger.error(message)
+            errors.append(message)
+            continue
         by_slug[post.slug] = post
 
     ordered = tuple(
@@ -226,7 +246,15 @@ def _load_posts_cached(
             ),
         )
     )
-    return ordered, by_slug
+    return ordered, by_slug, tuple(errors)
+
+
+def validate_blog_posts(blog_dir: Path | None = None) -> None:
+    """Raise ValueError when duplicate blog slugs exist (for tests/CI)."""
+    resolved = (blog_dir or DEFAULT_BLOG_DIR).resolve()
+    _, _, errors = _load_posts_cached(resolved, _dir_signature(resolved))
+    if errors:
+        raise ValueError("; ".join(errors))
 
 
 def has_blog_posts(blog_dir: Path | None = None) -> bool:
@@ -235,7 +263,7 @@ def has_blog_posts(blog_dir: Path | None = None) -> bool:
 
 def list_blog_posts(blog_dir: Path | None = None) -> list[BlogPost]:
     resolved = (blog_dir or DEFAULT_BLOG_DIR).resolve()
-    ordered, _ = _load_posts_cached(resolved, _dir_signature(resolved))
+    ordered, _, _ = _load_posts_cached(resolved, _dir_signature(resolved))
     return list(ordered)
 
 
@@ -244,5 +272,5 @@ def get_blog_post(slug: str, blog_dir: Path | None = None) -> BlogPost | None:
     if not normalized:
         return None
     resolved = (blog_dir or DEFAULT_BLOG_DIR).resolve()
-    _, by_slug = _load_posts_cached(resolved, _dir_signature(resolved))
+    _, by_slug, _ = _load_posts_cached(resolved, _dir_signature(resolved))
     return by_slug.get(normalized)

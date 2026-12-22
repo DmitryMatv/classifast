@@ -348,6 +348,7 @@ async def serve_blog_asset(asset_path: str):
     response = FileResponse(file_path)
     response.headers.update(build_cache_headers(STATIC_MEDIA))
     response.headers["Vary"] = "Accept-Encoding"
+    response.headers["Cache-Tag"] = "static-files"
     return response
 
 

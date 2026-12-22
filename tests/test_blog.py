@@ -12,6 +12,7 @@ from app.blog_store import (
     build_blog_canonical_url,
     get_blog_post,
     list_blog_posts,
+    validate_blog_posts,
 )
 from app.cache_profiles import STATIC_MEDIA, STATIC_TEXT, build_cache_headers
 from app.main import app as main_app
@@ -24,7 +25,7 @@ h1: Best HS Code Lookup Tools
 description: Compare verified HS code lookup tools by workflow and pricing.
 date: 2026-12-16
 ---
-Try [Classifast](/HS/) to find codes fast.
+Try [Classifast](/HS/) to find **bold** codes fast.
 
 | Tool | Coverage |
 | --- | --- |
@@ -108,7 +109,7 @@ class BlogStoreTests(unittest.TestCase):
                     self.assertNotIn("<h1>", str(post.body_html))
                     self.assertIn("<p>Body.</p>", str(post.body_html))
 
-    def test_duplicate_slugs_raise_value_error(self) -> None:
+    def test_duplicate_slugs_fail_validation_without_crashing_reads(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             blog_dir = Path(tmpdir)
             (blog_dir / "first.md").write_text(
@@ -118,21 +119,31 @@ class BlogStoreTests(unittest.TestCase):
                 "---\nslug: same-slug\n---\n# Second\n", encoding="utf-8"
             )
 
+            with self.assertLogs("app.blog_store", level="ERROR") as logs:
+                posts = list_blog_posts(blog_dir)
+            self.assertEqual([p.slug for p in posts], ["same-slug"])
+            self.assertTrue(any("same-slug" in msg for msg in logs.output))
+
             with self.assertRaises(ValueError) as ctx:
-                list_blog_posts(blog_dir)
+                validate_blog_posts(blog_dir)
             self.assertIn("same-slug", str(ctx.exception))
             self.assertIn("first.md", str(ctx.exception))
             self.assertIn("second.md", str(ctx.exception))
 
     def test_repo_blog_directory_loads_without_duplicate_slugs(self) -> None:
-        list_blog_posts()
+        validate_blog_posts()
 
-    def test_rewrites_relative_markdown_image_srcs_only(self) -> None:
+    def test_rewrites_relative_markdown_image_srcs_preserving_encoding_and_parts(
+        self,
+    ) -> None:
         md = (
             "# Post\n\n"
             "![chart](chart.png)\n\n"
-            "![diagram](./images/diagram.svg)\n\n"
+            "![diagram](./images/diagram.svg#view)\n\n"
+            "![versioned](images/chart.svg?v=2#top)\n\n"
+            "![spaced](chart%20one.png)\n\n"
             "![static](/static/images/preview.png)\n\n"
+            "![protocol-rel](//cdn.example.com/a.png)\n\n"
             "![remote](https://example.com/a.png)\n"
         )
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -142,8 +153,12 @@ class BlogStoreTests(unittest.TestCase):
             assert post is not None
             rendered = str(post.body_html)
             self.assertIn('src="/blog/assets/chart.png"', rendered)
-            self.assertIn('src="/blog/assets/images/diagram.svg"', rendered)
+            self.assertIn('src="/blog/assets/images/diagram.svg#view"', rendered)
+            self.assertIn('src="/blog/assets/images/chart.svg?v=2#top"', rendered)
+            self.assertIn('src="/blog/assets/chart%20one.png"', rendered)
+            self.assertNotIn("%2520", rendered)
             self.assertIn('src="/static/images/preview.png"', rendered)
+            self.assertIn('src="//cdn.example.com/a.png"', rendered)
             self.assertIn('src="https://example.com/a.png"', rendered)
 
 
@@ -211,6 +226,8 @@ class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
                     f'<{build_blog_canonical_url("hs-code-lookup-tools")}>; rel="canonical"',
                 )
                 self.assertIn('"@type": "BlogPosting"', post.text)
+                self.assertIn("<strong>bold</strong>", post.text)
+                self.assertNotIn("&lt;strong&gt;", post.text)
 
                 head = await self._request("HEAD", "/blog/hs-code-lookup-tools/")
                 self.assertEqual(head.status_code, 200)
@@ -238,6 +255,20 @@ class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn('href="http://testserver/blog/"', home_with_posts.text)
                 self.assertNotIn("https://blog.classifast.com", home_with_posts.text)
 
+    async def test_homepage_survives_duplicate_blog_slugs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blog_dir = Path(tmpdir)
+            (blog_dir / "a.md").write_text(
+                "---\nslug: dup\n---\n# A\n", encoding="utf-8"
+            )
+            (blog_dir / "b.md").write_text(
+                "---\nslug: dup\n---\n# B\n", encoding="utf-8"
+            )
+            with patch("app.blog_store.DEFAULT_BLOG_DIR", blog_dir):
+                with self.assertLogs("app.blog_store", level="ERROR"):
+                    home = await self._request("GET", "/")
+                self.assertEqual(home.status_code, 200)
+
     async def test_serves_blog_assets_and_blocks_markdown_or_traversal(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             blog_dir = Path(tmpdir)
@@ -246,6 +277,7 @@ class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
             img_dir = blog_dir / "images"
             img_dir.mkdir()
             (img_dir / "chart.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            (blog_dir / "chart one.png").write_bytes(b"\x89PNG\r\n\x1a\n")
 
             with patch("app.blog_store.DEFAULT_BLOG_DIR", blog_dir):
                 ok = await self._request("GET", "/blog/assets/images/chart.png")
@@ -253,9 +285,15 @@ class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(ok.content, b"\x89PNG\r\n\x1a\n")
                 for name, value in build_cache_headers(STATIC_MEDIA).items():
                     self.assertEqual(ok.headers[name], value)
+                self.assertEqual(ok.headers["Cache-Tag"], "static-files")
+
+                spaced = await self._request("GET", "/blog/assets/chart%20one.png")
+                self.assertEqual(spaced.status_code, 200)
+                self.assertEqual(spaced.headers["Cache-Tag"], "static-files")
 
                 head = await self._request("HEAD", "/blog/assets/images/chart.png")
                 self.assertEqual(head.status_code, 200)
+                self.assertEqual(head.headers["Cache-Tag"], "static-files")
 
                 for blocked in (
                     "/blog/assets/post.md",
