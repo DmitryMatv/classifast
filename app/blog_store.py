@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import posixpath
 import re
+import struct
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
@@ -16,7 +17,13 @@ from markupsafe import Markup
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_BLOG_DIR = BASE_DIR / "blog"
+_REPO_BLOG_DIR = BASE_DIR / "blog"
+DEFAULT_BLOG_DIR = _REPO_BLOG_DIR
+APP_BLOG_DIR = Path(__file__).resolve().parent / "content" / "blog"
+MEDIA_DIRS = (
+    BASE_DIR / "app" / "static" / "media",
+    BASE_DIR / "public" / "media",
+)
 SITE_TITLE_SUFFIX = " | Classifast"
 BLOG_ASSET_EXTENSIONS = frozenset(
     {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".ico", ".pdf"}
@@ -105,8 +112,71 @@ def _inline_plain_text(token: Token) -> str:
     return "".join(parts).strip()
 
 
+def _resolve_blog_dirs(blog_dir: Path | None = None) -> tuple[Path, ...]:
+    if blog_dir is not None:
+        return (blog_dir.resolve(),)
+    if DEFAULT_BLOG_DIR != _REPO_BLOG_DIR:
+        return (DEFAULT_BLOG_DIR.resolve(),)
+    return (DEFAULT_BLOG_DIR.resolve(), APP_BLOG_DIR.resolve())
+
+
+def _safe_asset_subpath(asset_path: str) -> str | None:
+    if not asset_path or asset_path.startswith("/"):
+        return None
+    normalized = posixpath.normpath(asset_path)
+    parts = normalized.split("/")
+    if any(part in ("", ".", "..") or part.startswith(".") for part in parts):
+        return None
+    if Path(normalized).suffix.lower() not in BLOG_ASSET_EXTENSIONS:
+        return None
+    return normalized
+
+
+def resolve_media_asset_path(media_path: str) -> Path | None:
+    """Resolve a safe static media asset under app/static/media or public/media."""
+    normalized = _safe_asset_subpath(media_path)
+    if not normalized:
+        return None
+    for media_dir in MEDIA_DIRS:
+        base = media_dir.resolve()
+        candidate = (base / normalized).resolve()
+        if candidate.is_relative_to(base) and candidate.is_file():
+            return candidate
+    return None
+
+
+def _read_image_dimensions(path: Path) -> tuple[int, int] | None:
+    """Read width and height from WebP or PNG headers without external libraries."""
+    try:
+        header = path.read_bytes()[:32]
+    except OSError:
+        return None
+
+    if len(header) >= 24 and header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR":
+        width, height = struct.unpack(">II", header[16:24])
+        return (width, height) if width > 0 and height > 0 else None
+
+    if len(header) >= 30 and header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+        chunk = header[12:16]
+        if chunk == b"VP8X":
+            width = 1 + int.from_bytes(header[24:27], "little")
+            height = 1 + int.from_bytes(header[27:30], "little")
+            return width, height
+        if chunk == b"VP8 " and header[23:26] == b"\x9d\x01\x2a":
+            raw_w, raw_h = struct.unpack("<HH", header[26:30])
+            width, height = raw_w & 0x3FFF, raw_h & 0x3FFF
+            return (width, height) if width > 0 and height > 0 else None
+        if chunk == b"VP8L" and header[20] == 0x2F:
+            bits = struct.unpack("<I", header[21:25])[0]
+            width = (bits & 0x3FFF) + 1
+            height = ((bits >> 14) & 0x3FFF) + 1
+            return width, height
+
+    return None
+
+
 def _rewrite_relative_image_srcs(tokens: list[Token]) -> None:
-    """Point relative Markdown image paths to /blog/assets/."""
+    """Point relative Markdown image paths to /blog/assets/ and add dimensions for /media/."""
     for token in tokens:
         if token.type == "image":
             src = str(token.attrGet("src") or "").strip()
@@ -130,6 +200,21 @@ def _rewrite_relative_image_srcs(tokens: list[Token]) -> None:
                         )
                     )
                     token.attrSet("src", rewritten)
+            elif (
+                src
+                and not parsed.scheme
+                and not parsed.netloc
+                and parsed.path.startswith("/media/")
+            ):
+                token.attrSet("loading", "lazy")
+                media_file = resolve_media_asset_path(
+                    unquote(parsed.path.removeprefix("/media/"))
+                )
+                if media_file:
+                    dims = _read_image_dimensions(media_file)
+                    if dims:
+                        token.attrSet("width", str(dims[0]))
+                        token.attrSet("height", str(dims[1]))
         if token.children:
             _rewrite_relative_image_srcs(token.children)
 
@@ -137,21 +222,17 @@ def _rewrite_relative_image_srcs(tokens: list[Token]) -> None:
 def resolve_blog_asset_path(
     asset_path: str, blog_dir: Path | None = None
 ) -> Path | None:
-    """Resolve a safe static asset file inside the blog directory."""
-    if not asset_path or asset_path.startswith("/"):
-        return None
-    normalized = posixpath.normpath(asset_path)
-    parts = normalized.split("/")
-    if any(part in ("", ".", "..") or part.startswith(".") for part in parts):
-        return None
-    if Path(normalized).suffix.lower() not in BLOG_ASSET_EXTENSIONS:
+    """Resolve a safe static asset file inside the blog directories."""
+    normalized = _safe_asset_subpath(asset_path)
+    if not normalized:
         return None
 
-    base = (blog_dir or DEFAULT_BLOG_DIR).resolve()
-    candidate = (base / normalized).resolve()
-    if not candidate.is_relative_to(base) or not candidate.is_file():
-        return None
-    return candidate
+    for directory in _resolve_blog_dirs(blog_dir):
+        base = directory.resolve()
+        candidate = (base / normalized).resolve()
+        if candidate.is_relative_to(base) and candidate.is_file():
+            return candidate
+    return None
 
 
 def _load_post(file_path: Path) -> BlogPost | None:
@@ -199,28 +280,31 @@ def _load_post(file_path: Path) -> BlogPost | None:
     )
 
 
-def _dir_signature(blog_dir: Path) -> tuple[tuple[str, int, int], ...]:
-    if not blog_dir.is_dir():
-        return ()
-    sig: list[tuple[str, int, int]] = []
-    for path in sorted(blog_dir.glob("*.md"), key=lambda p: p.name):
-        if path.name.startswith(("_", ".")) or path.name.lower() == "readme.md":
+def _dir_signature(
+    blog_dirs: tuple[Path, ...],
+) -> tuple[tuple[str, str, int, int], ...]:
+    sig: list[tuple[str, str, int, int]] = []
+    for blog_dir in blog_dirs:
+        if not blog_dir.is_dir():
             continue
-        if path.is_file():
-            st = path.stat()
-            sig.append((path.name, st.st_mtime_ns, st.st_size))
+        for path in sorted(blog_dir.glob("*.md"), key=lambda p: p.name):
+            if path.name.startswith(("_", ".")) or path.name.lower() == "readme.md":
+                continue
+            if path.is_file():
+                st = path.stat()
+                sig.append((str(blog_dir), path.name, st.st_mtime_ns, st.st_size))
     return tuple(sig)
 
 
 @lru_cache(maxsize=8)
 def _load_posts_cached(
-    blog_dir: Path, signature: tuple[tuple[str, int, int], ...]
+    blog_dirs: tuple[Path, ...], signature: tuple[tuple[str, str, int, int], ...]
 ) -> tuple[tuple[BlogPost, ...], dict[str, BlogPost], tuple[str, ...]]:
     by_slug: dict[str, BlogPost] = {}
     errors: list[str] = []
-    for filename, _, _ in signature:
+    for dir_str, filename, _, _ in signature:
         try:
-            post = _load_post(blog_dir / filename)
+            post = _load_post(Path(dir_str) / filename)
         except Exception:
             logger.exception("Failed to parse blog post %s", filename)
             continue
@@ -251,7 +335,7 @@ def _load_posts_cached(
 
 def validate_blog_posts(blog_dir: Path | None = None) -> None:
     """Raise ValueError when duplicate blog slugs exist (for tests/CI)."""
-    resolved = (blog_dir or DEFAULT_BLOG_DIR).resolve()
+    resolved = _resolve_blog_dirs(blog_dir)
     _, _, errors = _load_posts_cached(resolved, _dir_signature(resolved))
     if errors:
         raise ValueError("; ".join(errors))
@@ -262,7 +346,7 @@ def has_blog_posts(blog_dir: Path | None = None) -> bool:
 
 
 def list_blog_posts(blog_dir: Path | None = None) -> list[BlogPost]:
-    resolved = (blog_dir or DEFAULT_BLOG_DIR).resolve()
+    resolved = _resolve_blog_dirs(blog_dir)
     ordered, _, _ = _load_posts_cached(resolved, _dir_signature(resolved))
     return list(ordered)
 
@@ -271,6 +355,6 @@ def get_blog_post(slug: str, blog_dir: Path | None = None) -> BlogPost | None:
     normalized = slug.strip().strip("/").lower()
     if not normalized:
         return None
-    resolved = (blog_dir or DEFAULT_BLOG_DIR).resolve()
+    resolved = _resolve_blog_dirs(blog_dir)
     _, by_slug, _ = _load_posts_cached(resolved, _dir_signature(resolved))
     return by_slug.get(normalized)
