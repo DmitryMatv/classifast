@@ -152,7 +152,11 @@ def _read_image_dimensions(path: Path) -> tuple[int, int] | None:
     except OSError:
         return None
 
-    if len(header) >= 24 and header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR":
+    if (
+        len(header) >= 24
+        and header[:8] == b"\x89PNG\r\n\x1a\n"
+        and header[12:16] == b"IHDR"
+    ):
         width, height = struct.unpack(">II", header[16:24])
         return (width, height) if width > 0 and height > 0 else None
 
