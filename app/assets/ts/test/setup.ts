@@ -34,7 +34,31 @@ function createClerkMock(): ClerkInstance {
   };
 }
 
+function ensureJsdomWebStorage(): void {
+  // Node 25+ defines globalThis.localStorage/sessionStorage getters, causing
+  // Vitest's jsdom populateGlobal to skip copying jsdom's Storage instances.
+  const jsdomWindow = (
+    globalThis as typeof globalThis & {
+      jsdom?: { window?: { localStorage?: Storage; sessionStorage?: Storage } };
+    }
+  ).jsdom?.window;
+  if (!jsdomWindow) return;
+
+  for (const key of ["localStorage", "sessionStorage"] as const) {
+    const storage = jsdomWindow[key];
+    if (!storage) continue;
+    Object.defineProperty(window, key, {
+      configurable: true,
+      writable: true,
+      value: storage,
+    });
+  }
+}
+
+ensureJsdomWebStorage();
+
 beforeEach(() => {
+  ensureJsdomWebStorage();
   window.__commonLifecycleAbort?.abort();
   window.__classifierLifecycleAbort?.abort();
   window.__classifierHistoryAbort?.abort();
@@ -51,6 +75,9 @@ beforeEach(() => {
   document.documentElement.className = "";
   try {
     window.localStorage.clear();
+  } catch {}
+  try {
+    window.sessionStorage.clear();
   } catch {}
 
   delete window.__authReady;

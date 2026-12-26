@@ -42,9 +42,6 @@
 
     <meta name="msvalidate.01" content="047F82015E36CB871F2BCF50095278F1" />
 
-    <!-- Body and display fonts from Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://clerk.classifast.com" crossorigin>
     <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
     <script type="importmap">{{ asset_import_map() }}</script>
@@ -878,7 +875,8 @@
                             role="link" aria-label="Mapping Files">Mapping</a></li>
                     <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
                             class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
-                            role="link" aria-label="Blog">Blog</a>{% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener"
+                            role="link" aria-label="Blog">Blog</a>{% else %}<a href="https://blog.classifast.com"
+                            target="_blank" rel="noopener"
                             class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
                             role="link" aria-label="Blog">Blog</a>{% endif %}</li>
                     <li class="hidden md:block"><a href="https://rapidapi.com/DmitryMatv/api/classifast-api"
@@ -913,7 +911,9 @@
                         <span>Open crosswalk files and jump between classification systems.</span>
                     </a>
                     <div class="menu-link-list mt-3">
-                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>{% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>{% endif %}
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>
+                        {% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>
+                        {% endif %}
                         <a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank"
                             rel="noopener">API</a>
                     </div>

@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <title>{% block title %}Blog | Classifast{% endblock %}</title>
-    <meta name="description" content="{% block description %}Practical guides on HS, HTS, CN, UNSPSC, NAICS, CPV, and product classification from Classifast.{% endblock %}">
+    <meta name="description"
+        content="{% block description %}Practical guides on HS, HTS, CN, UNSPSC, NAICS, CPV, and product classification from Classifast.{% endblock %}">
     <meta name="author" content="{% block author %}Dmitry Matv{% endblock %}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
@@ -26,12 +27,18 @@
     <meta name="twitter:description" content="{{ self.description() }}">
     <meta name="twitter:image" content="https://classifast.com/static/images/preview.png">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+            rel="stylesheet">
+    </noscript>
 
-    <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
@@ -43,25 +50,128 @@
     {% block head_extra %}{% endblock %}
 
     <style>
-        .blog-prose { color: #334155; font-size: 1.02rem; line-height: 1.75; }
-        .blog-prose p { margin: 0 0 1.15rem; }
-        .blog-prose h2 { color: #0f172a; font-size: 1.4rem; font-weight: 700; margin: 2.2rem 0 0.8rem; padding-bottom: 0.4rem; border-bottom: 1px solid #e2e8f0; }
-        .blog-prose h3 { color: #0f172a; font-size: 1.12rem; font-weight: 700; margin: 1.6rem 0 0.5rem; }
-        .blog-prose a { color: #0369a1; text-decoration: underline; text-underline-offset: 2px; }
-        .blog-prose a:hover { color: #075985; }
-        .blog-prose strong { color: #0f172a; font-weight: 600; }
-        .blog-prose ul, .blog-prose ol { margin: 0 0 1.2rem; padding-left: 1.5rem; }
-        .blog-prose ul { list-style: disc; }
-        .blog-prose ol { list-style: decimal; }
-        .blog-prose li { margin-bottom: 0.45rem; }
-        .blog-prose blockquote { margin: 1.4rem 0; padding: 0.8rem 1rem; border-left: 3px solid #0284c7; background: #f8fafc; color: #475569; }
-        .blog-prose code { font-family: 'JetBrains Mono', monospace; font-size: 0.88em; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 0.25rem; padding: 0.1rem 0.3rem; }
-        .blog-prose pre { margin: 1.4rem 0; padding: 1rem; background: #0f172a; color: #e2e8f0; border-radius: 0.5rem; overflow-x: auto; }
-        .blog-prose pre code { background: transparent; border: 0; padding: 0; color: inherit; }
-        .blog-prose table { display: block; overflow-x: auto; width: 100%; border-collapse: collapse; margin: 1.4rem 0; font-size: 0.93rem; line-height: 1.5; }
-        .blog-prose th, .blog-prose td { padding: 0.65rem 0.85rem; border: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
-        .blog-prose thead th { background: #f8fafc; color: #0f172a; font-weight: 600; }
-        .blog-prose img { max-width: 100%; height: auto; border-radius: 0.5rem; margin: 1.4rem 0; }
+        .blog-prose {
+            color: #334155;
+            font-size: 1.02rem;
+            line-height: 1.75;
+        }
+
+        .blog-prose p {
+            margin: 0 0 1.15rem;
+        }
+
+        .blog-prose h2 {
+            color: #0f172a;
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin: 2.2rem 0 0.8rem;
+            padding-bottom: 0.4rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .blog-prose h3 {
+            color: #0f172a;
+            font-size: 1.12rem;
+            font-weight: 700;
+            margin: 1.6rem 0 0.5rem;
+        }
+
+        .blog-prose a {
+            color: #0369a1;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+        .blog-prose a:hover {
+            color: #075985;
+        }
+
+        .blog-prose strong {
+            color: #0f172a;
+            font-weight: 600;
+        }
+
+        .blog-prose ul,
+        .blog-prose ol {
+            margin: 0 0 1.2rem;
+            padding-left: 1.5rem;
+        }
+
+        .blog-prose ul {
+            list-style: disc;
+        }
+
+        .blog-prose ol {
+            list-style: decimal;
+        }
+
+        .blog-prose li {
+            margin-bottom: 0.45rem;
+        }
+
+        .blog-prose blockquote {
+            margin: 1.4rem 0;
+            padding: 0.8rem 1rem;
+            border-left: 3px solid #0284c7;
+            background: #f8fafc;
+            color: #475569;
+        }
+
+        .blog-prose code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.88em;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.25rem;
+            padding: 0.1rem 0.3rem;
+        }
+
+        .blog-prose pre {
+            margin: 1.4rem 0;
+            padding: 1rem;
+            background: #0f172a;
+            color: #e2e8f0;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+        }
+
+        .blog-prose pre code {
+            background: transparent;
+            border: 0;
+            padding: 0;
+            color: inherit;
+        }
+
+        .blog-prose table {
+            display: block;
+            overflow-x: auto;
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.4rem 0;
+            font-size: 0.93rem;
+            line-height: 1.5;
+        }
+
+        .blog-prose th,
+        .blog-prose td {
+            padding: 0.65rem 0.85rem;
+            border: 1px solid #e2e8f0;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .blog-prose thead th {
+            background: #f8fafc;
+            color: #0f172a;
+            font-weight: 600;
+        }
+
+        .blog-prose img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 0.5rem;
+            margin: 1.4rem 0;
+        }
     </style>
 </head>
 
@@ -80,10 +190,14 @@
             </div>
             <nav aria-label="Main navigation">
                 <ul class="flex space-x-5 items-center text-sm md:text-base">
-                    <li><a href="{{ url_for('read_root') }}" class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2">Home</a></li>
-                    <li><a href="{{ url_for('show_mapping_index') }}" class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2">Mapping</a></li>
-                    <li><a href="{{ url_for('show_blog_index') }}" class="text-sky-700 font-medium hover:underline underline-offset-2">Blog</a></li>
-                    <li><a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank" rel="noopener" class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2">API</a></li>
+                    <li><a href="{{ url_for('read_root') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2">Home</a></li>
+                    <li><a href="{{ url_for('show_mapping_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2">Mapping</a></li>
+                    <li><a href="{{ url_for('show_blog_index') }}"
+                            class="text-sky-700 font-medium hover:underline underline-offset-2">Blog</a></li>
+                    <li><a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2">API</a></li>
                 </ul>
             </nav>
         </div>

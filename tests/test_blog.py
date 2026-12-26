@@ -2,6 +2,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from datetime import date
+from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
 
@@ -338,6 +339,100 @@ class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
             }
             self.assertIn("https://classifast.com/blog/", locs)
             self.assertIn("https://classifast.com/blog/hs-code-lookup-tools/", locs)
+
+    async def test_google_fonts_are_non_blocking_and_have_no_dead_preconnects(
+        self,
+    ) -> None:
+        class LinkCollector(HTMLParser):
+            def __init__(self) -> None:
+                super().__init__()
+                self.in_noscript = False
+                self.links: list[tuple[bool, dict[str, str | None]]] = []
+
+            def handle_starttag(
+                self, tag: str, attrs: list[tuple[str, str | None]]
+            ) -> None:
+                if tag == "noscript":
+                    self.in_noscript = True
+                elif tag == "link":
+                    self.links.append((self.in_noscript, dict(attrs)))
+
+            def handle_endtag(self, tag: str) -> None:
+                if tag == "noscript":
+                    self.in_noscript = False
+
+        def collect_links(html: str) -> list[tuple[bool, dict[str, str | None]]]:
+            parser = LinkCollector()
+            parser.feed(html)
+            return parser.links
+
+        blog_response = await self._request("GET", "/blog/")
+        self.assertEqual(blog_response.status_code, 200)
+        blog_links = collect_links(blog_response.text)
+
+        font_href = (
+            "https://fonts.googleapis.com/css2?"
+            "family=Inter:wght@400;500;600;700&"
+            "family=JetBrains+Mono:wght@400;600&display=swap"
+        )
+        font_links = [
+            (in_noscript, attrs)
+            for in_noscript, attrs in blog_links
+            if attrs.get("href") == font_href
+        ]
+        self.assertIn(
+            (False, {"rel": "preload", "as": "style", "href": font_href}),
+            font_links,
+        )
+        self.assertIn(
+            (
+                False,
+                {
+                    "href": font_href,
+                    "rel": "stylesheet",
+                    "media": "print",
+                    "onload": "this.onload=null;this.media='all'",
+                },
+            ),
+            font_links,
+        )
+        self.assertIn(
+            (True, {"href": font_href, "rel": "stylesheet"}),
+            font_links,
+        )
+
+        blocking_font_links = [
+            attrs
+            for in_noscript, attrs in blog_links
+            if not in_noscript
+            and attrs.get("rel") == "stylesheet"
+            and "fonts.googleapis.com" in (attrs.get("href") or "")
+            and attrs.get("media") != "print"
+        ]
+        self.assertEqual(blocking_font_links, [])
+
+        home_response = await self._request("GET", "/")
+        self.assertEqual(home_response.status_code, 200)
+
+        templates_dir = Path(__file__).resolve().parents[1] / "app" / "templates"
+        template_files = sorted(templates_dir.glob("*.html"))
+        self.assertTrue(template_files)
+
+        sources = [
+            ("/blog/", blog_response.text),
+            ("/", home_response.text),
+            *((path.name, path.read_text(encoding="utf-8")) for path in template_files),
+        ]
+        dead_hosts = ("fonts.googleapis.com", "fonts.gstatic.com")
+        for label, html in sources:
+            with self.subTest(source=label):
+                dead_preconnects = [
+                    attrs
+                    for _, attrs in collect_links(html)
+                    if attrs.get("rel") == "preconnect"
+                    and any(host in (attrs.get("href") or "") for host in dead_hosts)
+                ]
+                self.assertEqual(dead_preconnects, [])
 
 
 if __name__ == "__main__":

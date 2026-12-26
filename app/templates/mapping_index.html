@@ -33,8 +33,6 @@
         content="Browse direct crosswalk files, download sample CSVs, and buy full mapping files for UNSPSC, CPV, and related standards.">
     <meta name="twitter:image" content="https://classifast.com/static/images/preview.png">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
     <script type="importmap">{{ asset_import_map() }}</script>
     <link rel="modulepreload" href="{{ asset_url('/js/clerk-helpers.js') }}">
@@ -427,7 +425,8 @@
                             role="link" aria-label="Home">Home</a></li>
                     <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
                             class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
-                            role="link" aria-label="Blog">Blog</a>{% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener"
+                            role="link" aria-label="Blog">Blog</a>{% else %}<a href="https://blog.classifast.com"
+                            target="_blank" rel="noopener"
                             class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
                             role="link" aria-label="Blog">Blog</a>{% endif %}</li>
                     <li><a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank" rel="noopener"
@@ -453,7 +452,9 @@
                     </a>
                     <div class="menu-link-list mt-3">
                         <a href="{{ url_for('read_root') }}">Home</a>
-                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>{% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>{% endif %}
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>
+                        {% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>
+                        {% endif %}
                     </div>
                 </section>
                 <section>
@@ -567,7 +568,8 @@
                                 Download sample CSV
                             </a>
                             <a href="{{ url_for('show_mapping_product_page', slug=product.slug) }}"
-                                class="secondary-link text-center">Learn more about {{ product.source_standard }} to {{ product.target_standard }}
+                                class="secondary-link text-center">Learn more about
+                                {{ product.source_standard }} to {{ product.target_standard }}
                             </a>
                         </div>
                     </div>
