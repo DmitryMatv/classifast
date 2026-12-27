@@ -26,7 +26,7 @@ The North American Industry Classification System (NAICS) is the standard across
 
 For a complete U.S. filing walkthrough covering IRS Schedule C Line B, SAM.gov registrations, and SBA size standards, see [How Do I Find My NAICS Code?](/blog/how-to-find-your-naics-code/).
 
-Before NAICS, U.S. agencies used the four-digit Standard Industrial Classification (SIC) system. Legacy SIC codes still appear in commercial business databases and certain regulatory workflows. The [OSHA Standard Industrial Classification (SIC) Manual](https://www.osha.gov/data/sic-manual) organizes legacy US SIC into 10 lettered Divisions (Divisions A through J) and 2-digit Major Groups from `01` (Agricultural Production Crops) through `99` (Nonclassifiable Establishments). If you hold an older 4-digit US SIC code, you can search it on [NAICS.com](https://www.naics.com/search/) to locate the corresponding 2022 NAICS code.
+Before NAICS, U.S. agencies used the four-digit Standard Industrial Classification (SIC) system. Legacy SIC codes still appear in commercial business databases and certain regulatory workflows. The [OSHA Standard Industrial Classification (SIC) Manual](https://www.osha.gov/data/sic-manual) organizes legacy US SIC into 10 lettered Divisions (Divisions A through J) and 2-digit Major Groups from `01` (Agricultural Production Crops) through `99` (Nonclassifiable Establishments). If you hold an older 4-digit US SIC code, you can search it on [NAICS.com](https://www.naics.com/search/) to locate the corresponding 2022 NAICS code. For a full side-by-side breakdown of legacy US SIC, 2022 NAICS, and 5-digit UK SIC plus conversion steps, see [SIC vs NAICS Codes](/blog/sic-vs-naics/).
 
 ### UK SIC 2007 vs. UK SIC 2026
 
