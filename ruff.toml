@@ -5,3 +5,8 @@ select = ["E4", "E7", "E9", "F", "I"]
 
 [lint.isort]
 known-first-party = ["app"]
+
+[format]
+# Blog posts are published as Markdown (including via ClicksPal); don't fail CI
+# on line-wrapping inside fenced code examples.
+exclude = ["app/content/blog/*.md"]

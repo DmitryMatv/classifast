@@ -30,7 +30,7 @@ RUN groupadd --system appgroup && \
     useradd --system --gid appgroup --no-create-home appuser
 
 COPY --chown=appuser:appgroup app ./app
-COPY --chown=appuser:appgroup blog ./blog
+COPY --chown=appuser:appgroup public ./public
 COPY --from=frontend-builder --chown=appuser:appgroup /frontend/app/static/ ./app/static/
 
 USER appuser

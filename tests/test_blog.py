@@ -306,6 +306,44 @@ class BlogRouteTests(unittest.IsolatedAsyncioTestCase):
                         resp = await self._request("GET", blocked)
                         self.assertEqual(resp.status_code, 404)
 
+    async def test_published_blog_posts_and_media_images_are_served(self) -> None:
+        class ImgCollector(HTMLParser):
+            def __init__(self) -> None:
+                super().__init__()
+                self.imgs: list[dict[str, str | None]] = []
+
+            def handle_starttag(
+                self, tag: str, attrs: list[tuple[str, str | None]]
+            ) -> None:
+                if tag == "img":
+                    self.imgs.append(dict(attrs))
+
+        posts = list_blog_posts()
+        self.assertTrue(posts)
+
+        media_srcs_checked = 0
+        for post in posts:
+            with self.subTest(slug=post.slug):
+                resp = await self._request("GET", f"/blog/{post.slug}/")
+                self.assertEqual(resp.status_code, 200)
+
+                parser = ImgCollector()
+                parser.feed(resp.text)
+                for attrs in parser.imgs:
+                    src = attrs.get("src") or ""
+                    if not src.startswith("/media/"):
+                        continue
+                    media_srcs_checked += 1
+                    self.assertTrue(attrs.get("width"))
+                    self.assertTrue(attrs.get("height"))
+                    media_resp = await self._request("GET", src)
+                    self.assertEqual(media_resp.status_code, 200)
+                    for name, value in build_cache_headers(STATIC_MEDIA).items():
+                        self.assertEqual(media_resp.headers[name], value)
+                    self.assertEqual(media_resp.headers["Cache-Tag"], "static-files")
+
+        self.assertGreaterEqual(media_srcs_checked, 2)
+
     async def test_sitemap_includes_blog_urls_only_when_posts_exist(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             blog_dir = Path(tmpdir)

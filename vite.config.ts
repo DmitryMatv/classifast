@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  publicDir: false,
   plugins: [tailwindcss()],
   build: {
     outDir: "app/static",
