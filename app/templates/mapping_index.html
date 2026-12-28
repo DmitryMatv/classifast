@@ -19,19 +19,25 @@
     <link rel="icon" href="/static/images/favicon-16x16.png" type="image/png" sizes="16x16">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png">
 
+    {% set og_preview_title = 'Classification Mapping Files and Crosswalks' %}
+    {% set og_preview_image_url = og_image_url('mapping') %}
     <meta property="og:type" content="website">
     <meta property="og:title" content="Classification Mapping Files and Crosswalks | Classifast">
     <meta property="og:description"
         content="Direct mapping files for procurement, finance, ERP, and taxonomy conversion workflows, with sample CSV downloads and easy checkout.">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:site_name" content="classifast.com">
-    <meta property="og:image" content="https://classifast.com/static/images/preview.png">
+    <meta property="og:image" content="{{ og_preview_image_url }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ og_preview_title }}">
 
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Classification Mapping Files and Crosswalks | Classifast">
     <meta name="twitter:description"
         content="Browse direct crosswalk files, download sample CSVs, and buy full mapping files for UNSPSC, CPV, and related standards.">
-    <meta name="twitter:image" content="https://classifast.com/static/images/preview.png">
+    <meta name="twitter:image" content="{{ og_preview_image_url }}">
 
     <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
     <script type="importmap">{{ asset_import_map() }}</script>

@@ -20,12 +20,16 @@
     <meta property="og:description" content="{{ self.description() }}">
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:site_name" content="classifast.com">
-    <meta property="og:image" content="https://classifast.com/static/images/preview.png">
+    <meta property="og:image" content="{% block og_image %}{{ og_image_url('blog') }}{% endblock %}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{% block og_image_alt %}Classifast Blog{% endblock %}">
 
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ self.title() }}">
     <meta name="twitter:description" content="{{ self.description() }}">
-    <meta name="twitter:image" content="https://classifast.com/static/images/preview.png">
+    <meta name="twitter:image" content="{{ self.og_image() }}">
 
     <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
     <link rel="preload" as="style"

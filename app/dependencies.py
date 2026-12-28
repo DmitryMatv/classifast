@@ -11,6 +11,7 @@ from jwt.jwks_client import PyJWKClient
 from markupsafe import Markup, escape
 
 from .blog_store import has_blog_posts
+from .og_image import build_og_image_url
 
 # Line markers used by the ISIC and NACE explanatory notes, by nesting level.
 DEFINITION_BULLET_LEVELS = {"-": 1, "*": 2, "•": 2, "◦": 3}
@@ -225,6 +226,7 @@ env_globals["asset_url"] = asset_url
 env_globals["build_code_detail_url"] = build_code_detail_url
 env_globals["has_blog_posts"] = has_blog_posts
 env_globals["is_hierarchy_path_definition"] = is_hierarchy_path_definition
+env_globals["og_image_url"] = build_og_image_url
 
 # Clerk Authentication Configuration
 CLERK_SECRET_KEY = os.getenv("CLERK_SECRET_KEY")

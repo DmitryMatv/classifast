@@ -55,6 +55,7 @@ from .mapping_store import (
     get_mapping_product,
     list_mapping_products,
 )
+from .og_image import render_og_image_png, resolve_og_image_spec
 from .query_enhancer import EnhancementStatus
 from .rate_limit import lookup_rate_limit_exceeded
 from .usage_tracker import (
@@ -404,6 +405,27 @@ async def show_blog_post_page(request: Request, slug: str):
     )
     response.headers.update(build_page_headers(canonical_url))
     return response
+
+
+@router.get("/og-image.png", include_in_schema=False)
+@router.head("/og-image.png", include_in_schema=False)
+async def serve_og_image(
+    request: Request,
+    page: str = Query(default=""),
+) -> Response:
+    spec = resolve_og_image_spec(page)
+    if spec is None:
+        raise HTTPException(status_code=404, detail="OG image not found")
+    headers = {
+        **build_cache_headers(STATIC_MEDIA),
+        "Vary": "Accept-Encoding",
+        "Cache-Tag": "og-images",
+    }
+    if request.method == "HEAD":
+        return Response(media_type="image/png", headers=headers)
+    title, kind = spec
+    content = render_og_image_png(title=title, kind=kind)
+    return Response(content=content, media_type="image/png", headers=headers)
 
 
 @router.get("/{classifier_type}", include_in_schema=False)

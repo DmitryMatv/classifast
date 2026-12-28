@@ -4,6 +4,8 @@
 {% block description %}{{ post.description }}{% endblock %}
 {% block author %}{{ post.author }}{% endblock %}
 {% block og_type %}article{% endblock %}
+{% block og_image %}{{ og_image_url('blog:' ~ post.slug) }}{% endblock %}
+{% block og_image_alt %}{{ post.h1 }}{% endblock %}
 
 {% block head_extra %}
 {% if post.published_iso %}
