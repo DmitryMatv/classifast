@@ -621,6 +621,7 @@ DYNAMIC_SITEMAP_URLS = (
     "https://classifast.com/hs-tariff-code-ebay/",
     "https://classifast.com/commodity-codes/",
     "https://classifast.com/hs-code-checker/",
+    "https://classifast.com/naics-code-api/",
 )
 
 

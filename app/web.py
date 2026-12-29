@@ -599,6 +599,51 @@ async def show_hs_code_checker_page(request: Request):
     return response
 
 
+@router.get("/naics-code-api", include_in_schema=False)
+@router.head("/naics-code-api", include_in_schema=False)
+async def redirect_naics_code_api_page(request: Request):
+    return RedirectResponse(
+        url=f"/naics-code-api/{_query_suffix(request)}", status_code=301
+    )
+
+
+@router.get("/naics-code-api/", response_class=HTMLResponse)
+@router.head("/naics-code-api/")
+async def show_naics_code_api_page(request: Request):
+    """Serves the RapidAPI NAICS Code Classification API documentation and request builder."""
+    canonical_url = "https://classifast.com/naics-code-api/"
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    naics_config = CLASSIFIER_CONFIG["NAICS"]
+    naics_versions = list(naics_config["versions"].keys())
+    naics_first_version = naics_config["versions"][naics_versions[0]]
+    standards_list = [
+        {
+            "key": key,
+            "title": cfg["title"],
+            "versions": list(cfg["versions"].keys()),
+        }
+        for key, cfg in CLASSIFIER_CONFIG.items()
+    ]
+
+    today = datetime.now()
+    response = templates.TemplateResponse(
+        request,
+        "naics_api_page.html",
+        {
+            "canonical_url": canonical_url,
+            "current_year": today.year,
+            "naics_example": naics_config["example"],
+            "naics_versions": naics_versions,
+            "naics_base_url": naics_first_version.get("base_url", ""),
+            "standards_list": standards_list,
+        },
+    )
+    response.headers.update(build_page_headers(canonical_url))
+    return response
+
+
 @router.get("/{classifier_type}", include_in_schema=False)
 @router.head("/{classifier_type}", include_in_schema=False)
 async def redirect_classifier_page_no_slash(classifier_type: str, request: Request):

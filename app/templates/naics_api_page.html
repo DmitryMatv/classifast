@@ -1,0 +1,1136 @@
+{%- set page_title_text = 'NAICS Code API (2022 RapidAPI JSON) | Classifast' -%}
+{%- set page_description_text = 'Classify free-text business descriptions into 2022 NAICS codes via RapidAPI JSON. View parameters, confidence scores, Python/cURL examples, and error codes.' -%}
+{%- set rapidapi_url = 'https://rapidapi.com/DmitryMatv/api/classifast-api' -%}
+{%- set rapidapi_host_placeholder = '<rapidapi-host-from-classifast-api-listing>' -%}
+{%- set rapidapi_key_placeholder = '<your-rapidapi-key>' -%}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title id="page-title">{{ page_title_text }}</title>
+    <meta name="description" content="{{ page_description_text }}">
+    <meta name="keywords"
+        content="naics code api, naics code lookup api, naics api python, 2022 naics json api, rapidapi naics classifier, business classification api">
+    <meta name="author" content="Dmitry Matv">
+    <meta name="creator" content="Dmitry Matv">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="home" href="{{ url_for('read_root') }}">
+    <link rel="icon" href="/static/images/favicon-32x32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/static/images/favicon-16x16.png" type="image/png" sizes="16x16">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ page_title_text }}">
+    <meta property="og:description" content="{{ page_description_text }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:site_name" content="classifast.com">
+    <meta property="og:image" content="{{ og_image_url(page_title_text, 'API Reference') }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Classifast NAICS Code Classification API (RapidAPI)">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ page_title_text }}">
+    <meta name="twitter:description" content="{{ page_description_text }}">
+    <meta name="twitter:image" content="{{ og_image_url(page_title_text, 'API Reference') }}">
+    <meta name="twitter:site" content="@DimonBitcoin">
+    <meta name="twitter:creator" content="@DimonBitcoin">
+
+    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap"
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap"
+            rel="stylesheet">
+    </noscript>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-JK3ESE6CJR');
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://classifast.com/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "NAICS Code Finder",
+                "item": "https://classifast.com/NAICS/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "NAICS Code Classification API",
+                "item": {{ canonical_url | tojson }}
+            }
+        ]
+    }
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": "How do I find my NAICS code without using an API?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Use the free browser lookup at https://classifast.com/NAICS/ with no account required. Paste a plain-text description of your primary business activity to get ranked 2022 NAICS matches with confidence scores. For a step-by-step walkthrough, read https://classifast.com/blog/how-to-find-your-naics-code/."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Is there a free NAICS code lookup or API tier?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Browser lookups at https://classifast.com/NAICS/ are free to use with no account required (10 anonymous searches or 30 searches for signed-in free accounts when quota metering is active). Pro costs $27/month via Polar for unlimited web results across all 14 standards. Programmatic API access runs through RapidAPI Hub (classifast-api); check the RapidAPI listing for current API plans and limits."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "How do I verify I am using the right 6-digit NAICS code?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "NAICS is designed for businesses to self-code by their primary revenue-generating activity. Request top_k greater than 1 for multi-activity companies, compare the returned similarity scores, and open each result's url field (https://www.naics.com/code-search/?trms=<code>) to read the full industry description before finalizing the code."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Why does a NAICS code matter for underwriting, lending, and credit decisions?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Lenders, insurers, onboarding platforms, and government agencies use 6-digit NAICS codes to categorize a business's primary economic activity for risk assessment, reporting, and eligibility. In federal contracting, the SBA assigns small business size standards per NAICS code based on employee count or annual receipts, with exceptions by industry, and agencies such as SAM accept multiple NAICS codes for companies with more than one line of business."
+                }
+            }
+        ]
+    }
+    </script>
+
+    <style>
+        .container {
+            width: 100%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .api-surface {
+            background-color: #f1f5f9;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .code-panel {
+            background-color: #0f172a;
+            color: #e2e8f0;
+            border-radius: 0.5rem;
+            border: 1px solid #1e293b;
+            overflow: hidden;
+        }
+
+        .code-panel pre {
+            margin: 0;
+            padding: 1rem;
+            overflow-x: auto;
+            font-size: 0.8125rem;
+            line-height: 1.55;
+            tab-size: 2;
+        }
+
+        .tab-btn {
+            border-bottom: 2px solid transparent;
+            color: #94a3b8;
+            transition: color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .tab-btn:hover {
+            color: #e2e8f0;
+        }
+
+        .tab-btn[aria-selected="true"] {
+            color: #ffffff;
+            border-bottom-color: #38bdf8;
+        }
+
+        .mobile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 0.75rem);
+            right: 1rem;
+            width: min(44rem, calc(100vw - 2rem));
+            background: rgba(255, 255, 255, 0.99);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.3);
+            border-radius: 0.5rem;
+            z-index: 60;
+            backdrop-filter: blur(16px);
+            overflow: hidden;
+        }
+
+        .mobile-menu.active {
+            display: block;
+        }
+
+        .hamburger {
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            padding: 4px;
+            background: transparent;
+            border: 0;
+            appearance: none;
+            -webkit-appearance: none;
+            position: relative;
+            z-index: 70;
+            touch-action: manipulation;
+        }
+
+        .menu-panel {
+            display: grid;
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.75fr);
+            gap: 1.25rem;
+            padding: 1.25rem;
+        }
+
+        .menu-section-title {
+            margin: 0 0 0.75rem 0;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .menu-feature-link {
+            display: block;
+            padding: 0.85rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            color: #0f172a;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-feature-link:hover {
+            border-color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .menu-feature-link strong {
+            display: block;
+            font-size: 0.95rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .menu-feature-link span {
+            display: block;
+            font-size: 0.85rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        .menu-link-list {
+            display: grid;
+            gap: 0.25rem;
+        }
+
+        .menu-link-list a {
+            display: block;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.25rem;
+            color: #475569;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .menu-link-list a:hover {
+            background-color: #f8fafc;
+            color: #0369a1;
+        }
+
+        .menu-chip-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            overflow: hidden;
+        }
+
+        .menu-chip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.75rem;
+            padding: 0.6rem;
+            background: #fff;
+            box-shadow: 0 0 0 1px #e2e8f0;
+            color: #0f172a;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-chip:hover {
+            color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .hamburger span {
+            width: 24px;
+            height: 2px;
+            background-color: #0f172a;
+            margin: 3px 0;
+            transition: 0.3s;
+            border-radius: 1px;
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(-45deg) translate(-5px, 6px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(45deg) translate(-5px, -6px);
+        }
+
+        @media (max-width: 768px) {
+            .desktop-nav {
+                display: none;
+            }
+
+            .mobile-hidden {
+                display: none;
+            }
+
+            .mobile-menu {
+                width: 95vw;
+                right: 50%;
+                transform: translateX(50%);
+            }
+
+            .menu-panel {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+                padding: 1rem;
+            }
+
+            .menu-chip-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+    </style>
+</head>
+
+<body class="api-surface text-gray-800 flex flex-col min-h-screen"
+    style="font-family: 'Inter', sans-serif; font-feature-settings: 'liga' 1, 'calt' 1;">
+    <header class="bg-white border-b border-slate-200 relative z-10">
+        <div class="container mx-auto flex min-h-14 justify-between items-center max-w-6xl px-4">
+            <a href="{{ url_for('read_root') }}" class="flex items-center">
+                <span class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></span>
+            </a>
+            <p class="text-sm md:text-xl font-medium text-slate-600 mobile-hidden">
+                NAICS Code API
+            </p>
+
+            <nav class="desktop-nav ml-auto mr-6" role="navigation" aria-label="Main navigation">
+                <ul class="flex space-x-6 items-center">
+                    <li><a href="{{ url_for('read_root') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                    <li><a href="/NAICS/"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">NAICS Lookup</a></li>
+                    <li><a href="{{ url_for('show_mapping_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Mapping</a></li>
+                    <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Blog</a>{% else %}<a href="https://blog.classifast.com"
+                            target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Blog</a>{% endif %}</li>
+                    <li><a href="{{ rapidapi_url }}" target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">RapidAPI</a></li>
+                </ul>
+            </nav>
+
+            <button class="hamburger" id="mobile-menu-button" type="button" aria-label="Toggle mobile menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+        <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
+            <div class="menu-panel">
+                <section>
+                    <p class="menu-section-title">Current page</p>
+                    <a href="/naics-code-api/" class="menu-feature-link">
+                        <strong>NAICS Code Classification API</strong>
+                        <span>RapidAPI JSON endpoints, query parameters, confidence-scored responses, and code snippets.</span>
+                    </a>
+                    <div class="menu-link-list mt-3">
+                        <a href="{{ url_for('read_root') }}">Home</a>
+                        <a href="/NAICS/">NAICS Code Lookup</a>
+                        <a href="/commodity-codes/">Commodity Code Finder</a>
+                        <a href="{{ url_for('show_mapping_index') }}">Mapping</a>
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>
+                        {% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>
+                        {% endif %}
+                    </div>
+                </section>
+                <section>
+                    <p class="menu-section-title">All classifiers</p>
+                    <div class="menu-chip-grid">
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UNSPSC') }}" class="menu-chip">UNSPSC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='GPC') }}" class="menu-chip">GS1 GPC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='EMDN') }}" class="menu-chip">EMDN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NAICS') }}" class="menu-chip">NAICS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CN') }}" class="menu-chip">CN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ETIM') }}" class="menu-chip">ETIM</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ISIC') }}" class="menu-chip">ISIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}" class="menu-chip">HS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}" class="menu-chip">HTS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NACE') }}" class="menu-chip">NACE</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}" class="menu-chip">UK SIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
+                    </div>
+                </section>
+            </div>
+        </nav>
+    </header>
+
+    <main class="grow container mx-auto px-4 py-6 max-w-5xl mb-6">
+        <nav class="mb-4" aria-label="Breadcrumb">
+            <ol class="flex flex-wrap items-center text-gray-600 text-sm">
+                <li><a href="{{ url_for('read_root') }}"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <a href="/NAICS/"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">NAICS Code Finder</a>
+                </li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <span class="text-gray-800">NAICS Code Classification API</span>
+                </li>
+            </ol>
+        </nav>
+
+        <!-- Hero + Interactive Request Builder (First Screen) -->
+        <section id="request-builder" class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs mb-6"
+            aria-labelledby="api-heading">
+            <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                <div class="max-w-3xl">
+                    <h1 id="api-heading" class="text-2xl md:text-3xl font-bold text-gray-900">
+                        NAICS Code Classification API (RapidAPI)
+                    </h1>
+                    <p class="mt-2 text-gray-600">
+                        Send a plain-text business description to <code class="mono text-sm bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">GET /api/v1/rapid/classify</code> with <code class="mono text-sm bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">standard=NAICS</code> and receive ranked 2022 NAICS matches, similarity scores, and reference URLs as JSON.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                    <a href="{{ rapidapi_url }}" target="_blank" rel="noopener"
+                        class="inline-flex items-center justify-center rounded-md bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 transition-colors">
+                        Open on RapidAPI Hub
+                    </a>
+                    <a href="/NAICS/"
+                        class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
+                        Try Free Lookup
+                    </a>
+                </div>
+            </div>
+
+            <div class="mt-6 grid gap-4 md:grid-cols-12 md:items-end">
+                <div class="md:col-span-6">
+                    <label for="builder-query" class="block text-sm font-medium text-gray-700 mb-1">
+                        Business description (<code class="mono text-xs">query</code>)
+                    </label>
+                    <input id="builder-query" type="text" value="{{ naics_example }}"
+                        placeholder="Describe the primary business activity"
+                        class="w-full px-3 py-2 border border-gray-400 rounded text-sm text-gray-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                </div>
+                <div class="md:col-span-2">
+                    <label for="builder-topk" class="block text-sm font-medium text-gray-700 mb-1">
+                        Results (<code class="mono text-xs">top_k</code>)
+                    </label>
+                    <input id="builder-topk" type="number" min="1" max="100" step="1" value="3"
+                        class="mono w-full px-3 py-2 border border-gray-400 rounded text-sm text-gray-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                </div>
+                <div class="md:col-span-4">
+                    <label for="builder-version" class="block text-sm font-medium text-gray-700 mb-1">
+                        Edition (<code class="mono text-xs">version</code>, optional)
+                    </label>
+                    <select id="builder-version"
+                        class="w-full px-3 py-2 border border-gray-400 rounded text-sm bg-white text-gray-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                        <option value="">Default (omit parameter)</option>
+                        {% for ver in naics_versions %}
+                        <option value="{{ ver }}">{{ ver }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div id="builder-validation" role="alert" aria-live="polite"
+                class="hidden mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"></div>
+
+            <div class="mt-4 code-panel">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2 bg-slate-950/60">
+                    <div class="flex items-center gap-4" role="tablist" aria-label="Request snippet language">
+                        <button type="button" role="tab" id="tab-curl" data-lang="curl" aria-selected="true"
+                            aria-controls="snippet-display" class="tab-btn px-1 py-1 text-sm font-medium cursor-pointer">
+                            cURL
+                        </button>
+                        <button type="button" role="tab" id="tab-python" data-lang="python" aria-selected="false"
+                            aria-controls="snippet-display" class="tab-btn px-1 py-1 text-sm font-medium cursor-pointer">
+                            Python (requests)
+                        </button>
+                        <button type="button" role="tab" id="tab-node" data-lang="node" aria-selected="false"
+                            aria-controls="snippet-display" class="tab-btn px-1 py-1 text-sm font-medium cursor-pointer">
+                            Node.js (fetch)
+                        </button>
+                    </div>
+                    <button type="button" id="copy-request-btn"
+                        class="rounded border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-100 hover:bg-slate-700 transition-colors cursor-pointer">
+                        Copy
+                    </button>
+                </div>
+                <pre id="snippet-display" class="mono" tabindex="0"><code id="snippet-code">curl --request GET \
+  --url 'https://{{ rapidapi_host_placeholder }}/api/v1/rapid/classify?query={{ naics_example | urlencode }}&amp;standard=NAICS&amp;top_k=3' \
+  --header 'X-RapidAPI-Key: {{ rapidapi_key_placeholder }}' \
+  --header 'X-RapidAPI-Host: {{ rapidapi_host_placeholder }}'</code></pre>
+            </div>
+
+            <p class="mt-3 text-xs text-gray-600">
+                Replace <code class="mono">{{ rapidapi_host_placeholder }}</code> and <code class="mono">{{ rapidapi_key_placeholder }}</code> with the values shown in your <a href="{{ rapidapi_url }}" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">RapidAPI classifast-api listing</a>.
+            </p>
+        </section>
+
+        <div class="space-y-6">
+            <!-- Endpoints Overview -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="endpoints-heading">
+                <h2 id="endpoints-heading" class="text-xl font-bold text-gray-900">Endpoints</h2>
+                <p class="mt-2 text-sm text-gray-600 max-w-3xl">
+                    All three consumer endpoints are mounted under <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">/api/v1/rapid</code>.
+                </p>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2.5 pr-4 font-semibold">Method &amp; Path</th>
+                                <th class="py-2.5 pr-4 font-semibold">Auth</th>
+                                <th class="py-2.5 font-semibold">Purpose</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-gray-700">
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">GET /api/v1/rapid/classify</td>
+                                <td class="py-3 pr-4 whitespace-nowrap">Required</td>
+                                <td class="py-3">Classify a free-text business, product, or service description into ranked codes for a chosen standard.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">GET /api/v1/rapid/standards</td>
+                                <td class="py-3 pr-4 whitespace-nowrap">Required</td>
+                                <td class="py-3">List all {{ standards_list | length }} supported standards with titles, descriptions, available versions, and example queries.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">GET /api/v1/rapid/ping</td>
+                                <td class="py-3 pr-4 whitespace-nowrap">Public</td>
+                                <td class="py-3">Health check returning embedding configuration status and Qdrant database availability (HTTP 200 or 503).</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Request Parameters -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="params-heading">
+                <h2 id="params-heading" class="text-xl font-bold text-gray-900">Request Parameters (<code class="mono text-base font-semibold">/api/v1/rapid/classify</code>)</h2>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2.5 pr-4 font-semibold">Parameter</th>
+                                <th class="py-2.5 pr-4 font-semibold">Type</th>
+                                <th class="py-2.5 pr-4 font-semibold">Required</th>
+                                <th class="py-2.5 font-semibold">Validation &amp; Behavior</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-gray-700">
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900">query</td>
+                                <td class="py-3 pr-4">string</td>
+                                <td class="py-3 pr-4">Yes</td>
+                                <td class="py-3">Product, service, or business description. Whitespace is stripped; an empty string returns HTTP 400 (<code class="mono text-xs">Query cannot be empty</code>).</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900">standard</td>
+                                <td class="py-3 pr-4">string</td>
+                                <td class="py-3 pr-4">Yes</td>
+                                <td class="py-3">Case-insensitive standard key normalized to uppercase. Pass <code class="mono text-xs">NAICS</code> for 2022 NAICS. An empty string returns HTTP 400 (<code class="mono text-xs">Standard cannot be empty</code>).</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900">top_k</td>
+                                <td class="py-3 pr-4">integer</td>
+                                <td class="py-3 pr-4">No (default <code class="mono text-xs">3</code>)</td>
+                                <td class="py-3">Number of ranked matches to return. Must be an integer between <code class="mono text-xs">1</code> and <code class="mono text-xs">100</code> inclusive.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900">version</td>
+                                <td class="py-3 pr-4">string</td>
+                                <td class="py-3 pr-4">No (default edition)</td>
+                                <td class="py-3">Optional edition name from <code class="mono text-xs">/api/v1/rapid/standards</code>. For NAICS, the configured edition is <code class="mono text-xs">{{ naics_versions[0] }}</code>.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- JSON Response Schema -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="schema-heading">
+                <h2 id="schema-heading" class="text-xl font-bold text-gray-900">JSON Response Schema</h2>
+                <p class="mt-2 text-sm text-gray-600 max-w-3xl">
+                    Returns a JSON object matching the <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">RapidAPIResponse</code> and <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">ClassificationResult</code> schema. The JSON block below illustrates the exact response shape and field types using placeholder result values.
+                </p>
+
+                <div class="mt-4 code-panel">
+                    <div class="flex items-center justify-between border-b border-slate-800 px-3 py-2 bg-slate-950/60">
+                        <span class="text-xs font-medium text-slate-300">Example response structure (placeholder values, not a live benchmark)</span>
+                        <button type="button" data-copy-target="schema-json-code"
+                            class="copy-static-btn rounded border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-100 hover:bg-slate-700 transition-colors cursor-pointer">
+                            Copy
+                        </button>
+                    </div>
+                    <pre class="mono" tabindex="0"><code id="schema-json-code">{
+  "query": "{{ naics_example }}",
+  "standard": "naics",
+  "version": "{{ naics_versions[0] }}",
+  "results": [
+    {
+      "code": "&lt;6-digit NAICS code&gt;",
+      "name": "&lt;official NAICS industry title&gt;",
+      "score": 0.0,
+      "url": "{{ naics_base_url }}&lt;code&gt;"
+    }
+  ],
+  "processing_time": 0.0
+}</code></pre>
+                </div>
+
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2.5 pr-4 font-semibold">Field</th>
+                                <th class="py-2.5 pr-4 font-semibold">Type</th>
+                                <th class="py-2.5 font-semibold">Description</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-gray-700">
+                            <tr>
+                                <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">query</td>
+                                <td class="py-2.5 pr-4">string</td>
+                                <td class="py-2.5">Normalized (trimmed) input description.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">standard</td>
+                                <td class="py-2.5 pr-4">string</td>
+                                <td class="py-2.5">Lowercase standard key (for NAICS, <code class="mono text-xs">"naics"</code>).</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">version</td>
+                                <td class="py-2.5 pr-4">string</td>
+                                <td class="py-2.5">Resolved version name (for NAICS, <code class="mono text-xs">"{{ naics_versions[0] }}"</code>).</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">results[].code</td>
+                                <td class="py-2.5 pr-4">string</td>
+                                <td class="py-2.5">Matched classification code (2- to 6-digit entry in the 2022 NAICS index).</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">results[].name</td>
+                                <td class="py-2.5 pr-4">string</td>
+                                <td class="py-2.5">Classification title or description.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">results[].score</td>
+                                <td class="py-2.5 pr-4">float</td>
+                                <td class="py-2.5">Similarity score on a 0 to 1 scale used to rank matches.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">results[].url</td>
+                                <td class="py-2.5 pr-4">string | null</td>
+                                <td class="py-2.5">Reference URL when configured (<code class="mono text-xs">{{ naics_base_url }}&lt;code&gt;</code> for NAICS).</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">processing_time</td>
+                                <td class="py-2.5 pr-4">float</td>
+                                <td class="py-2.5">Server-side processing duration in seconds.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Connection Test & Authentication -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="auth-heading">
+                <h2 id="auth-heading" class="text-xl font-bold text-gray-900">Authentication &amp; Connection Test</h2>
+                <div class="mt-3 space-y-3 text-sm text-gray-700 max-w-3xl leading-relaxed">
+                    <p>
+                        Clients send <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">X-RapidAPI-Key</code> and <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">X-RapidAPI-Host</code> to RapidAPI. RapidAPI validates your subscription key on its infrastructure and forwards requests with <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">X-RapidAPI-Proxy-Secret</code>, which Classifast checks in constant time using <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">hmac.compare_digest</code>.
+                    </p>
+                    <p>
+                        Because RapidAPI meters requests upstream, <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">/api/v1/rapid/*</code> bypasses the website's Redis quota tracking. Check the <a href="{{ rapidapi_url }}" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">RapidAPI classifast-api listing</a> for current API plans and limits.
+                    </p>
+                    <p>
+                        <strong>Revoke or stop access:</strong> cancel your subscription or regenerate your API key in the RapidAPI dashboard. No local token or server session is stored by Classifast for RapidAPI callers.
+                    </p>
+                </div>
+
+                <div class="mt-4 code-panel">
+                    <div class="flex items-center justify-between border-b border-slate-800 px-3 py-2 bg-slate-950/60">
+                        <span class="text-xs font-medium text-slate-300">Public health check (no API key required)</span>
+                        <button type="button" data-copy-target="ping-curl-code"
+                            class="copy-static-btn rounded border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-100 hover:bg-slate-700 transition-colors cursor-pointer">
+                            Copy
+                        </button>
+                    </div>
+                    <pre class="mono" tabindex="0"><code id="ping-curl-code">curl --request GET \
+  --url 'https://{{ rapidapi_host_placeholder }}/api/v1/rapid/ping'</code></pre>
+                </div>
+                <p class="mt-2 text-xs text-gray-600">
+                    Returns HTTP <code class="mono">200</code> with <code class="mono">{"status": "healthy", "services": {"embedding": "configured", "database": "healthy"}}</code> when dependencies are reachable, or HTTP <code class="mono">503</code> if embedding or Qdrant is unavailable.
+                </p>
+            </section>
+
+            <!-- Multilingual Input, 2022 NAICS Rules & Accuracy -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="accuracy-heading">
+                <h2 id="accuracy-heading" class="text-xl font-bold text-gray-900">Multilingual Input &amp; Verifying 2022 NAICS Codes</h2>
+                <div class="mt-3 space-y-3 text-sm text-gray-700 max-w-3xl leading-relaxed">
+                    <p>
+                        Classification uses semantic vector embeddings followed by reranking rather than exact keyword lookup. Descriptions in any input language can be passed directly in <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">query</code>, and the reranker prioritizes the most detailed industry covering the main activity (separating manufacturing, wholesale, retail, and services).
+                    </p>
+                    <p>
+                        Under the 5-year revision cycle managed by OMB and its Economic Classification Policy Committee (ECPC), NAICS is reviewed in years ending in 2 or 7; the <strong>2022 NAICS</strong> edition is current, and 2027 is the next scheduled review (<a href="https://www.naics.com/search/" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">naics.com</a>).
+                    </p>
+                    <p>
+                        NAICS is designed for establishments to self-code by their <strong>primary revenue-generating activity</strong>. Because other agencies apply NAICS programmatically, some recognize multiple codes: the System for Award Management (SAM) accepts multiple classification codes per establishment, and the U.S. Small Business Administration (SBA) notes that a business generally has one primary code plus additional codes if it sells multiple products or services (<a href="https://www.sba.gov/counseling/get-started/" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">sba.gov</a>).
+                    </p>
+                    <p>
+                        For underwriting, lending, insurance, and federal contracting workflows, the SBA assigns small business size standards per NAICS code based on employee count or annual receipts, with exceptions by industry. Check the SBA size standards table or Size Standards Tool via <a href="https://www.sba.gov/counseling/get-started/" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">sba.gov</a> for the threshold that applies to a specific code. When a company spans multiple activities, request <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">top_k</code> greater than 1, review the ranked scores, and confirm the full industry description via each result's <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">url</code> field.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Error Codes & Queue Limits -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="errors-heading">
+                <h2 id="errors-heading" class="text-xl font-bold text-gray-900">HTTP Error Codes &amp; Queue Limits</h2>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2.5 pr-4 font-semibold">Status</th>
+                                <th class="py-2.5 pr-4 font-semibold">Trigger</th>
+                                <th class="py-2.5 font-semibold">Fix</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-gray-700">
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">400 Bad Request</td>
+                                <td class="py-3 pr-4">Empty <code class="mono text-xs">query</code> (<code class="mono text-xs">"Query cannot be empty"</code>) or empty <code class="mono text-xs">standard</code> (<code class="mono text-xs">"Standard cannot be empty"</code>) after trimming.</td>
+                                <td class="py-3">Validate non-empty text and set <code class="mono text-xs">standard=NAICS</code> before calling the API.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">401 Unauthorized</td>
+                                <td class="py-3 pr-4">Missing or invalid <code class="mono text-xs">X-RapidAPI-Proxy-Secret</code> header.</td>
+                                <td class="py-3">Send requests through RapidAPI Hub with your active <code class="mono text-xs">X-RapidAPI-Key</code> rather than calling the origin directly.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">422 Unprocessable Entity</td>
+                                <td class="py-3 pr-4">Missing required query parameter or <code class="mono text-xs">top_k</code> outside <code class="mono text-xs">1..100</code>.</td>
+                                <td class="py-3">Include <code class="mono text-xs">query</code> and <code class="mono text-xs">standard</code>, and clamp <code class="mono text-xs">top_k</code> to an integer from 1 to 100.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">500 Internal Server Error</td>
+                                <td class="py-3 pr-4">Unhandled error during classification (<code class="mono text-xs">"Classification failed"</code>).</td>
+                                <td class="py-3">Verify the standard key via <code class="mono text-xs">/api/v1/rapid/standards</code> and retry with exponential backoff.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">503 Service Unavailable</td>
+                                <td class="py-3 pr-4"><code class="mono text-xs">RAPIDAPI_SECRET</code> is unconfigured, the per-process queue is full (1 active + 4 waiting jobs; <code class="mono text-xs">Cache-Control: no-store</code>), or <code class="mono text-xs">/ping</code> detects an unavailable dependency.</td>
+                                <td class="py-3">Retry after a short backoff delay or limit concurrent client requests.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Supported Standards -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="standards-heading">
+                <h2 id="standards-heading" class="text-xl font-bold text-gray-900">All {{ standards_list | length }} Standards in <code class="mono text-base font-semibold">/api/v1/rapid/standards</code></h2>
+                <p class="mt-2 text-sm text-gray-600 max-w-3xl">
+                    The same endpoint classifies descriptions across all {{ standards_list | length }} supported classification standards.
+                </p>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2 pr-4 font-semibold">Key (<code class="mono text-xs">standard</code>)</th>
+                                <th class="py-2 pr-4 font-semibold">Title</th>
+                                <th class="py-2 font-semibold">Configured Editions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-gray-700">
+                            {% for std in standards_list %}
+                            <tr>
+                                <td class="py-2 pr-4 mono text-xs font-semibold whitespace-nowrap">
+                                    <a href="/{{ std.key }}/" class="text-sky-700 hover:underline underline-offset-2">{{ std.key }}</a>
+                                </td>
+                                <td class="py-2 pr-4">{{ std.title }}</td>
+                                <td class="py-2 text-xs text-gray-600">{{ std.versions | join(', ') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Compact Product Block -->
+            <section class="bg-slate-900 text-white p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="cta-heading">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div class="max-w-2xl">
+                        <h2 id="cta-heading" class="text-lg font-bold">Need a one-off lookup or downloadable taxonomy files?</h2>
+                        <p class="mt-1 text-sm text-slate-300">
+                            Run free browser lookups at <a href="/NAICS/" class="text-sky-300 underline underline-offset-2 hover:text-white">/NAICS/</a>, upgrade to Pro ($27/month via Polar) for unlimited web results, or browse CSV crosswalks at <a href="/mapping/" class="text-sky-300 underline underline-offset-2 hover:text-white">/mapping/</a>.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <a href="{{ rapidapi_url }}" target="_blank" rel="noopener"
+                            class="inline-flex items-center justify-center rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400 transition-colors">
+                            Get API Key on RapidAPI
+                        </a>
+                        <a href="/NAICS/"
+                            class="inline-flex items-center justify-center rounded-md border border-slate-500 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors">
+                            Open NAICS Lookup
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- FAQ -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="faq-heading">
+                <h2 id="faq-heading" class="text-xl font-bold text-gray-900">Frequently Asked Questions</h2>
+                <dl class="mt-4 divide-y divide-slate-200 max-w-3xl text-sm">
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">How do I find my NAICS code without using an API?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            Use the free live lookup at <a href="/NAICS/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">/NAICS/</a> with no account required. Paste a short description of your primary business activity to get ranked 2022 NAICS matches with confidence scores. For a manual walkthrough, see <a href="/blog/how-to-find-your-naics-code/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">how to find your NAICS code</a>.
+                        </dd>
+                    </div>
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">Is there a free NAICS code lookup or API tier?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            Web lookups at <a href="/NAICS/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">/NAICS/</a> are free with no account required (10 anonymous searches or 30 searches for signed-in free accounts when quota metering is active). Pro costs $27/month via Polar for unlimited web results across all 14 standards. Programmatic JSON requests are metered on <a href="{{ rapidapi_url }}" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">RapidAPI Hub</a>; check the listing for current API plans.
+                        </dd>
+                    </div>
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">How do I verify I am using the right 6-digit NAICS code?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            Start with the activity that generates the most revenue. Request <code class="mono text-xs bg-slate-100 px-1 py-0.5 rounded">top_k</code> greater than 1 if the business operates across sectors, compare the similarity scores, and open each returned <code class="mono text-xs bg-slate-100 px-1 py-0.5 rounded">url</code> on <a href="https://www.naics.com/search/" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">naics.com</a> to read the full industry definition.
+                        </dd>
+                    </div>
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">Does my NAICS code affect business credit, underwriting, and contracting?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            Lenders, insurers, and onboarding systems use 6-digit NAICS codes to classify industry risk and reporting categories. In federal contracting, the SBA sets small business size standards per NAICS code based on employee count or annual receipts, with exceptions by industry (<a href="https://www.sba.gov/counseling/get-started/" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">sba.gov</a>). See our state guide on <a href="/blog/naics-code-georgia/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">NAICS code Georgia</a> for an example of filing workflows.
+                        </dd>
+                    </div>
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">Where can I find downloadable taxonomy crosswalks?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            Classifast offers downloadable CSV crosswalks on <a href="/mapping/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">/mapping/</a>, including <a href="/mapping/unspsc-to-cpv-mapping/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">UNSPSC to CPV mapping</a> with a free sample CSV.
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+        </div>
+    </main>
+
+    {% include 'site_footer.html' %}
+
+    <script>
+        (function () {
+            // Mobile menu toggle
+            var menuBtn = document.getElementById("mobile-menu-button");
+            var menu = document.getElementById("mobile-menu");
+            if (menuBtn && menu) {
+                menuBtn.addEventListener("click", function () {
+                    var active = menu.classList.toggle("active");
+                    menuBtn.classList.toggle("active", active);
+                    menuBtn.setAttribute("aria-expanded", active ? "true" : "false");
+                });
+                document.addEventListener("click", function (event) {
+                    if (!menu.contains(event.target) && !menuBtn.contains(event.target)) {
+                        menu.classList.remove("active");
+                        menuBtn.classList.remove("active");
+                        menuBtn.setAttribute("aria-expanded", "false");
+                    }
+                });
+            }
+
+            var HOST = {{ rapidapi_host_placeholder | tojson }};
+            var KEY = {{ rapidapi_key_placeholder | tojson }};
+            var ENDPOINT = "https://" + HOST + "/api/v1/rapid/classify";
+
+            function encodeParam(val) {
+                return encodeURIComponent(val).replace(/[!'()*]/g, function (c) {
+                    return "%" + c.charCodeAt(0).toString(16).toUpperCase();
+                });
+            }
+
+            function buildRequestState(rawQuery, rawTopK, rawVersion) {
+                var trimmedQuery = String(rawQuery == null ? "" : rawQuery).trim();
+                var warnings = [];
+                var parsedTopK = Number(rawTopK);
+
+                if (!trimmedQuery) {
+                    warnings.push("Query cannot be empty: the API returns HTTP 400 ('Query cannot be empty').");
+                }
+
+                var effectiveTopK = 3;
+                if (rawTopK === "" || rawTopK == null || Number.isNaN(parsedTopK)) {
+                    effectiveTopK = 3;
+                    warnings.push("top_k must be an integer between 1 and 100 (default 3).");
+                } else if (!Number.isInteger(parsedTopK) || parsedTopK < 1 || parsedTopK > 100) {
+                    effectiveTopK = Math.min(100, Math.max(1, Math.round(parsedTopK)));
+                    warnings.push("top_k must be an integer between 1 and 100 (default 3). Snippet clamped to " + effectiveTopK + ".");
+                } else {
+                    effectiveTopK = parsedTopK;
+                }
+
+                var trimmedVersion = String(rawVersion == null ? "" : rawVersion).trim();
+                var pairs = [
+                    ["query", trimmedQuery || "Dog grooming"],
+                    ["standard", "NAICS"],
+                    ["top_k", String(effectiveTopK)]
+                ];
+                if (trimmedVersion) {
+                    pairs.push(["version", trimmedVersion]);
+                }
+
+                var queryString = pairs.map(function (p) {
+                    return encodeParam(p[0]) + "=" + encodeParam(p[1]);
+                }).join("&");
+
+                var fullUrl = ENDPOINT + "?" + queryString;
+
+                var curl = [
+                    "curl --request GET \\",
+                    "  --url '" + fullUrl + "' \\",
+                    "  --header 'X-RapidAPI-Key: " + KEY + "' \\",
+                    "  --header 'X-RapidAPI-Host: " + HOST + "'"
+                ].join("\n");
+
+                var pyParams = [
+                    '    "query": ' + JSON.stringify(trimmedQuery || "Dog grooming") + ",",
+                    '    "standard": "NAICS",',
+                    '    "top_k": ' + effectiveTopK + (trimmedVersion ? "," : "")
+                ];
+                if (trimmedVersion) {
+                    pyParams.push('    "version": ' + JSON.stringify(trimmedVersion));
+                }
+
+                var python = [
+                    "import requests",
+                    "",
+                    'url = "' + ENDPOINT + '"',
+                    "params = {",
+                    pyParams.join("\n"),
+                    "}",
+                    "headers = {",
+                    '    "X-RapidAPI-Key": "' + KEY + '",',
+                    '    "X-RapidAPI-Host": "' + HOST + '",',
+                    "}",
+                    "",
+                    "response = requests.get(url, params=params, headers=headers, timeout=30)",
+                    "response.raise_for_status()",
+                    "data = response.json()",
+                    "print(data)"
+                ].join("\n");
+
+                var nodeParams = [
+                    "  query: " + JSON.stringify(trimmedQuery || "Dog grooming") + ",",
+                    '  standard: "NAICS",',
+                    "  top_k: " + JSON.stringify(String(effectiveTopK)) + (trimmedVersion ? "," : "")
+                ];
+                if (trimmedVersion) {
+                    nodeParams.push("  version: " + JSON.stringify(trimmedVersion));
+                }
+
+                var node = [
+                    "const params = new URLSearchParams({",
+                    nodeParams.join("\n"),
+                    "});",
+                    "",
+                    'const url = "' + ENDPOINT + '?" + params.toString();',
+                    "const response = await fetch(url, {",
+                    '  method: "GET",',
+                    "  headers: {",
+                    '    "X-RapidAPI-Key": "' + KEY + '",',
+                    '    "X-RapidAPI-Host": "' + HOST + '",',
+                    "  },",
+                    "});",
+                    "",
+                    "if (!response.ok) {",
+                    '  throw new Error(`HTTP ${response.status}: ${await response.text()}`);',
+                    "}",
+                    "const data = await response.json();",
+                    "console.log(data);"
+                ].join("\n");
+
+                return {
+                    query: trimmedQuery,
+                    top_k: effectiveTopK,
+                    version: trimmedVersion,
+                    url: fullUrl,
+                    warnings: warnings,
+                    snippets: {
+                        curl: curl,
+                        python: python,
+                        node: node
+                    }
+                };
+            }
+
+            var queryInput = document.getElementById("builder-query");
+            var topKInput = document.getElementById("builder-topk");
+            var versionSelect = document.getElementById("builder-version");
+            var validationBox = document.getElementById("builder-validation");
+            var snippetCode = document.getElementById("snippet-code");
+            var copyRequestBtn = document.getElementById("copy-request-btn");
+            var tabs = document.querySelectorAll("[data-lang]");
+            var activeLang = "curl";
+
+            function updateSnippet() {
+                var state = buildRequestState(
+                    queryInput ? queryInput.value : "",
+                    topKInput ? topKInput.value : "3",
+                    versionSelect ? versionSelect.value : ""
+                );
+                if (snippetCode) {
+                    snippetCode.textContent = state.snippets[activeLang] || state.snippets.curl;
+                }
+                if (validationBox) {
+                    if (state.warnings.length > 0) {
+                        validationBox.textContent = state.warnings.join(" ");
+                        validationBox.classList.remove("hidden");
+                    } else {
+                        validationBox.textContent = "";
+                        validationBox.classList.add("hidden");
+                    }
+                }
+                return state;
+            }
+
+            function copyText(text, button) {
+                var orig = button.textContent;
+                function flashCopied() {
+                    button.textContent = "Copied";
+                    window.setTimeout(function () {
+                        button.textContent = orig;
+                    }, 1500);
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(flashCopied).catch(function () {
+                        fallbackCopy(text, flashCopied);
+                    });
+                } else {
+                    fallbackCopy(text, flashCopied);
+                }
+            }
+
+            function fallbackCopy(text, done) {
+                var ta = document.createElement("textarea");
+                ta.value = text;
+                ta.setAttribute("readonly", "");
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand("copy");
+                    done();
+                } catch (_err) {
+                    // ignore copy failure
+                }
+                document.body.removeChild(ta);
+            }
+
+            if (queryInput) queryInput.addEventListener("input", updateSnippet);
+            if (topKInput) topKInput.addEventListener("input", updateSnippet);
+            if (versionSelect) versionSelect.addEventListener("change", updateSnippet);
+
+            tabs.forEach(function (tab) {
+                tab.addEventListener("click", function () {
+                    activeLang = tab.getAttribute("data-lang") || "curl";
+                    tabs.forEach(function (t) {
+                        t.setAttribute("aria-selected", t === tab ? "true" : "false");
+                    });
+                    updateSnippet();
+                });
+            });
+
+            if (copyRequestBtn) {
+                copyRequestBtn.addEventListener("click", function () {
+                    if (snippetCode) {
+                        copyText(snippetCode.textContent || "", copyRequestBtn);
+                    }
+                });
+            }
+
+            document.querySelectorAll(".copy-static-btn").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    var targetId = btn.getAttribute("data-copy-target");
+                    var el = targetId ? document.getElementById(targetId) : null;
+                    if (el) {
+                        copyText(el.textContent || "", btn);
+                    }
+                });
+            });
+
+            window.__naicsApiBuilder = {
+                buildRequestState: buildRequestState
+            };
+
+            updateSnippet();
+        })();
+    </script>
+</body>
+
+</html>
