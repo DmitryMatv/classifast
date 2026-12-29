@@ -37,6 +37,12 @@
         content="Find 10-digit US Harmonized Tariff Schedule (HTS) codes in 2026 HTS Revision 11. Free semantic lookup with official USITC links.">
     <meta name="keywords"
         content="{{ title }}, HTS code, HTS code lookup, HTS code search, HTS lookup, HTSUS, Harmonized Tariff Schedule, USITC, 2026 HTS Revision 11, tariff codes">
+    {% elif classifier_type == 'NSN' %}
+    <title id="page-title">NSN Code Lookup: Search 13-Digit NSN &amp; NIIN | Classifast</title>
+    <meta name="description"
+        content="Look up 13-digit NSN, 9-digit NIIN, and 4-digit FSC codes from the Feb 22, 2023 NSN extract. Search by description or code and copy matches in 1 click.">
+    <meta name="keywords"
+        content="NSN lookup, NSN code lookup, NATO Stock Number, NIIN lookup, FSC code search, 13-digit NSN, federal supply class, defense supply codes, military procurement codes, {{ title }}">
     {% else %}
     <title id="page-title">{{ classifier_label }} Code Lookup, Search, Classify, Map | Classifast</title>
     <meta name="description"
@@ -81,6 +87,10 @@
     <meta property="og:title" content="HTS Code Lookup, Search, Classify, Map | Classifast">
     <meta property="og:description"
         content="Find 10-digit US Harmonized Tariff Schedule (HTS) codes in 2026 HTS Revision 11. Free semantic lookup with official USITC links.">
+    {% elif classifier_type == 'NSN' %}
+    <meta property="og:title" content="NSN Code Lookup: Search 13-Digit NSN &amp; NIIN | Classifast">
+    <meta property="og:description"
+        content="Look up 13-digit NSN, 9-digit NIIN, and 4-digit FSC codes from the Feb 22, 2023 NSN extract. Search by description or code and copy matches in 1 click.">
     {% else %}
     <meta property="og:title" content="{{ classifier_label }} Code Lookup, Search, Classify, Map | Classifast">
     <meta property="og:description"
@@ -114,6 +124,10 @@
     <meta name="twitter:title" content="HTS Code Lookup, Search, Classify | Classifast">
     <meta name="twitter:description"
         content="Find 10-digit US Harmonized Tariff Schedule (HTS) codes in 2026 HTS Revision 11. Free semantic lookup with official USITC links.">
+    {% elif classifier_type == 'NSN' %}
+    <meta name="twitter:title" content="NSN Code Lookup: Search 13-Digit NSN &amp; NIIN | Classifast">
+    <meta name="twitter:description"
+        content="Look up 13-digit NSN, 9-digit NIIN, and 4-digit FSC codes from the Feb 22, 2023 NSN extract. Search by description or code and copy matches in 1 click.">
     {% else %}
     <meta name="twitter:title" content="{{ classifier_label }} Code Lookup, Search, Classify | Classifast">
     <meta name="twitter:description"
@@ -351,6 +365,31 @@
                 "acceptedAnswer": {
                     "@type": "Answer",
                     "text": "Classifast helps identify candidate 10-digit tariff lines and does not calculate duty rates. Open the direct USITC HTS search link on each result or visit hts.usitc.gov to confirm the official legal line and applicable duty rate before customs declarations."
+                }
+            }
+            {% elif classifier_type == 'NSN' %}
+            {
+                "@type": "Question",
+                "name": "How is a 13-digit NSN structured and how does NIIN lookup work?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "A 13-digit NATO Stock Number (NSN) combines a 4-digit Federal Supply Class (FSC), a 2-digit NATO Country Code (NCB), and a 7-digit item identifier. The last 9 digits (NCB plus the 7-digit item identifier) form the National Item Identification Number (NIIN). You can search Classifast by plain-text description, a full 13-digit NSN, a 9-digit NIIN suffix, or a 4-digit FSC prefix."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "How does an item get an NSN?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "An item receives an NSN through codification under the NATO Codification System, managed by a country's National Codification Bureau, when a military or government supply item is standardized for repeated procurement, storage, and issue."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Where can NSN data go wrong?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Lookups can go wrong when an extract is out of date, when an item has a superseded NSN (for example, 7490-01-598-3988 replaces 7490-01-483-8991), or when a buyer matches only a short title instead of checking full specifications such as voltage, wattage, or dimensions. Classifast searches the February 22, 2023 NSN extract, so verify critical or newly assigned codes against the official source."
                 }
             }
             {% else %}
@@ -1570,39 +1609,220 @@
 
             <div class="grid md:grid-cols-2 gap-4">
                 <div>
-                    <h3 class="text-lg font-semibold text-gray-800 mb-2">Structure & Format</h3>
-                    <p class="text-gray-600 mb-2">NSN uses a standardized 13-digit identification format:</p>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">Structure &amp; Format</h3>
+                    <p class="text-gray-600 mb-2">A 13-digit NSN splits into three parts (example: <code>4520-00-865-5939</code>):</p>
                     <ul class="text-gray-600 space-y-1">
-                        <li>• <strong>4-digit FSC:</strong> Federal Supply Class (e.g. 1005 - Guns, 75mm through 125mm)
-                        </li>
-                        <li>• <strong>2-digit NCB:</strong> NATO Country Code (e.g. 00-09 for USA, 99 for UK)</li>
-                        <li>• <strong>7-digit NIIN:</strong> National Item Identification Number</li>
-                        <li>• <strong>Complete NSN:</strong> 1234-00-123-4567 format</li>
-                        <li>• <strong>Unique identification:</strong> Every item has one NSN globally</li>
+                        <li>• <strong>4-digit FSC:</strong> Federal Supply Class (e.g. 4520 for space heating equipment)</li>
+                        <li>• <strong>2-digit NCB:</strong> NATO Country Code (e.g. 00 or 01 for USA, 99 for UK)</li>
+                        <li>• <strong>7-digit item identifier:</strong> Unique serial number assigned by that country</li>
+                        <li>• <strong>9-digit NIIN:</strong> NCB plus the 7-digit item identifier (e.g. 00-865-5939)</li>
+                        <li>• <strong>Search shortcuts:</strong> Enter a full 13-digit NSN, a 9-digit NIIN suffix, or a 4-digit FSC prefix</li>
                     </ul>
                 </div>
 
                 <div>
-                    <h3 class="text-lg font-semibold text-gray-800 mb-2">NATO & Military Applications</h3>
-                    <p class="text-gray-600 mb-2">NSN is essential for defense and military logistics:</p>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">NATO &amp; Military Applications</h3>
+                    <p class="text-gray-600 mb-2">NSN is used across defense and military logistics:</p>
                     <ul class="text-gray-600 space-y-1">
+                        <li>• Items of supply repeatedly procured, stocked, stored, and issued</li>
                         <li>• NATO standardization agreements (STANAGs)</li>
-                        <li>• Military supply chain management</li>
-                        <li>• Defense procurement and contracting</li>
-                        <li>• Allied interoperability programs</li>
-                        <li>• Weapon systems and equipment tracking</li>
+                        <li>• Defense procurement, contracting, and inventory control</li>
+                        <li>• Allied interoperability and multinational supply chains</li>
+                        <li>• Equipment tracking across member and partner nations</li>
                     </ul>
                 </div>
             </div>
 
-            <div class="mt-4">
-                <h3 class="text-lg font-semibold text-gray-800 mb-2">Global Standardization</h3>
-                <p class="text-gray-600">NSN enables seamless logistics across NATO member nations and partner
-                    countries.
-                    The system provides universal identification for over 6 million items, facilitating joint
-                    operations,
-                    equipment sharing, and multinational defense procurement while maintaining supply chain visibility
-                    and inventory control.</p>
+            <div class="mt-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-2">Real NSN &amp; NIIN Lookup Examples (Feb 22, 2023 Extract)</h3>
+                <p class="text-gray-600 mb-3">Sample records from the February 22, 2023 NSN extract. Click a copy icon to copy the 13-digit NSN or 9-digit NIIN, or open any link to run that lookup directly.</p>
+                <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                    <table class="w-full text-sm text-left text-gray-700">
+                        <thead class="bg-slate-50 text-gray-800 border-b border-slate-200">
+                            <tr>
+                                <th scope="col" class="px-3 py-2 font-semibold whitespace-nowrap">13-Digit NSN</th>
+                                <th scope="col" class="px-3 py-2 font-semibold whitespace-nowrap">FSC</th>
+                                <th scope="col" class="px-3 py-2 font-semibold whitespace-nowrap">NCB</th>
+                                <th scope="col" class="px-3 py-2 font-semibold whitespace-nowrap">9-Digit NIIN</th>
+                                <th scope="col" class="px-3 py-2 font-semibold">Item &amp; Specification</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <tr>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="4520-00-865-5939"
+                                        title="Copy NSN 4520-00-865-5939"
+                                        aria-label="Copy NSN 4520-00-865-5939 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <a href="/NSN/4520-00-865-5939/" class="text-sky-700 hover:text-sky-800 hover:underline font-semibold">4520-00-865-5939</a>
+                                </td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">4520</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">00</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="00-865-5939"
+                                        title="Copy NIIN 00-865-5939"
+                                        aria-label="Copy NIIN 00-865-5939 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <a href="/NSN/008655939/" class="text-sky-700 hover:text-sky-800 hover:underline">00-865-5939</a>
+                                </td>
+                                <td class="px-3 py-2">Space Heater (120V AC, 1000W, 15A three-prong plug)</td>
+                            </tr>
+                            <tr>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="6110-01-450-4385"
+                                        title="Copy NSN 6110-01-450-4385"
+                                        aria-label="Copy NSN 6110-01-450-4385 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <a href="/NSN/6110-01-450-4385/" class="text-sky-700 hover:text-sky-800 hover:underline font-semibold">6110-01-450-4385</a>
+                                </td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">6110</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">01</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="01-450-4385"
+                                        title="Copy NIIN 01-450-4385"
+                                        aria-label="Copy NIIN 01-450-4385 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <span>01-450-4385</span>
+                                </td>
+                                <td class="px-3 py-2">Uninterruptible Power Supply (600 VA, 7 NEMA 5-15 outlets)</td>
+                            </tr>
+                            <tr>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="5920-01-422-8844"
+                                        title="Copy NSN 5920-01-422-8844"
+                                        aria-label="Copy NSN 5920-01-422-8844 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <a href="/NSN/5920-01-422-8844/" class="text-sky-700 hover:text-sky-800 hover:underline font-semibold">5920-01-422-8844</a>
+                                </td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <a href="/NSN/5920/" class="text-sky-700 hover:text-sky-800 hover:underline">5920</a>
+                                </td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">01</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="01-422-8844"
+                                        title="Copy NIIN 01-422-8844"
+                                        aria-label="Copy NIIN 01-422-8844 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <span>01-422-8844</span>
+                                </td>
+                                <td class="px-3 py-2">Surge Suppressor (6-ft cord, 8 outlets, 120V AC, 1380J, UL 1449)</td>
+                            </tr>
+                            <tr>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="7910-00-530-6261"
+                                        title="Copy NSN 7910-00-530-6261"
+                                        aria-label="Copy NSN 7910-00-530-6261 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <a href="/NSN/7910-00-530-6261/" class="text-sky-700 hover:text-sky-800 hover:underline font-semibold">7910-00-530-6261</a>
+                                </td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">7910</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">00</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="00-530-6261"
+                                        title="Copy NIIN 00-530-6261"
+                                        aria-label="Copy NIIN 00-530-6261 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <span>00-530-6261</span>
+                                </td>
+                                <td class="px-3 py-2">Wet/Dry Vacuum Cleaner (120V AC / 115V DC, 900W, 6 gal)</td>
+                            </tr>
+                            <tr>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="7490-01-598-3988"
+                                        title="Copy NSN 7490-01-598-3988"
+                                        aria-label="Copy NSN 7490-01-598-3988 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <a href="/NSN/7490-01-598-3988/" class="text-sky-700 hover:text-sky-800 hover:underline font-semibold">7490-01-598-3988</a>
+                                </td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">7490</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">01</td>
+                                <td class="px-3 py-2 font-mono whitespace-nowrap">
+                                    <button type="button" data-copy-original-id="01-598-3988"
+                                        title="Copy NIIN 01-598-3988"
+                                        aria-label="Copy NIIN 01-598-3988 to clipboard"
+                                        class="inline-flex items-center align-middle mr-1 text-gray-500 hover:text-sky-700 cursor-pointer">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                    </button>
+                                    <span>01-598-3988</span>
+                                </td>
+                                <td class="px-3 py-2">Paper Shredder, Medium Security (replaces 7490-01-483-8991)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-gray-600 mt-2">
+                    Classifast searches the NSN extract (February 22, 2023). Verify critical, superseded, or newly assigned codes against the official source before procurement or filing.
+                </p>
+            </div>
+
+            <div class="mt-6 grid md:grid-cols-2 gap-4">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">How an Item Gets an NSN</h3>
+                    <p class="text-gray-600">An item receives an NSN through codification under the NATO Codification System, managed by a country's National Codification Bureau, when a military or government supply item is standardized for repeated procurement, storage, and issue. Once assigned, the same 13-digit code identifies that item across participating supply systems.</p>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">Where NSN Data Goes Wrong</h3>
+                    <p class="text-gray-600">Errors happen when a catalog extract is older than the latest codification update, when an item has been superseded (for example, <code>7490-01-598-3988</code> replaces <code>7490-01-483-8991</code>), or when a match relies on a short title instead of checking full specifications such as voltage, wattage, outlets, or tank capacity.</p>
+                </div>
             </div>
         </section>
         {% endif %}
