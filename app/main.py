@@ -617,19 +617,23 @@ async def robots_txt():
     return static_file_response("robots.txt", cache_profile=STATIC_TEXT)
 
 
+DYNAMIC_SITEMAP_URLS = ("https://classifast.com/hs-tariff-code-ebay/",)
+
+
 def build_sitemap_xml() -> str:
-    """Return sitemap.xml with /blog/ and published blog post URLs appended."""
+    """Return sitemap.xml with dynamic standalone and blog URLs appended."""
     sitemap_path = BASE_DIR / "app" / "static" / "sitemap.xml"
     if not sitemap_path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
 
     base_xml = sitemap_path.read_text(encoding="utf-8")
+    urls: list[str] = list(DYNAMIC_SITEMAP_URLS)
     posts = list_blog_posts()
-    if not posts:
-        return base_xml
-    urls = [build_blog_canonical_url()] + [
-        build_blog_canonical_url(post.slug) for post in posts
-    ]
+    if posts:
+        urls.extend(
+            [build_blog_canonical_url()]
+            + [build_blog_canonical_url(post.slug) for post in posts]
+        )
     entries = [
         f"    <url>\n"
         f"        <loc>{xml_escape(url)}</loc>\n"

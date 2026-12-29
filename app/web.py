@@ -406,6 +406,75 @@ async def show_blog_post_page(request: Request, slug: str):
     return response
 
 
+@router.get("/hs-tariff-code-ebay", include_in_schema=False)
+@router.head("/hs-tariff-code-ebay", include_in_schema=False)
+async def redirect_hs_ebay_page(request: Request):
+    return RedirectResponse(
+        url=f"/hs-tariff-code-ebay/{_query_suffix(request)}", status_code=301
+    )
+
+
+@router.get("/hs-tariff-code-ebay/", response_class=HTMLResponse)
+@router.head("/hs-tariff-code-ebay/")
+async def show_hs_ebay_page(request: Request):
+    """Serves the dedicated HS tariff code finder landing page for eBay sellers."""
+    canonical_url = "https://classifast.com/hs-tariff-code-ebay/"
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    config = CLASSIFIER_CONFIG["HS"]
+    first_version = next(iter(config["versions"]))
+    default_top_k = get_default_top_k("HS")
+    default_ebay_example = "Men's 100% Cotton Crewneck T-Shirt Size L Navy Blue"
+    is_verified_crawler = await is_verified_google_search_crawler_request(request)
+    (
+        results_data,
+        default_example_prefill,
+        trigger_search_on_load,
+        ssr_state,
+    ) = await maybe_seed_classifier_page_results(
+        request,
+        "HS",
+        "",
+        default_ebay_example,
+        first_version,
+        default_top_k,
+        allow_query_ssr=False,
+        is_verified_crawler=is_verified_crawler,
+    )
+
+    retry_crawler_later = ssr_state == "overloaded" and is_verified_crawler
+    response = templates.TemplateResponse(
+        request,
+        "hs_ebay_page.html",
+        build_classifier_page_context(
+            "HS",
+            config,
+            default_ebay_example,
+            "",
+            first_version,
+            first_version,
+            default_top_k,
+            default_top_k,
+            canonical_url,
+            results_data,
+            default_example_prefill,
+            trigger_search_on_load,
+            results_loaded=ssr_state == "success",
+            ssr_state=ssr_state,
+        ),
+        status_code=503 if retry_crawler_later else 200,
+    )
+    response.headers.update(build_page_headers(canonical_url))
+    if ssr_state in ("failure", "overloaded", "rate_limited"):
+        response.headers.update(build_cache_headers(NO_STORE))
+    if ssr_state == "failure":
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    if retry_crawler_later:
+        response.headers["Retry-After"] = str(QUEUE_FULL_RETRY_AFTER_SECONDS)
+    return response
+
+
 @router.get("/{classifier_type}", include_in_schema=False)
 @router.head("/{classifier_type}", include_in_schema=False)
 async def redirect_classifier_page_no_slash(classifier_type: str, request: Request):

@@ -1,0 +1,879 @@
+{%- set classifier_label = 'HS' -%}
+{%- set page_title_text = 'HS Tariff Code Finder for eBay Sellers | Classifast' -%}
+{%- set page_description_text = 'Paste any eBay listing title to find 6-digit HS6 2022 tariff codes in about a second. One-click copy, CSV/JSON export, and 10 free searches.' -%}
+{%- set ebay_examples = [
+    ("Cotton T-shirt", "Men's 100% Cotton Crewneck T-Shirt Size L Navy Blue"),
+    ("Smartphone", "Apple iPhone 15 Pro 256GB Unlocked Smartphone"),
+    ("Leather sneakers", "Nike Air Force 1 Low Leather Sneakers Size 10"),
+    ("Vintage book", "Hardcover Vintage Science Fiction Book 1978"),
+    ("Travel mug", "Stainless Steel Insulated Travel Mug 20 oz"),
+    ("Brake pads", "Brake Pad Set Front Ceramic Auto Replacement"),
+] -%}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title id="page-title">{{ page_title_text }}</title>
+    <meta name="description" content="{{ page_description_text }}">
+    <meta name="keywords"
+        content="hs tariff code ebay, ebay hs code finder, ebay customs form hs code, harmonized system code ebay, 6-digit hs code lookup, hs6 2022">
+    <meta name="author" content="Dmitry Matv">
+    <meta name="creator" content="Dmitry Matv">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <script data-cfasync="false">
+        document.documentElement.classList.add("js-score-animations");
+    </script>
+
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="home" href="{{ url_for('read_root') }}">
+    <link rel="icon" href="/static/images/favicon-32x32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/static/images/favicon-16x16.png" type="image/png" sizes="16x16">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ page_title_text }}">
+    <meta property="og:description" content="{{ page_description_text }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:site_name" content="classifast.com">
+    <meta property="og:image" content="https://classifast.com/static/images/preview_classifybox.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="HS Tariff Code Finder for eBay Sellers">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ page_title_text }}">
+    <meta name="twitter:description" content="{{ page_description_text }}">
+    <meta name="twitter:image" content="https://classifast.com/static/images/preview_classifybox.png">
+    <meta name="twitter:site" content="@DimonBitcoin">
+    <meta name="twitter:creator" content="@DimonBitcoin">
+
+    <link rel="preconnect" href="https://clerk.classifast.com" crossorigin>
+    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <script type="importmap">{{ asset_import_map() }}</script>
+    <link rel="modulepreload" href="{{ asset_url('/js/clerk-helpers.js') }}">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+            rel="stylesheet">
+    </noscript>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-JK3ESE6CJR');
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://classifast.com/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "HS",
+                "item": "https://classifast.com/HS/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 3,
+                "name": "HS Tariff Code Finder for eBay Sellers",
+                "item": {{ canonical_url | tojson }}
+            }
+        ]
+    }
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": "How do I find the HS tariff code for an eBay item?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Paste your eBay listing title or a short item description into the search box above and click Find HS code. Strip promotional filler like L@@K, NWT, or FREE SHIP, and include what the item is, what it is made of, and what it is used for. Copy the matching 6-digit HS6 2022 code and confirm it against the official WCO description."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Where do I enter the HS tariff code on eBay customs forms?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "When shipping internationally yourself, enter the 6-digit HS Tariff Number in the customs declaration step before buying your shipping label on eBay or on your carrier form (such as USPS Green Tag 2976, White Form 2976-A, or PS Form 2976-R at the Post Office counter). USPS Click-N-Ship and Customs Forms Online can also assign an HS code when you provide a detailed description."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "What is the difference between 6-digit HS, 8-digit CN, and 10-digit HTS codes?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "The 6-digit HS (Harmonized System) code maintained by the World Customs Organization is the shared international base used by more than 200 countries and economies. The EU extends it to 8-digit Combined Nomenclature (CN) codes for EU customs declarations, while the United States extends it to 10-digit Harmonized Tariff Schedule (HTS) codes for US imports."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Do I need an HS code for eBay International Shipping or the Global Shipping Programme?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "For eligible orders sent through eBay International Shipping (US) or the Global Shipping Programme (UK), you ship the package to the domestic shipping hub and eBay handles international shipping and customs clearance. You only need to complete customs forms and enter an HS code when you self-ship directly to an international buyer or when an order falls outside program eligibility (such as US orders over $2,500 USD including shipping)."
+                }
+            }
+        ]
+    }
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Classifast",
+        "url": "https://classifast.com",
+        "logo": "https://classifast.com/static/images/preview.png",
+        "description": "Instant classification tool for UNSPSC, NAICS, HS, ETIM, and other industry standard codes.",
+        "founder": {
+            "@type": "Person",
+            "name": "Dmitry Matv",
+            "url": "https://github.com/DmitryMatv"
+        },
+        "sameAs": [
+            "https://github.com/DmitryMatv/classifast",
+            "https://rapidapi.com/DmitryMatv/api/classifast-api"
+        ]
+    }
+    </script>
+
+    <script defer src="{{ asset_url('/htmx.min.js') }}"></script>
+    <script type="module" src="{{ asset_url('/js/common.js') }}"></script>
+
+    <style>
+        .container {
+            width: 100%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        body.clerk-modal-open {
+            overflow: hidden;
+        }
+
+        html.clerk-modal-open {
+            scrollbar-width: none;
+        }
+
+        .auth-slot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            width: auto;
+            min-width: 0;
+            min-height: 2.25rem;
+            margin-left: 0.75rem;
+            flex: 0 0 auto;
+            line-height: 1;
+        }
+
+        .auth-slot [id$="-auth-container"] {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            width: auto;
+            min-width: 0;
+            min-height: 2.25rem;
+            line-height: 1;
+        }
+
+        #loading-indicator {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease-out;
+        }
+
+        #loading-indicator.htmx-indicator {
+            display: flex;
+        }
+
+        #loading-indicator.htmx-indicator.htmx-request {
+            opacity: 1;
+        }
+
+        #results-container {
+            transition: opacity 150ms ease-out;
+        }
+
+        #results-container[aria-busy="true"] {
+            opacity: 0.55;
+        }
+
+        .score-bar {
+            background: linear-gradient(to right, #f9fafb, #e5e7eb);
+        }
+
+        .classifier-surface {
+            background-color: #f1f5f9;
+        }
+
+        .js-score-animations [data-score-bar] {
+            transform: scaleX(0);
+            transform-origin: left center;
+            transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+            transition-delay: var(--score-animation-delay, 0ms);
+            will-change: transform;
+        }
+
+        .js-score-animations [data-score-bar].is-score-bar-visible {
+            transform: scaleX(1);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .js-score-animations [data-score-bar] {
+                transform: none;
+                transition: none;
+                will-change: auto;
+            }
+
+            #results-container {
+                transition: none;
+            }
+        }
+
+        .mobile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 0.75rem);
+            right: 1rem;
+            width: min(44rem, calc(100vw - 2rem));
+            background: rgba(255, 255, 255, 0.99);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.3);
+            border-radius: 0.5rem;
+            z-index: 60;
+            backdrop-filter: blur(16px);
+            overflow: hidden;
+        }
+
+        .mobile-menu.active {
+            display: block;
+        }
+
+        .hamburger {
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            padding: 4px;
+            background: transparent;
+            border: 0;
+            appearance: none;
+            -webkit-appearance: none;
+            position: relative;
+            z-index: 70;
+            touch-action: manipulation;
+        }
+
+        .menu-panel {
+            display: grid;
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.75fr);
+            gap: 1.25rem;
+            padding: 1.25rem;
+        }
+
+        .menu-section-title {
+            margin: 0 0 0.75rem 0;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .menu-feature-link {
+            display: block;
+            padding: 0.85rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            color: #0f172a;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-feature-link:hover {
+            border-color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .menu-feature-link strong {
+            display: block;
+            font-size: 0.95rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .menu-feature-link span {
+            display: block;
+            font-size: 0.85rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        .menu-link-list {
+            display: grid;
+            gap: 0.25rem;
+        }
+
+        .menu-link-list a {
+            display: block;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.25rem;
+            color: #475569;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .menu-link-list a:hover {
+            background-color: #f8fafc;
+            color: #0369a1;
+        }
+
+        .menu-chip-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            overflow: hidden;
+        }
+
+        .menu-chip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.75rem;
+            padding: 0.6rem;
+            background: #fff;
+            box-shadow: 0 0 0 1px #e2e8f0;
+            color: #0f172a;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-chip:hover {
+            color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .hamburger span {
+            width: 24px;
+            height: 2px;
+            background-color: #0f172a;
+            margin: 3px 0;
+            transition: 0.3s;
+            border-radius: 1px;
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(-45deg) translate(-5px, 6px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(45deg) translate(-5px, -6px);
+        }
+
+        .mobile-auth-section {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .desktop-nav {
+                display: none;
+            }
+
+            .mobile-hidden {
+                display: none;
+            }
+
+            .mobile-auth-section {
+                display: block;
+                padding-bottom: 0.75rem;
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            .mobile-menu {
+                width: 95vw;
+                right: 50%;
+                transform: translateX(50%);
+            }
+
+            .menu-panel {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+                padding: 1rem;
+            }
+
+            .menu-chip-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+    </style>
+</head>
+
+<body class="classifier-surface text-gray-800 flex flex-col min-h-screen"
+    style="font-family: 'Inter', sans-serif; font-feature-settings: 'liga' 1, 'calt' 1;">
+    <header class="bg-white border-b border-slate-200 relative z-10">
+        <div class="container mx-auto flex min-h-14 justify-between items-center max-w-6xl px-4">
+            <a href="{{ url_for('read_root') }}" class="flex items-center">
+                <span class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></span>
+            </a>
+            <p class="text-sm md:text-xl font-medium text-slate-600 mobile-hidden">
+                <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}"
+                    class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                    aria-label="HS classification page">
+                    HS
+                </a>
+            </p>
+
+            <nav class="desktop-nav ml-auto mr-8" role="navigation" aria-label="Main navigation">
+                <ul class="flex space-x-6 items-center">
+                    <li><a href="{{ url_for('read_root') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Home">Home</a></li>
+                    <li><a href="{{ url_for('show_mapping_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Mapping Files">Mapping</a></li>
+                    <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Blog">Blog</a>{% else %}<a href="https://blog.classifast.com"
+                            target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Blog">Blog</a>{% endif %}</li>
+                    <li><a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="API Documentation">API</a></li>
+                    <li class="auth-slot" data-auth-slot="desktop">
+                        <div id="desktop-auth-container"><!-- Clerk authentication will be mounted here --></div>
+                    </li>
+                </ul>
+            </nav>
+
+            <button class="hamburger" id="mobile-menu-button" aria-label="Toggle mobile menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+        <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
+            <div class="menu-panel">
+                <section class="mobile-auth-section" data-auth-slot="mobile">
+                    <p class="menu-section-title">Account</p>
+                    <div id="mobile-auth-container"><!-- Clerk authentication will be mounted here --></div>
+                </section>
+                <section>
+                    <p class="menu-section-title">Current page</p>
+                    <a href="/hs-tariff-code-ebay/" class="menu-feature-link">
+                        <strong>eBay HS Tariff Code Finder</strong>
+                        <span>Paste an eBay listing title to find 6-digit HS6 2022 tariff codes.</span>
+                    </a>
+                    <div class="menu-link-list mt-3">
+                        <a href="{{ url_for('read_root') }}">Home</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}">HS Classifier</a>
+                        <a href="{{ url_for('show_mapping_index') }}">Mapping</a>
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>
+                        {% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>
+                        {% endif %}
+                    </div>
+                </section>
+                <section>
+                    <p class="menu-section-title">All classifiers</p>
+                    <div class="menu-chip-grid">
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UNSPSC') }}" class="menu-chip">UNSPSC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='GPC') }}" class="menu-chip">GS1 GPC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='EMDN') }}" class="menu-chip">EMDN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NAICS') }}" class="menu-chip">NAICS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CN') }}" class="menu-chip">CN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ETIM') }}" class="menu-chip">ETIM</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ISIC') }}" class="menu-chip">ISIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}" class="menu-chip">HS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}" class="menu-chip">HTS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NACE') }}" class="menu-chip">NACE</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}" class="menu-chip">UK SIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
+                    </div>
+                </section>
+            </div>
+        </nav>
+        <div id="google-one-tap" class="absolute top-20 right-4 z-50"></div>
+    </header>
+
+    <main class="grow container mx-auto p-3 max-w-5xl mb-4">
+        <nav class="mb-4" aria-label="Breadcrumb">
+            <ol class="flex flex-wrap items-center text-gray-600 text-sm">
+                <li><a href="{{ url_for('read_root') }}"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">HS</a>
+                </li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <span class="text-gray-800">eBay HS Tariff Code Finder</span>
+                </li>
+            </ol>
+        </nav>
+
+        <section id="classifier-form-section" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4"
+            aria-labelledby="classifier-form-heading">
+            <div class="relative pr-0 lg:pr-36">
+                <h1 id="classifier-form-heading" class="text-2xl md:text-3xl font-bold text-gray-900">
+                    HS Tariff Code Finder for eBay
+                </h1>
+                <p class="mt-2 text-gray-600">
+                    Paste your eBay listing title to get ranked 6-digit HS6 2022 tariff codes in about a second.
+                </p>
+                <img src="{{ url_for('static', path='images/cl09nx0ml001578c25z5411if.png') }}"
+                    alt="World Customs Organization HS classification standard logo" data-classifier-logo="true"
+                    class="hidden lg:block pointer-events-none absolute right-2 top-0 h-20 w-auto" loading="lazy"
+                    decoding="async">
+            </div>
+
+            <form id="classifier-form"
+                hx-get="{{ url_for('get_classification_fragment', classifier_type='HS') }}"
+                hx-target="#results-container" hx-swap="innerHTML" hx-indicator="#loading-indicator"
+                hx-sync="this:replace" data-classifier-type="HS"
+                data-initial-query-present="false"
+                data-default-example-prefill="{% if default_example_prefill %}true{% else %}false{% endif %}"
+                data-autoload-enabled="{% if trigger_search_on_load and versions %}true{% else %}false{% endif %}"
+                data-auth-gated="{% if auth_gated %}true{% else %}false{% endif %}"
+                data-default-top-k="{{ default_top_k }}" data-default-version="{{ first_version }}">
+
+                {% if versions %}
+                <div class="flex items-center justify-start mb-1 mt-5">
+                    <select name="version" id="version_selector" aria-label="Classification version"
+                        class="border border-gray-400 rounded text-left px-2 py-1 mb-1 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                        {% for v in versions %}
+                        <option value="{{ v }}" {% if v==(url_params.version if url_params.version else first_version)
+                            %}selected{% endif %}>{{ v }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <textarea name="product_description" id="product_description_area" placeholder="{{ example }}" required
+                    aria-describedby="description-help" maxlength="4000" role="textbox" aria-label="eBay listing title or product description"
+                    class="w-full px-3 py-2 border border-gray-400 rounded min-h-20 max-h-64 field-sizing-content resize-y mb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">{%- if query -%}{{ query | escape }}{%- endif -%}</textarea>
+                <p id="description-help" class="sr-only">Paste an eBay listing title or product description. Press Enter to search or Shift+Enter for a new line.</p>
+
+                <div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Example eBay listing titles">
+                    <span class="text-xs font-medium text-gray-500 mr-1">Try an example:</span>
+                    {% for chip_label, chip_query in ebay_examples %}
+                    <button type="button" data-example-query="{{ chip_query | e }}"
+                        class="cursor-pointer rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:border-sky-600 hover:bg-sky-50 hover:text-sky-800 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600">
+                        {{ chip_label }}
+                    </button>
+                    {% endfor %}
+                </div>
+
+                <div class="flex justify-between items-center">
+                    <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <div class="flex items-center gap-x-2">
+                            <button type="submit" role="button"
+                                aria-label="Find HS code for eBay listing"
+                                class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-medium px-8 py-2 rounded text-base transition-all duration-150 ease-in-out transform focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2">
+                                Find HS code
+                            </button>
+                            <select name="top_k" id="show_top_k_categories" aria-label="Number of results to show"
+                                class="border border-gray-400 rounded text-left px-2 py-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                                <option value="10" {% if url_params.top_k==10 %}selected{% endif %}>Top 10</option>
+                                <option value="30" {% if url_params.top_k==30 %}selected{% endif %}>Top 30</option>
+                                <option value="100" {% if url_params.top_k==100 %}selected{% endif %}>Top 100</option>
+                            </select>
+                        </div>
+                        <label title="Adds a short AI-written description of your input before searching"
+                            class="inline-flex items-center gap-2 text-gray-700 cursor-pointer select-none">
+                            <input type="checkbox" id="enhance-query-switch" name="enhance_query" value="1"
+                                role="switch" {% if request.query_params.get('enhance_query')=='1' %}checked{% endif %}
+                                class="sr-only peer">
+                            <span aria-hidden="true"
+                                class="relative h-6 w-11 shrink-0 rounded-full bg-gray-300 transition-colors duration-150 peer-checked:bg-sky-700 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform after:duration-150 after:content-[''] peer-checked:after:translate-x-5 motion-reduce:transition-none motion-reduce:after:transition-none"></span>
+                            <span>Enhance query (beta)</span>
+                        </label>
+                        <div id="loading-indicator" class="htmx-indicator justify-center items-center" role="status"
+                            aria-label="Processing request" aria-live="polite">
+                            <div
+                                class="animate-spin rounded-full h-8 w-8 border-4 border-sky-600 border-t-transparent border-b-transparent">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <div id="results-section" class="mt-6" aria-live="polite" role="region" aria-label="Classification Results">
+                <div id="results-container" style="min-height: 200px;">
+                    {% include 'results.html' %}
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-white border border-slate-200 px-6 py-4 rounded-lg shadow-xs max-w-5xl mx-auto mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p class="text-sm text-gray-700">
+                Free in the browser with no account required: <strong>10 anonymous searches</strong> or <strong>30 free searches when signed in</strong>.
+                Need bulk lookups across listings? <strong>Pro is $27/month</strong> for unlimited searches and full results across all 14 standards with no per-match fees.
+            </p>
+            <a href="{{ url_for('read_root') }}"
+                class="shrink-0 inline-flex items-center justify-center rounded border border-sky-700 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50 transition-colors">
+                See Classifast
+            </a>
+        </section>
+
+        <section id="ebay-customs-guide" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">eBay International Shipping and Customs Forms</h2>
+
+            <div class="grid md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">Self-Shipping International Orders</h3>
+                    <p class="text-gray-600 mb-3 text-sm">
+                        When you buy your own international label, you must complete the customs form and enter the 6-digit HS Tariff Number, net item weight, total package weight, item value in USD, and country of manufacture or origin.
+                    </p>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm border border-slate-200">
+                            <thead class="bg-slate-50 text-gray-800">
+                                <tr>
+                                    <th class="text-left p-2 border-b border-slate-200 font-semibold">USPS Service</th>
+                                    <th class="text-left p-2 border-b border-slate-200 font-semibold">Green Tag 2976</th>
+                                    <th class="text-left p-2 border-b border-slate-200 font-semibold">White Form 2976-A</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-gray-600">
+                                <tr>
+                                    <td class="p-2 border-b border-slate-200">Letter Post (small mail)</td>
+                                    <td class="p-2 border-b border-slate-200">Under $400</td>
+                                    <td class="p-2 border-b border-slate-200">$400 or more</td>
+                                </tr>
+                                <tr>
+                                    <td class="p-2 border-b border-slate-200">Parcel Select</td>
+                                    <td class="p-2 border-b border-slate-200">N/A</td>
+                                    <td class="p-2 border-b border-slate-200">All packages</td>
+                                </tr>
+                                <tr>
+                                    <td class="p-2">Global Priority Mail</td>
+                                    <td class="p-2">Non-dutiable items</td>
+                                    <td class="p-2">Dutiable items</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <ul class="mt-3 text-sm text-gray-600 space-y-1.5 list-disc list-inside">
+                        <li>Paying with stamps or filling out at the counter? Complete <strong>PS Form 2976-R</strong> and present the package to a USPS clerk.</li>
+                        <li>Only First-Class Mail International letters and large envelopes under <strong>15.994 oz</strong> containing nonnegotiable documents or correspondence are exempt from customs forms.</li>
+                        <li>USPS Click-N-Ship and Customs Forms Online can assign HS codes automatically when given an acceptable item description.</li>
+                        <li>Business sellers shipping to consumers in the EU may also need to supply Product Identifiers (PIDs).</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">eBay International Shipping &amp; GSP</h3>
+                    <p class="text-gray-600 mb-3 text-sm">
+                        If your order ships through eBay's domestic hub programs, eBay handles international transit and customs clearance on your behalf:
+                    </p>
+                    <ul class="text-sm text-gray-600 space-y-2 list-disc list-inside">
+                        <li><strong>eBay International Shipping (US):</strong> Ship to the domestic hub with tracking. Covers eligible US items up to <strong>$2,500 USD</strong> including shipping, up to <strong>48 in</strong> length, <strong>84 in</strong> length and girth, and <strong>44 lbs</strong> billable weight (<strong>66 lbs</strong> for Canada).</li>
+                        <li><strong>Global Shipping Programme (UK):</strong> Send the parcel to the UK shipping centre; eBay manages international postage and customs clearance.</li>
+                        <li><strong>When you still need customs forms:</strong> Direct self-shipping outside eIS/GSP, orders over program weight/value limits, or restricted categories.</li>
+                    </ul>
+
+                    <div class="mt-5 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                        <p class="font-semibold mb-1">Compliance and AES/ITN Warning</p>
+                        <p>
+                            Never falsify customs declarations or mark a sold item as a "gift" to avoid duties. Any international shipment containing an item valued over <strong>$2,500</strong> or requiring an export license requires an electronic AES/ITN filing (Proof of Filing Citation) with the U.S. Census Bureau unless an exemption applies. Common Exemption and Exclusion Legends: <strong>NOEEI 30.36</strong> (Canada), <strong>NOEEI 30.37(a)</strong> (under $2,500), <strong>NOEEI 30.37(h)</strong> (gifts or humanitarian donations).
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-slate-200">
+                <h3 class="text-lg font-semibold text-gray-800 mb-2">Writing Clear Item Descriptions from eBay Titles</h3>
+                <p class="text-sm text-gray-600 mb-3">
+                    USPS and receiving customs require specific descriptions stating <strong>what the item is</strong>, <strong>what it is made of</strong>, and <strong>what its purpose is</strong>. Vague or incomplete descriptions can cause packages to be rejected, returned, or destroyed. Remove listing filler such as "L@@K", "RARE", "NWT", or "FREE SHIP" before pasting, and list the country of manufacture separately on the customs form.
+                </p>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                    <div class="rounded border border-slate-200 p-3">
+                        <p class="text-red-700 font-medium">Avoid: "Clothes"</p>
+                        <p class="text-emerald-700 mt-1">Use: "Men's cotton shirts"</p>
+                    </div>
+                    <div class="rounded border border-slate-200 p-3">
+                        <p class="text-red-700 font-medium">Avoid: "Tools"</p>
+                        <p class="text-emerald-700 mt-1">Use: "Power drill" or "screwdriver"</p>
+                    </div>
+                    <div class="rounded border border-slate-200 p-3">
+                        <p class="text-red-700 font-medium">Avoid: "Gifts"</p>
+                        <p class="text-emerald-700 mt-1">Use: "One scented candle"</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-slate-200">
+                <h3 class="text-lg font-semibold text-gray-800 mb-2">HS (6-Digit) vs CN (8-Digit EU) vs HTS (10-Digit US)</h3>
+                <div class="grid md:grid-cols-3 gap-3 text-sm">
+                    <article class="rounded border border-slate-200 p-3">
+                        <h4 class="font-semibold text-gray-800">
+                            <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}"
+                                class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2">HS (6-digit)</a>
+                        </h4>
+                        <p class="text-gray-600 mt-1">Global WCO nomenclature with over 5,000 commodity groups used by more than 200 countries and economies. Standard for most eBay customs forms.</p>
+                    </article>
+                    <article class="rounded border border-slate-200 p-3">
+                        <h4 class="font-semibold text-gray-800">
+                            <a href="{{ url_for('show_classifier_page', classifier_type='CN') }}"
+                                class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2">CN (8-digit EU)</a>
+                        </h4>
+                        <p class="text-gray-600 mt-1">EU Combined Nomenclature extending the 6-digit HS code for EU customs declarations and trade statistics.</p>
+                    </article>
+                    <article class="rounded border border-slate-200 p-3">
+                        <h4 class="font-semibold text-gray-800">
+                            <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}"
+                                class="text-sky-700 hover:text-sky-800 underline decoration-sky-700 underline-offset-2">HTS (10-digit US)</a>
+                        </h4>
+                        <p class="text-gray-600 mt-1">US extension built on the 6-digit HS base for goods imported into the United States.</p>
+                    </article>
+                </div>
+            </div>
+
+            <p class="mt-4 text-xs text-gray-500">
+                Sources:
+                <a href="https://www.ebay.com/help/selling/shipping-items/setting-shipping-options/international-shipping?id=4182" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">eBay International Shipping Help</a>,
+                <a href="https://www.ebay.com/help/selling/shipping-items/setting-shipping-options/ebay-international-shipping-program?id=5348" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">eBay International Shipping Program</a>,
+                <a href="https://www.ebay.co.uk/help/selling/posting-items/setting-postage-options/international-postage?id=4182" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">eBay UK International Postage</a>,
+                <a href="https://www.usps.com/international/customs-forms.htm" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">USPS Customs Forms</a>,
+                <a href="https://www.wcoomd.org/en/topics/nomenclature/overview/what-is-the-harmonized-system.aspx" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">WCO Harmonized System</a>,
+                <a href="https://taxation-customs.ec.europa.eu/customs/common-customs-tariff-cct/tariff-classification-goods/combined-nomenclature_en" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">EU Combined Nomenclature</a>.
+            </p>
+        </section>
+
+        <section id="faq" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Frequently Asked Questions</h2>
+            <div class="space-y-4 text-sm text-gray-700">
+                <div>
+                    <h3 class="font-semibold text-gray-900">How do I find the HS tariff code for an eBay item?</h3>
+                    <p class="mt-1 text-gray-600">Paste your eBay listing title or a short item description into the search box above and click Find HS code. Strip promotional filler like L@@K, NWT, or FREE SHIP, and include what the item is, what it is made of, and what it is used for. Copy the matching 6-digit HS6 2022 code and confirm it against the official WCO description.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">Where do I enter the HS tariff code on eBay customs forms?</h3>
+                    <p class="mt-1 text-gray-600">When shipping internationally yourself, enter the 6-digit HS Tariff Number in the customs declaration step before buying your shipping label on eBay or on your carrier form (such as USPS Green Tag 2976, White Form 2976-A, or PS Form 2976-R at the Post Office counter). USPS Click-N-Ship and Customs Forms Online can also assign an HS code when you provide a detailed description.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">What is the difference between 6-digit HS, 8-digit CN, and 10-digit HTS codes?</h3>
+                    <p class="mt-1 text-gray-600">The 6-digit HS (Harmonized System) code maintained by the World Customs Organization is the shared international base used by more than 200 countries and economies. The EU extends it to 8-digit Combined Nomenclature (CN) codes for EU customs declarations, while the United States extends it to 10-digit Harmonized Tariff Schedule (HTS) codes for US imports.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">Do I need an HS code for eBay International Shipping or the Global Shipping Programme?</h3>
+                    <p class="mt-1 text-gray-600">For eligible orders sent through eBay International Shipping (US) or the Global Shipping Programme (UK), you ship the package to the domestic shipping hub and eBay handles international shipping and customs clearance. You only need to complete customs forms and enter an HS code when you self-ship directly to an international buyer or when an order falls outside program eligibility (such as US orders over $2,500 USD including shipping).</p>
+                </div>
+            </div>
+        </section>
+
+        {% if popular_lookup_links %}
+        <section id="popular-lookups"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4"
+            aria-labelledby="popular-lookups-heading">
+            <h2 id="popular-lookups-heading" class="text-xl font-bold text-gray-800 mb-4">
+                Popular HS code lookups
+            </h2>
+            <ul class="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3" role="list">
+                {% for item in popular_lookup_links %}
+                <li>
+                    <a href="{{ item.url }}" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">
+                        HS codes for {{ item.label }}
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+    </main>
+
+    {% include "site_footer.html" %}
+
+    <script>
+        (function () {
+            var form = document.getElementById("classifier-form");
+            var textarea = document.getElementById("product_description_area");
+            if (!form || !textarea) return;
+            document.querySelectorAll("[data-example-query]").forEach(function (button) {
+                button.addEventListener("click", function () {
+                    var value = button.getAttribute("data-example-query") || "";
+                    textarea.value = value;
+                    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+                    if (window.htmx && typeof window.htmx.trigger === "function") {
+                        window.htmx.trigger(form, "submit");
+                    } else if (typeof form.requestSubmit === "function") {
+                        form.requestSubmit();
+                    }
+                });
+            });
+        })();
+    </script>
+
+    <script type="module" src="{{ asset_url('/js/paywall.js') }}"></script>
+    <script type="module" src="{{ asset_url('/js/classifier.js') }}"></script>
+
+    <!-- Initialize Clerk with your Clerk Publishable Key and Frontend API URL -->
+    <script defer crossorigin="anonymous" src="https://clerk.classifast.com/npm/@clerk/ui@1/dist/ui.browser.js"
+        type="text/javascript">
+        </script>
+
+    <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuY2xhc3NpZmFzdC5jb20k"
+        src="https://clerk.classifast.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js" type="text/javascript">
+        </script>
+
+    <!-- Set tracking cookie for anonymous rate limiting (abuse prevention) -->
+    <script>
+        (function () {
+            var cookieName = "cf_track";
+            if (!document.cookie.split('; ').find(function (row) { return row.startsWith(cookieName + '='); })) {
+                var trackingId;
+                if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+                    trackingId = crypto.randomUUID();
+                } else if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+                    var array = new Uint8Array(16);
+                    crypto.getRandomValues(array);
+                    array[6] = (array[6] & 0x0f) | 0x40;
+                    array[8] = (array[8] & 0x3f) | 0x80;
+                    var hex = Array.from(array, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+                    trackingId = hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+                }
+
+                if (trackingId) {
+                    var maxAge = 365 * 24 * 60 * 60;
+                    document.cookie = cookieName + "=" + encodeURIComponent(trackingId) +
+                        "; max-age=" + maxAge + "; path=/; secure; samesite=lax";
+                }
+            }
+        })();
+    </script>
+</body>
+
+</html>
