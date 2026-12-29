@@ -1621,6 +1621,27 @@
         </section>
         {% endif %}
 
+        {% if not url_params.search and additional_lookup_links %}
+        <section id="all-lookups"
+            class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4"
+            aria-label="Additional {{ classifier_label }} code lookups">
+            <details>
+                <summary class="cursor-pointer font-semibold text-gray-800 hover:text-sky-800 select-none">
+                    Browse all {{ additional_lookup_links | length }} more {{ classifier_label }} code lookups
+                </summary>
+                <ul class="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3 mt-4 text-sm" role="list">
+                    {% for item in additional_lookup_links %}
+                    <li>
+                        <a href="{{ item.url }}" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">
+                            {{ classifier_label }} codes for {{ item.label }}
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </details>
+        </section>
+        {% endif %}
+
         <!-- Cross-standard comparison section for enhanced internal linking -->
         <section id="comparison-guide"
             class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4"

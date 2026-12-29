@@ -302,6 +302,29 @@ def get_popular_lookup_links(classifier_type: str) -> list[dict[str, str]]:
     ]
 
 
+def get_additional_sitemap_lookup_links(classifier_type: str) -> list[dict[str, str]]:
+    """Return remaining canonical sitemap lookup links not already in curated lookups."""
+    upper_type = classifier_type.strip().upper()
+    curated_paths = {path for _, path in POPULAR_LOOKUP_CATALOG.get(upper_type, ())}
+    links: list[dict[str, str]] = []
+    for path in SITEMAP_QUERY_PATHS:
+        path_parts = [part for part in path.split("/") if part]
+        if (
+            len(path_parts) == 2
+            and path_parts[0] == upper_type
+            and path not in curated_paths
+        ):
+            links.append(
+                {
+                    "classifier_type": upper_type,
+                    "label": decode_search_query(path_parts[1]),
+                    "url": path,
+                }
+            )
+    links.sort(key=lambda item: (item["label"].lower(), item["url"]))
+    return links
+
+
 def get_homepage_popular_lookup_links() -> list[dict[str, str]]:
     """Return a small cross-standard set of high-value homepage lookups."""
     unspsc_links = {link["label"]: link for link in get_popular_lookup_links("UNSPSC")}
@@ -689,6 +712,11 @@ def build_classifier_page_context(
         "current_year": today.year,
         "current_month_name": today.strftime("%B"),
         "popular_lookup_links": get_popular_lookup_links(classifier_type),
+        "additional_lookup_links": (
+            get_additional_sitemap_lookup_links(classifier_type)
+            if not decoded_query
+            else []
+        ),
         "query_page_title": (
             build_fragment_page_title(classifier_type, decoded_query)
             if decoded_query
