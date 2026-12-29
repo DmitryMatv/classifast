@@ -475,6 +475,99 @@ async def show_hs_ebay_page(request: Request):
     return response
 
 
+COMMODITY_CODE_STANDARDS = ("HS", "HTS", "CN", "UNSPSC")
+
+
+@router.get("/commodity-codes", include_in_schema=False)
+@router.head("/commodity-codes", include_in_schema=False)
+async def redirect_commodity_codes_page(request: Request):
+    return RedirectResponse(
+        url=f"/commodity-codes/{_query_suffix(request)}", status_code=301
+    )
+
+
+@router.get("/commodity-codes/", response_class=HTMLResponse)
+@router.head("/commodity-codes/")
+async def show_commodity_codes_page(request: Request):
+    """Serves the multi-standard Commodity Code Finder for HS, HTS, CN, and UNSPSC."""
+    canonical_url = "https://classifast.com/commodity-codes/"
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    commodity_standards: list[dict[str, object]] = []
+    for code in COMMODITY_CODE_STANDARDS:
+        std_config = CLASSIFIER_CONFIG[code]
+        versions = list(std_config["versions"].keys())
+        commodity_standards.append(
+            {
+                "code": code,
+                "title": std_config["title"],
+                "heading": std_config["heading"],
+                "example": std_config["example"],
+                "versions": versions,
+                "first_version": versions[0],
+                "default_top_k": get_default_top_k(code),
+                "fragment_url": f"/{code}/fragment",
+                "page_url": f"/{code}/",
+            }
+        )
+
+    config = CLASSIFIER_CONFIG["HS"]
+    first_version = next(iter(config["versions"]))
+    default_top_k = get_default_top_k("HS")
+    default_example = config["example"]
+    is_verified_crawler = await is_verified_google_search_crawler_request(request)
+    (
+        results_data,
+        default_example_prefill,
+        trigger_search_on_load,
+        ssr_state,
+    ) = await maybe_seed_classifier_page_results(
+        request,
+        "HS",
+        "",
+        default_example,
+        first_version,
+        default_top_k,
+        allow_query_ssr=False,
+        is_verified_crawler=is_verified_crawler,
+    )
+
+    context = build_classifier_page_context(
+        "HS",
+        config,
+        default_example,
+        "",
+        first_version,
+        first_version,
+        default_top_k,
+        default_top_k,
+        canonical_url,
+        results_data,
+        default_example_prefill,
+        trigger_search_on_load,
+        results_loaded=ssr_state == "success",
+        ssr_state=ssr_state,
+    )
+    context["commodity_standards"] = commodity_standards
+
+    retry_crawler_later = ssr_state == "overloaded" and is_verified_crawler
+    response = templates.TemplateResponse(
+        request,
+        "commodity_codes_page.html",
+        context,
+        status_code=503 if retry_crawler_later else 200,
+    )
+    response.headers.update(build_page_headers(canonical_url))
+    if ssr_state in ("failure", "overloaded", "rate_limited"):
+        response.headers.update(build_cache_headers(NO_STORE))
+    if ssr_state == "failure":
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    if retry_crawler_later:
+        response.headers["Retry-After"] = str(QUEUE_FULL_RETRY_AFTER_SECONDS)
+    return response
+
+
 @router.get("/{classifier_type}", include_in_schema=False)
 @router.head("/{classifier_type}", include_in_schema=False)
 async def redirect_classifier_page_no_slash(classifier_type: str, request: Request):

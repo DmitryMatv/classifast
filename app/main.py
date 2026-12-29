@@ -617,7 +617,10 @@ async def robots_txt():
     return static_file_response("robots.txt", cache_profile=STATIC_TEXT)
 
 
-DYNAMIC_SITEMAP_URLS = ("https://classifast.com/hs-tariff-code-ebay/",)
+DYNAMIC_SITEMAP_URLS = (
+    "https://classifast.com/hs-tariff-code-ebay/",
+    "https://classifast.com/commodity-codes/",
+)
 
 
 def build_sitemap_xml() -> str:

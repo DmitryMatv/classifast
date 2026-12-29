@@ -1,0 +1,1023 @@
+{%- set page_title_text = 'Commodity Code Finder: HS, HTS, CN & UNSPSC | Classifast' -%}
+{%- set page_description_text = 'Search commodity codes across HS6 2022, 2026 HTS Rev. 11, CN 2026/2027, and UNSPSC UNv260801 in one tool. Ranked matches, copy, and CSV/JSON export.' -%}
+{%- set example_chips = [
+    ("Frozen mangoes", "Frozen mangoes", "HS"),
+    ("Smartphone", "Smartphone", "HTS"),
+    ("Olive oil (EU CN)", "Olive oil extra virgin 5L glass bottle", "CN"),
+    ("Cotton t-shirt", "Men's 100% cotton crewneck t-shirt", "HS"),
+    ("Steel seamless pipe", "Steel seamless pipe", "HS"),
+    ("MacBook Air (UNSPSC)", "Apple MacBook Air (13-inch, M3, 2024)", "UNSPSC"),
+] -%}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title id="page-title">{{ page_title_text }}</title>
+    <meta name="description" content="{{ page_description_text }}">
+    <meta name="keywords"
+        content="commodity codes, commodity code finder, hs code, hts code, cn code, unspsc code, tariff code lookup, customs classification">
+    <meta name="author" content="Dmitry Matv">
+    <meta name="creator" content="Dmitry Matv">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <script data-cfasync="false">
+        document.documentElement.classList.add("js-score-animations");
+    </script>
+
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="home" href="{{ url_for('read_root') }}">
+    <link rel="icon" href="/static/images/favicon-32x32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/static/images/favicon-16x16.png" type="image/png" sizes="16x16">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ page_title_text }}">
+    <meta property="og:description" content="{{ page_description_text }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:site_name" content="classifast.com">
+    <meta property="og:image" content="{{ og_image_url(page_title_text, 'Commodity Codes') }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Commodity Code Finder: HS, HTS, CN and UNSPSC">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ page_title_text }}">
+    <meta name="twitter:description" content="{{ page_description_text }}">
+    <meta name="twitter:image" content="{{ og_image_url(page_title_text, 'Commodity Codes') }}">
+    <meta name="twitter:site" content="@DimonBitcoin">
+    <meta name="twitter:creator" content="@DimonBitcoin">
+
+    <link rel="preconnect" href="https://clerk.classifast.com" crossorigin>
+    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <script type="importmap">{{ asset_import_map() }}</script>
+    <link rel="modulepreload" href="{{ asset_url('/js/clerk-helpers.js') }}">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+            rel="stylesheet">
+    </noscript>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-JK3ESE6CJR');
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://classifast.com/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Commodity Code Finder",
+                "item": {{ canonical_url | tojson }}
+            }
+        ]
+    }
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": "How do I find my commodity code?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Pick the standard that matches your job: HS6 2022 for global 6-digit customs forms, 2026 HTS Rev. 11 for 10-digit US imports, CN 2026 or CN 2027 for 8-digit EU customs and Intrastat, or UNSPSC UNv260801 for 8-digit procurement and spend categorization. Enter what the product is, its material, processing state, and function, then copy the matching code and verify it against the official source."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "What is the difference between HS, HTS, CN, and UNSPSC commodity codes?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "HS (6 digits) is the World Customs Organization base nomenclature used by more than 200 countries and economies for traded goods. HTS (10 digits) extends HS for US import declarations, and CN (8 digits) extends HS for EU customs declarations and trade statistics. UNSPSC (8 digits) is a separate taxonomy for procurement, spend analytics, and B2B product and service categorization."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "How do I find an HS code for a product?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Stay on the default HS tab above, enter a plain-text description stating what the goods are, what they are made of, their processing state (fresh, frozen, or prepared), and their function, then click Find HS code. Avoid brand-only names or listing filler. Review the ranked 6-digit HS6 2022 matches and confirm the chosen subheading against the official WCO nomenclature."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Where can I browse commodity code categories or crosswalks?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "You can browse EU CN and HS sections and chapters on tariffnumber.com, read WCO Harmonized System 2022 documentation, or download Classifast CSV crosswalks at /mapping/ (such as UNSPSC to CPV and CPV to UNSPSC). If you need to classify a business activity rather than a product, read the Industry Codes Guide covering NAICS, SIC, NACE, and ISIC."
+                }
+            }
+        ]
+    }
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Classifast",
+        "url": "https://classifast.com",
+        "logo": "https://classifast.com/static/images/preview.png",
+        "description": "Instant classification tool for UNSPSC, NAICS, HS, ETIM, and other industry standard codes.",
+        "founder": {
+            "@type": "Person",
+            "name": "Dmitry Matv",
+            "url": "https://github.com/DmitryMatv"
+        },
+        "sameAs": [
+            "https://github.com/DmitryMatv/classifast",
+            "https://rapidapi.com/DmitryMatv/api/classifast-api"
+        ]
+    }
+    </script>
+
+    <script defer src="{{ asset_url('/htmx.min.js') }}"></script>
+    <script type="module" src="{{ asset_url('/js/common.js') }}"></script>
+
+    <style>
+        .container {
+            width: 100%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        body.clerk-modal-open {
+            overflow: hidden;
+        }
+
+        html.clerk-modal-open {
+            scrollbar-width: none;
+        }
+
+        .auth-slot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            width: auto;
+            min-width: 0;
+            min-height: 2.25rem;
+            margin-left: 0.75rem;
+            flex: 0 0 auto;
+            line-height: 1;
+        }
+
+        .auth-slot [id$="-auth-container"] {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            width: auto;
+            min-width: 0;
+            min-height: 2.25rem;
+            line-height: 1;
+        }
+
+        #loading-indicator {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease-out;
+        }
+
+        #loading-indicator.htmx-indicator {
+            display: flex;
+        }
+
+        #loading-indicator.htmx-indicator.htmx-request {
+            opacity: 1;
+        }
+
+        #results-container {
+            transition: opacity 150ms ease-out;
+        }
+
+        #results-container[aria-busy="true"] {
+            opacity: 0.55;
+        }
+
+        .score-bar {
+            background: linear-gradient(to right, #f9fafb, #e5e7eb);
+        }
+
+        .classifier-surface {
+            background-color: #f1f5f9;
+        }
+
+        .js-score-animations [data-score-bar] {
+            transform: scaleX(0);
+            transform-origin: left center;
+            transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+            transition-delay: var(--score-animation-delay, 0ms);
+            will-change: transform;
+        }
+
+        .js-score-animations [data-score-bar].is-score-bar-visible {
+            transform: scaleX(1);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .js-score-animations [data-score-bar] {
+                transform: none;
+                transition: none;
+                will-change: auto;
+            }
+
+            #results-container {
+                transition: none;
+            }
+        }
+
+        .mobile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 0.75rem);
+            right: 1rem;
+            width: min(44rem, calc(100vw - 2rem));
+            background: rgba(255, 255, 255, 0.99);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.3);
+            border-radius: 0.5rem;
+            z-index: 60;
+            backdrop-filter: blur(16px);
+            overflow: hidden;
+        }
+
+        .mobile-menu.active {
+            display: block;
+        }
+
+        .hamburger {
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            padding: 4px;
+            background: transparent;
+            border: 0;
+            appearance: none;
+            -webkit-appearance: none;
+            position: relative;
+            z-index: 70;
+            touch-action: manipulation;
+        }
+
+        .menu-panel {
+            display: grid;
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.75fr);
+            gap: 1.25rem;
+            padding: 1.25rem;
+        }
+
+        .menu-section-title {
+            margin: 0 0 0.75rem 0;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .menu-feature-link {
+            display: block;
+            padding: 0.85rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            color: #0f172a;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-feature-link:hover {
+            border-color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .menu-feature-link strong {
+            display: block;
+            font-size: 0.95rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .menu-feature-link span {
+            display: block;
+            font-size: 0.85rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        .menu-link-list {
+            display: grid;
+            gap: 0.25rem;
+        }
+
+        .menu-link-list a {
+            display: block;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.25rem;
+            color: #475569;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .menu-link-list a:hover {
+            background-color: #f8fafc;
+            color: #0369a1;
+        }
+
+        .menu-chip-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            overflow: hidden;
+        }
+
+        .menu-chip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.75rem;
+            padding: 0.6rem;
+            background: #fff;
+            box-shadow: 0 0 0 1px #e2e8f0;
+            color: #0f172a;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-chip:hover {
+            color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .hamburger span {
+            width: 24px;
+            height: 2px;
+            background-color: #0f172a;
+            margin: 3px 0;
+            transition: 0.3s;
+            border-radius: 1px;
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(-45deg) translate(-5px, 6px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(45deg) translate(-5px, -6px);
+        }
+
+        .mobile-auth-section {
+            display: none;
+        }
+
+        .std-tab[aria-selected="true"] {
+            background-color: #0369a1;
+            color: #ffffff;
+            border-color: #0369a1;
+        }
+
+        .std-tab[aria-selected="false"] {
+            background-color: #f8fafc;
+            color: #334155;
+            border-color: #cbd5e1;
+        }
+
+        .std-tab[aria-selected="false"]:hover {
+            border-color: #0369a1;
+            color: #0369a1;
+            background-color: #f0f9ff;
+        }
+
+        @media (max-width: 768px) {
+            .desktop-nav {
+                display: none;
+            }
+
+            .mobile-hidden {
+                display: none;
+            }
+
+            .mobile-auth-section {
+                display: block;
+                padding-bottom: 0.75rem;
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            .mobile-menu {
+                width: 95vw;
+                right: 50%;
+                transform: translateX(50%);
+            }
+
+            .menu-panel {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+                padding: 1rem;
+            }
+
+            .menu-chip-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+    </style>
+</head>
+
+<body class="classifier-surface text-gray-800 flex flex-col min-h-screen"
+    style="font-family: 'Inter', sans-serif; font-feature-settings: 'liga' 1, 'calt' 1;">
+    <header class="bg-white border-b border-slate-200 relative z-10">
+        <div class="container mx-auto flex min-h-14 justify-between items-center max-w-6xl px-4">
+            <a href="{{ url_for('read_root') }}" class="flex items-center">
+                <span class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></span>
+            </a>
+            <p class="text-sm md:text-xl font-medium text-slate-600 mobile-hidden">
+                Commodity Codes
+            </p>
+
+            <nav class="desktop-nav ml-auto mr-8" role="navigation" aria-label="Main navigation">
+                <ul class="flex space-x-6 items-center">
+                    <li><a href="{{ url_for('read_root') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Home">Home</a></li>
+                    <li><a href="{{ url_for('show_mapping_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Mapping Files">Mapping</a></li>
+                    <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Blog">Blog</a>{% else %}<a href="https://blog.classifast.com"
+                            target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="Blog">Blog</a>{% endif %}</li>
+                    <li><a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors"
+                            role="link" aria-label="API Documentation">API</a></li>
+                    <li class="auth-slot" data-auth-slot="desktop">
+                        <div id="desktop-auth-container"><!-- Clerk authentication will be mounted here --></div>
+                    </li>
+                </ul>
+            </nav>
+
+            <button class="hamburger" id="mobile-menu-button" aria-label="Toggle mobile menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+        <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
+            <div class="menu-panel">
+                <section class="mobile-auth-section" data-auth-slot="mobile">
+                    <p class="menu-section-title">Account</p>
+                    <div id="mobile-auth-container"><!-- Clerk authentication will be mounted here --></div>
+                </section>
+                <section>
+                    <p class="menu-section-title">Current page</p>
+                    <a href="/commodity-codes/" class="menu-feature-link">
+                        <strong>Commodity Code Finder</strong>
+                        <span>Search HS6 2022, 2026 HTS Rev. 11, CN 2026/2027, and UNSPSC UNv260801 in one tool.</span>
+                    </a>
+                    <div class="menu-link-list mt-3">
+                        <a href="{{ url_for('read_root') }}">Home</a>
+                        <a href="/hs-tariff-code-ebay/">eBay HS Finder</a>
+                        <a href="{{ url_for('show_mapping_index') }}">Mapping</a>
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>
+                        {% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>
+                        {% endif %}
+                    </div>
+                </section>
+                <section>
+                    <p class="menu-section-title">All classifiers</p>
+                    <div class="menu-chip-grid">
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UNSPSC') }}" class="menu-chip">UNSPSC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='GPC') }}" class="menu-chip">GS1 GPC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='EMDN') }}" class="menu-chip">EMDN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NAICS') }}" class="menu-chip">NAICS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CN') }}" class="menu-chip">CN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ETIM') }}" class="menu-chip">ETIM</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ISIC') }}" class="menu-chip">ISIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}" class="menu-chip">HS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}" class="menu-chip">HTS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NACE') }}" class="menu-chip">NACE</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}" class="menu-chip">UK SIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
+                    </div>
+                </section>
+            </div>
+        </nav>
+        <div id="google-one-tap" class="absolute top-20 right-4 z-50"></div>
+    </header>
+
+    <main class="grow container mx-auto p-3 max-w-5xl mb-4">
+        <nav class="mb-4" aria-label="Breadcrumb">
+            <ol class="flex flex-wrap items-center text-gray-600 text-sm">
+                <li><a href="{{ url_for('read_root') }}"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <span class="text-gray-800">Commodity Code Finder</span>
+                </li>
+            </ol>
+        </nav>
+
+        <section id="classifier-form-section" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4"
+            aria-labelledby="classifier-form-heading">
+            <div>
+                <h1 id="classifier-form-heading" class="text-2xl md:text-3xl font-bold text-gray-900">
+                    Commodity Code Finder
+                </h1>
+                <p class="mt-2 text-gray-600">
+                    Search official product commodity codes across HS6 2022, 2026 HTS Rev. 11, CN 2026/2027, and UNSPSC UNv260801 in one tool, with ranked matches, one-click copy, and CSV/JSON export.
+                </p>
+            </div>
+
+            <div class="mt-5 flex flex-wrap items-center gap-2" role="tablist" aria-label="Commodity code standard">
+                {% for std in commodity_standards %}
+                <button type="button" role="tab"
+                    id="std-tab-{{ std.code }}"
+                    data-standard-tab="{{ std.code }}"
+                    aria-selected="{% if std.code == 'HS' %}true{% else %}false{% endif %}"
+                    aria-controls="classifier-form"
+                    class="std-tab cursor-pointer rounded border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-1">
+                    {{ std.code }}
+                </button>
+                {% endfor %}
+                <a id="active-standard-link" href="/HS/"
+                    class="ml-auto text-xs font-medium text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">
+                    Open full HS page
+                </a>
+            </div>
+
+            <form id="classifier-form"
+                hx-get="{{ url_for('get_classification_fragment', classifier_type='HS') }}"
+                hx-target="#results-container" hx-swap="innerHTML" hx-indicator="#loading-indicator"
+                hx-sync="this:replace" data-classifier-type="HS"
+                data-initial-query-present="false"
+                data-default-example-prefill="{% if default_example_prefill %}true{% else %}false{% endif %}"
+                data-autoload-enabled="{% if trigger_search_on_load and versions %}true{% else %}false{% endif %}"
+                data-auth-gated="{% if auth_gated %}true{% else %}false{% endif %}"
+                data-default-top-k="{{ default_top_k }}" data-default-version="{{ first_version }}">
+                <input type="hidden" name="push_url" value="false">
+
+                <div class="flex items-center justify-start mb-1 mt-4">
+                    <select name="version" id="version_selector" aria-label="Classification edition"
+                        class="border border-gray-400 rounded text-left px-2 py-1 mb-1 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                        {% for v in versions %}
+                        <option value="{{ v }}" {% if v==(url_params.version if url_params.version else first_version)
+                            %}selected{% endif %}>{{ v }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <textarea name="product_description" id="product_description_area" placeholder="{{ example }}" required
+                    aria-describedby="description-help" maxlength="4000" role="textbox"
+                    aria-label="Product description or known commodity code"
+                    class="w-full px-3 py-2 border border-gray-400 rounded min-h-20 max-h-64 field-sizing-content resize-y mb-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">{%- if query -%}{{ query | escape }}{%- endif -%}</textarea>
+                <p id="description-help" class="sr-only">Enter a product description, specification, or known code in any language. Press Enter to search or Shift+Enter for a new line.</p>
+
+                <div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Example product queries">
+                    <span class="text-xs font-medium text-gray-500 mr-1">Try an example:</span>
+                    {% for chip_label, chip_query, chip_standard in example_chips %}
+                    <button type="button"
+                        data-example-query="{{ chip_query | e }}"
+                        data-example-standard="{{ chip_standard }}"
+                        class="cursor-pointer rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:border-sky-600 hover:bg-sky-50 hover:text-sky-800 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600">
+                        {{ chip_label }}
+                    </button>
+                    {% endfor %}
+                </div>
+
+                <div class="flex justify-between items-center">
+                    <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <div class="flex items-center gap-x-2">
+                            <button type="submit" id="commodity-submit-button" role="button"
+                                aria-label="Find HS code"
+                                class="cursor-pointer bg-sky-700 hover:bg-sky-800 active:bg-sky-900 active:scale-95 text-white font-medium px-8 py-2 rounded text-base transition-all duration-150 ease-in-out transform focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2">
+                                Find HS code
+                            </button>
+                            <select name="top_k" id="show_top_k_categories" aria-label="Number of results to show"
+                                class="border border-gray-400 rounded text-left px-2 py-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                                <option value="10" {% if url_params.top_k==10 %}selected{% endif %}>Top 10</option>
+                                <option value="30" {% if url_params.top_k==30 %}selected{% endif %}>Top 30</option>
+                                <option value="100" {% if url_params.top_k==100 %}selected{% endif %}>Top 100</option>
+                            </select>
+                        </div>
+                        <label title="Adds a short AI-written description of your input before searching"
+                            class="inline-flex items-center gap-2 text-gray-700 cursor-pointer select-none">
+                            <input type="checkbox" id="enhance-query-switch" name="enhance_query" value="1"
+                                role="switch" {% if request.query_params.get('enhance_query')=='1' %}checked{% endif %}
+                                class="sr-only peer">
+                            <span aria-hidden="true"
+                                class="relative h-6 w-11 shrink-0 rounded-full bg-gray-300 transition-colors duration-150 peer-checked:bg-sky-700 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-600 peer-focus-visible:ring-offset-2 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform after:duration-150 after:content-[''] peer-checked:after:translate-x-5 motion-reduce:transition-none motion-reduce:after:transition-none"></span>
+                            <span>Enhance query (beta)</span>
+                        </label>
+                        <div id="loading-indicator" class="htmx-indicator justify-center items-center" role="status"
+                            aria-label="Processing request" aria-live="polite">
+                            <div
+                                class="animate-spin rounded-full h-8 w-8 border-4 border-sky-600 border-t-transparent border-b-transparent">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <div id="results-section" class="mt-6" aria-live="polite" role="region" aria-label="Classification Results">
+                <div id="results-container" style="min-height: 200px;">
+                    {% include 'results.html' %}
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-white border border-slate-200 px-6 py-4 rounded-lg shadow-xs max-w-5xl mx-auto mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p class="text-sm text-gray-700">
+                Free in the browser with no account required: <strong>10 anonymous searches</strong> or <strong>30 free searches when signed in</strong>.
+                <strong>Pro is $27/month</strong> for unlimited searches and full results across all 14 standards with no per-match fees.
+            </p>
+            <a href="{{ url_for('read_root') }}"
+                class="shrink-0 inline-flex items-center justify-center rounded border border-sky-700 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50 transition-colors">
+                See Classifast
+            </a>
+        </section>
+
+        <section id="standards-comparison" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
+            <h2 class="text-xl font-bold text-gray-800 mb-3">Compare Commodity Code Standards</h2>
+            <p class="text-sm text-gray-600 mb-4">
+                Customs codes classify goods crossing borders for duties and trade statistics. Procurement codes classify purchased products and services for spend analytics and catalogs.
+            </p>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm border border-slate-200">
+                    <thead class="bg-slate-50 text-gray-800">
+                        <tr>
+                            <th class="text-left p-3 border-b border-slate-200 font-semibold">Standard</th>
+                            <th class="text-left p-3 border-b border-slate-200 font-semibold">Digits</th>
+                            <th class="text-left p-3 border-b border-slate-200 font-semibold">Region &amp; use case</th>
+                            <th class="text-left p-3 border-b border-slate-200 font-semibold">Edition searched here</th>
+                            <th class="text-left p-3 border-b border-slate-200 font-semibold">Dedicated tool</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-gray-600">
+                        <tr>
+                            <td class="p-3 border-b border-slate-200 font-semibold text-gray-900">HS (Harmonized System)</td>
+                            <td class="p-3 border-b border-slate-200 tabular-nums">6</td>
+                            <td class="p-3 border-b border-slate-200">Global customs and trade statistics. Over 5,000 commodity groups used by more than 200 countries and economies (WCO).</td>
+                            <td class="p-3 border-b border-slate-200">HS6 2022 (seventh edition, effective 1 January 2022)</td>
+                            <td class="p-3 border-b border-slate-200"><a href="/HS/" class="text-sky-700 hover:text-sky-800 underline underline-offset-2">HS Finder</a></td>
+                        </tr>
+                        <tr>
+                            <td class="p-3 border-b border-slate-200 font-semibold text-gray-900">HTS (Harmonized Tariff Schedule)</td>
+                            <td class="p-3 border-b border-slate-200 tabular-nums">10</td>
+                            <td class="p-3 border-b border-slate-200">US import customs declarations, extending the 6-digit HS base with US tariff lines.</td>
+                            <td class="p-3 border-b border-slate-200">2026 HTS Revision 11 (July 1, 2026)</td>
+                            <td class="p-3 border-b border-slate-200"><a href="/HTS/" class="text-sky-700 hover:text-sky-800 underline underline-offset-2">HTS Finder</a></td>
+                        </tr>
+                        <tr>
+                            <td class="p-3 border-b border-slate-200 font-semibold text-gray-900">CN (Combined Nomenclature)</td>
+                            <td class="p-3 border-b border-slate-200 tabular-nums">8</td>
+                            <td class="p-3 border-b border-slate-200">EU customs declarations and intra-EU trade statistics, updated yearly under Council Regulation (EEC) No 2658/87.</td>
+                            <td class="p-3 border-b border-slate-200">CN 2027 (applicable from 1 January 2027) and CN 2026</td>
+                            <td class="p-3 border-b border-slate-200"><a href="/CN/" class="text-sky-700 hover:text-sky-800 underline underline-offset-2">CN Finder</a></td>
+                        </tr>
+                        <tr>
+                            <td class="p-3 font-semibold text-gray-900">UNSPSC</td>
+                            <td class="p-3 tabular-nums">8</td>
+                            <td class="p-3">Global procurement, spend analytics, and B2B product and service categorization.</td>
+                            <td class="p-3">UNv260801 (27 Sep 2026)</td>
+                            <td class="p-3"><a href="/UNSPSC/" class="text-sky-700 hover:text-sky-800 underline underline-offset-2">UNSPSC Finder</a></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-4 text-xs text-gray-500">
+                Official references:
+                <a href="https://www.wcoomd.org/en/topics/nomenclature/overview/what-is-the-harmonized-system.aspx" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">WCO Harmonized System overview</a>,
+                <a href="https://www.wcoomd.org/en/topics/nomenclature/instrument-and-tools/hs-nomenclature-2022-edition.aspx" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">WCO HS Nomenclature 2022 Edition</a>,
+                <a href="https://taxation-customs.ec.europa.eu/customs/common-customs-tariff-cct/tariff-classification-goods/combined-nomenclature_en" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">EU Combined Nomenclature</a>,
+                <a href="https://trade.ec.europa.eu/access-to-markets/en/content/combined-nomenclature-0" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">Access2Markets CN guide</a>,
+                <a href="https://www.tariffnumber.com/2027" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">EU Tariff Codes 2027 browser</a>.
+            </p>
+        </section>
+
+        <section id="faq" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Frequently Asked Questions</h2>
+            <div class="space-y-4 text-sm text-gray-700">
+                <div>
+                    <h3 class="font-semibold text-gray-900">How do I find my commodity code?</h3>
+                    <p class="mt-1 text-gray-600">Pick the standard that matches your job: <strong>HS6 2022</strong> for global 6-digit customs forms, <strong>2026 HTS Rev. 11</strong> for 10-digit US imports, <strong>CN 2026 or CN 2027</strong> for 8-digit EU customs and Intrastat, or <strong>UNSPSC UNv260801</strong> for 8-digit procurement and spend categorization. Enter what the product is, its material, processing state, and function, then copy the matching code and verify it against the official source.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">What is the difference between HS, HTS, CN, and UNSPSC commodity codes?</h3>
+                    <p class="mt-1 text-gray-600">HS (6 digits) is the World Customs Organization base nomenclature used by more than 200 countries and economies for traded goods. HTS (10 digits) extends HS for US import declarations, and CN (8 digits) extends HS for EU customs declarations and trade statistics. UNSPSC (8 digits) is a separate taxonomy for procurement, spend analytics, and B2B product and service categorization.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">How do I find an HS code for a product?</h3>
+                    <p class="mt-1 text-gray-600">Stay on the default HS tab above, enter a plain-text description stating what the goods are, what they are made of, their processing state (fresh, frozen, or prepared), and their function, then click Find HS code. Avoid brand-only names or listing filler. Review the ranked 6-digit HS6 2022 matches and confirm the chosen subheading against the official WCO nomenclature.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">Where can I browse commodity code categories or crosswalks?</h3>
+                    <p class="mt-1 text-gray-600">Browse EU CN and HS sections and chapters on <a href="https://www.tariffnumber.com/2027" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">tariffnumber.com/2027</a>, read the <a href="https://www.wcoomd.org/en/topics/nomenclature/instrument-and-tools/hs-nomenclature-2022-edition.aspx" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">WCO HS Nomenclature 2022 Edition</a>, or download Classifast crosswalk CSVs on the <a href="/mapping/" class="text-sky-700 hover:underline">Mapping page</a> (UNSPSC to CPV and CPV to UNSPSC). For business activity codes instead of product codes, see the <a href="/blog/industry-codes/" class="text-sky-700 hover:underline">Industry Codes Guide</a> covering NAICS, SIC, NACE, and ISIC.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="related-tools" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Related Commodity Code Tools and Guides</h2>
+            <ul class="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3 text-sm" role="list">
+                <li><a href="/HS/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">HS Code Finder (HS6 2022)</a></li>
+                <li><a href="/HTS/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">HTS Code Finder (2026 Rev. 11)</a></li>
+                <li><a href="/CN/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">CN Code Finder (2026/2027)</a></li>
+                <li><a href="/UNSPSC/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">UNSPSC Code Finder (UNv260801)</a></li>
+                <li><a href="/hs-tariff-code-ebay/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">eBay HS Tariff Code Finder</a></li>
+                <li><a href="/NSN/generator/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">NSN codes for generators</a></li>
+                <li><a href="/UNSPSC/generator/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">UNSPSC codes for generators</a></li>
+                <li><a href="/mapping/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">Taxonomy Mapping CSVs</a></li>
+                <li><a href="/blog/industry-codes/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">Industry Codes Guide (NAICS, SIC, NACE, ISIC)</a></li>
+                <li><a href="/blog/how-to-determine-hts-code/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">How to Determine Your US HTS Code</a></li>
+                <li><a href="/blog/unspsc-taxonomy/" class="text-sky-700 hover:text-sky-800 hover:underline underline-offset-2">UNSPSC Taxonomy Guide</a></li>
+            </ul>
+        </section>
+    </main>
+
+    {% include "site_footer.html" %}
+
+    <script type="application/json" id="commodity-standards-data">{{ commodity_standards | tojson }}</script>
+    <script>
+        (function () {
+            var dataEl = document.getElementById("commodity-standards-data");
+            var form = document.getElementById("classifier-form");
+            var textarea = document.getElementById("product_description_area");
+            var versionSelector = document.getElementById("version_selector");
+            var submitButton = document.getElementById("commodity-submit-button");
+            var standardLink = document.getElementById("active-standard-link");
+            if (!dataEl || !form || !textarea || !versionSelector || !submitButton) return;
+
+            var standardsList = [];
+            try {
+                standardsList = JSON.parse(dataEl.textContent || "[]");
+            } catch (e) {
+                return;
+            }
+            var standardsByCode = {};
+            standardsList.forEach(function (std) {
+                standardsByCode[std.code] = std;
+            });
+
+            var tabs = document.querySelectorAll("[data-standard-tab]");
+            var topKSelector = document.getElementById("show_top_k_categories");
+            var enhanceSwitch = document.getElementById("enhance-query-switch");
+            var copyFeedbackState = new WeakMap();
+            var isShowingInitialExample = true;
+
+            function submitForm() {
+                if (textarea.value.trim().length > 0) {
+                    isShowingInitialExample = false;
+                }
+                if (window.htmx && typeof window.htmx.trigger === "function") {
+                    window.htmx.trigger(form, "submit");
+                } else if (typeof form.requestSubmit === "function") {
+                    form.requestSubmit();
+                }
+            }
+
+            function slugifyQuery(text) {
+                if (!text) return "";
+                var normalized = text.replace(/\//g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+                try {
+                    normalized = normalized.replace(/[^\p{L}\p{N}_.,:;'()\s-]/gu, "");
+                } catch (e) {
+                    normalized = normalized.replace(/[^\w.,:;'()\s-]/g, "");
+                }
+                return normalized.replace(/\s+/g, "_").replace(/^_+|_+$/g, "");
+            }
+
+            function buildShareableLookupUrl() {
+                var code = form.dataset.classifierType || "HS";
+                var std = standardsByCode[code] || standardsList[0];
+                if (!std) return window.location.href;
+
+                var rawQuery = textarea.value.trim();
+                if (!rawQuery && isShowingInitialExample && std.code === "HS") {
+                    rawQuery = std.example || "";
+                }
+
+                var slug = slugifyQuery(rawQuery);
+                var path = "/" + encodeURIComponent(std.code) + "/";
+                if (slug) {
+                    path += encodeURIComponent(slug) + "/";
+                }
+
+                var params = new URLSearchParams();
+                if (versionSelector.value && versionSelector.value !== std.first_version) {
+                    params.set("version", versionSelector.value);
+                }
+                if (topKSelector && topKSelector.value && Number(topKSelector.value) !== Number(std.default_top_k)) {
+                    params.set("top_k", topKSelector.value);
+                }
+                if (enhanceSwitch && enhanceSwitch.checked) {
+                    params.set("enhance_query", "1");
+                }
+
+                var qs = params.toString();
+                return window.location.origin + path + (qs ? "?" + qs : "");
+            }
+
+            function showCopyFeedback(button) {
+                if (!button) return;
+                var existing = copyFeedbackState.get(button);
+                if (existing) {
+                    window.clearTimeout(existing.timerId);
+                }
+                var originalHtml = existing ? existing.originalHtml : button.innerHTML;
+                button.innerHTML = "Copied!";
+                button.classList.add("bg-green-600", "hover:bg-green-700");
+                var timerId = window.setTimeout(function () {
+                    button.innerHTML = originalHtml;
+                    button.classList.remove("bg-green-600", "hover:bg-green-700");
+                    copyFeedbackState.delete(button);
+                }, 2000);
+                copyFeedbackState.set(button, { originalHtml: originalHtml, timerId: timerId });
+            }
+
+            function fallbackCopyText(url, button) {
+                var helper = document.createElement("textarea");
+                helper.value = url;
+                helper.style.position = "fixed";
+                helper.style.opacity = "0";
+                document.body.appendChild(helper);
+                helper.focus();
+                helper.select();
+                var ok = false;
+                try {
+                    ok = document.execCommand("copy");
+                } catch (err) {
+                    ok = false;
+                }
+                document.body.removeChild(helper);
+                if (ok) {
+                    showCopyFeedback(button);
+                }
+            }
+
+            function copyShareUrl(url, button) {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                    navigator.clipboard.writeText(url).then(function () {
+                        showCopyFeedback(button);
+                    }).catch(function () {
+                        fallbackCopyText(url, button);
+                    });
+                } else {
+                    fallbackCopyText(url, button);
+                }
+            }
+
+            document.addEventListener("click", function (event) {
+                var target = event.target;
+                if (!(target instanceof Element)) return;
+                var button = target.closest("#share-button");
+                if (!button) return;
+                event.preventDefault();
+                event.stopPropagation();
+                copyShareUrl(buildShareableLookupUrl(), button);
+            }, true);
+
+            form.addEventListener("submit", function () {
+                if (textarea.value.trim().length > 0) {
+                    isShowingInitialExample = false;
+                }
+            });
+
+            function selectStandard(code, shouldResubmit) {
+                var std = standardsByCode[code];
+                if (!std) return;
+                if (code !== "HS" || textarea.value.trim().length > 0) {
+                    isShowingInitialExample = false;
+                }
+
+                tabs.forEach(function (tab) {
+                    var isActive = tab.getAttribute("data-standard-tab") === code;
+                    tab.setAttribute("aria-selected", isActive ? "true" : "false");
+                });
+
+                form.setAttribute("hx-get", std.fragment_url);
+                form.dataset.classifierType = std.code;
+                form.dataset.defaultVersion = std.first_version;
+                form.dataset.defaultTopK = String(std.default_top_k);
+
+                while (versionSelector.firstChild) {
+                    versionSelector.removeChild(versionSelector.firstChild);
+                }
+                std.versions.forEach(function (v) {
+                    var opt = document.createElement("option");
+                    opt.value = v;
+                    opt.textContent = v;
+                    if (v === std.first_version) opt.selected = true;
+                    versionSelector.appendChild(opt);
+                });
+
+                submitButton.textContent = "Find " + std.code + " code";
+                submitButton.setAttribute("aria-label", "Find " + std.code + " code");
+                textarea.setAttribute("placeholder", std.example);
+
+                if (standardLink) {
+                    standardLink.setAttribute("href", std.page_url);
+                    standardLink.textContent = "Open full " + std.code + " page";
+                }
+
+                if (window.htmx && typeof window.htmx.process === "function") {
+                    window.htmx.process(form);
+                }
+
+                if (shouldResubmit && textarea.value.trim().length > 0) {
+                    submitForm();
+                }
+            }
+
+            tabs.forEach(function (tab) {
+                tab.addEventListener("click", function () {
+                    var code = tab.getAttribute("data-standard-tab");
+                    if (code) selectStandard(code, true);
+                });
+            });
+
+            document.querySelectorAll("[data-example-query]").forEach(function (button) {
+                button.addEventListener("click", function () {
+                    var value = button.getAttribute("data-example-query") || "";
+                    var stdCode = button.getAttribute("data-example-standard");
+                    if (stdCode && standardsByCode[stdCode]) {
+                        selectStandard(stdCode, false);
+                    }
+                    textarea.value = value;
+                    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+                    submitForm();
+                });
+            });
+        })();
+    </script>
+
+    <script type="module" src="{{ asset_url('/js/paywall.js') }}"></script>
+    <script type="module" src="{{ asset_url('/js/classifier.js') }}"></script>
+
+    <!-- Initialize Clerk with your Clerk Publishable Key and Frontend API URL -->
+    <script defer crossorigin="anonymous" src="https://clerk.classifast.com/npm/@clerk/ui@1/dist/ui.browser.js"
+        type="text/javascript">
+        </script>
+
+    <script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsuY2xhc3NpZmFzdC5jb20k"
+        src="https://clerk.classifast.com/npm/@clerk/clerk-js@6/dist/clerk.browser.js" type="text/javascript">
+        </script>
+
+    <!-- Set tracking cookie for anonymous rate limiting (abuse prevention) -->
+    <script>
+        (function () {
+            var cookieName = "cf_track";
+            if (!document.cookie.split('; ').find(function (row) { return row.startsWith(cookieName + '='); })) {
+                var trackingId;
+                if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+                    trackingId = crypto.randomUUID();
+                } else if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+                    var array = new Uint8Array(16);
+                    crypto.getRandomValues(array);
+                    array[6] = (array[6] & 0x0f) | 0x40;
+                    array[8] = (array[8] & 0x3f) | 0x80;
+                    var hex = Array.from(array, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+                    trackingId = hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+                }
+
+                if (trackingId) {
+                    var maxAge = 365 * 24 * 60 * 60;
+                    document.cookie = cookieName + "=" + encodeURIComponent(trackingId) +
+                        "; max-age=" + maxAge + "; path=/; secure; samesite=lax";
+                }
+            }
+        })();
+    </script>
+</body>
+
+</html>
