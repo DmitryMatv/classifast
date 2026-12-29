@@ -660,13 +660,13 @@ async def sitemap_xml(request: Request):
 
 
 @app.get(
-    "/1ea2bae9f7fe1f64498f8e105fcd677e.txt",
+    "/1011b17ff29cc2a17ffe25d0c32e049c.txt",
     response_class=FileResponse,
     include_in_schema=False,
 )
 async def indexnow_key():
     return static_file_response(
-        "1ea2bae9f7fe1f64498f8e105fcd677e.txt", cache_profile=STATIC_TEXT
+        "1011b17ff29cc2a17ffe25d0c32e049c.txt", cache_profile=STATIC_TEXT
     )
 
 

@@ -147,7 +147,7 @@ async def test_mounted_static_changed_file_returns_new_etag(
 
 @pytest.mark.anyio
 async def test_indexnow_key_served_at_root() -> None:
-    key = "1ea2bae9f7fe1f64498f8e105fcd677e"
+    key = "1011b17ff29cc2a17ffe25d0c32e049c"
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://testserver"
     ) as client:
