@@ -50,6 +50,7 @@ from .classifier_page_delivery import (
 )
 from .dependencies import templates
 from .google_crawlers import is_verified_google_search_crawler_request
+from .hs_structure_data import get_hs_structure_payload
 from .mapping_store import (
     MappingProduct,
     get_mapping_product,
@@ -565,6 +566,36 @@ async def show_commodity_codes_page(request: Request):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if retry_crawler_later:
         response.headers["Retry-After"] = str(QUEUE_FULL_RETRY_AFTER_SECONDS)
+    return response
+
+
+@router.get("/hs-code-checker", include_in_schema=False)
+@router.head("/hs-code-checker", include_in_schema=False)
+async def redirect_hs_code_checker_page(request: Request):
+    return RedirectResponse(
+        url=f"/hs-code-checker/{_query_suffix(request)}", status_code=301
+    )
+
+
+@router.get("/hs-code-checker/", response_class=HTMLResponse)
+@router.head("/hs-code-checker/")
+async def show_hs_code_checker_page(request: Request):
+    """Serves the client-side HS, CN & HTS Code Structure Checker."""
+    canonical_url = "https://classifast.com/hs-code-checker/"
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    today = datetime.now()
+    response = templates.TemplateResponse(
+        request,
+        "hs_code_checker_page.html",
+        {
+            "canonical_url": canonical_url,
+            "hs_structure_data": get_hs_structure_payload(),
+            "current_year": today.year,
+        },
+    )
+    response.headers.update(build_page_headers(canonical_url))
     return response
 
 
