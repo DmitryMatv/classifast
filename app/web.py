@@ -50,6 +50,12 @@ from .classifier_page_delivery import (
 )
 from .dependencies import templates
 from .google_crawlers import is_verified_google_search_crawler_request
+from .hs_chapter_data import (
+    build_hs_chapters_canonical_url,
+    get_hs_chapter_detail,
+    get_hs_chapters_index,
+    is_valid_hs_chapter_code,
+)
 from .hs_structure_data import get_hs_structure_payload
 from .mapping_store import (
     MappingProduct,
@@ -566,6 +572,73 @@ async def show_commodity_codes_page(request: Request):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if retry_crawler_later:
         response.headers["Retry-After"] = str(QUEUE_FULL_RETRY_AFTER_SECONDS)
+    return response
+
+
+@router.get("/hs-chapters", include_in_schema=False)
+@router.head("/hs-chapters", include_in_schema=False)
+async def redirect_hs_chapters_index(request: Request):
+    return RedirectResponse(
+        url=f"/hs-chapters/{_query_suffix(request)}", status_code=301
+    )
+
+
+@router.get("/hs-chapters/", response_class=HTMLResponse)
+@router.head("/hs-chapters/")
+async def show_hs_chapters_index(request: Request):
+    """Serves the WCO HS 2022 Chapter Reference Index hub."""
+    canonical_url = build_hs_chapters_canonical_url()
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    today = datetime.now()
+    response = templates.TemplateResponse(
+        request,
+        "hs_chapters_index.html",
+        {
+            "canonical_url": canonical_url,
+            "index_data": get_hs_chapters_index(),
+            "current_year": today.year,
+        },
+    )
+    response.headers.update(build_page_headers(canonical_url))
+    return response
+
+
+@router.get("/hs-chapters/chapter-{chapter_code}", include_in_schema=False)
+@router.head("/hs-chapters/chapter-{chapter_code}", include_in_schema=False)
+async def redirect_hs_chapter_detail(chapter_code: str, request: Request):
+    if not is_valid_hs_chapter_code(chapter_code):
+        raise HTTPException(status_code=404, detail="HS chapter not found")
+    return RedirectResponse(
+        url=f"/hs-chapters/chapter-{chapter_code}/{_query_suffix(request)}",
+        status_code=301,
+    )
+
+
+@router.get("/hs-chapters/chapter-{chapter_code}/", response_class=HTMLResponse)
+@router.head("/hs-chapters/chapter-{chapter_code}/")
+async def show_hs_chapter_detail(request: Request, chapter_code: str):
+    """Serves a single WCO HS 2022 or EU CN special chapter reference page."""
+    detail = get_hs_chapter_detail(chapter_code)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="HS chapter not found")
+
+    canonical_url = build_hs_chapters_canonical_url(chapter_code)
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    today = datetime.now()
+    response = templates.TemplateResponse(
+        request,
+        "hs_chapter_detail.html",
+        {
+            "canonical_url": canonical_url,
+            "detail": detail,
+            "current_year": today.year,
+        },
+    )
+    response.headers.update(build_page_headers(canonical_url))
     return response
 
 

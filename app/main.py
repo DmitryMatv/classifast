@@ -34,6 +34,10 @@ from .classification_service import ClassificationService
 from .classifier_page_delivery import RESULT_LOCK_ENABLED, BaseExampleCache
 from .dependencies import close_clerk_http_client
 from .embedder import AUTO_PROVIDER, OpenRouterEmbedder
+from .hs_chapter_data import (
+    build_hs_chapters_canonical_url,
+    list_hs_chapter_codes,
+)
 from .qdrant_connection import create_qdrant_client, resolve_qdrant_url
 from .qdrant_schema import (
     QdrantSchemaValidationError,
@@ -621,18 +625,22 @@ DYNAMIC_SITEMAP_URLS = (
     "https://classifast.com/hs-tariff-code-ebay/",
     "https://classifast.com/commodity-codes/",
     "https://classifast.com/hs-code-checker/",
+    "https://classifast.com/hs-chapters/",
     "https://classifast.com/naics-code-api/",
 )
 
 
 def build_sitemap_xml() -> str:
-    """Return sitemap.xml with dynamic standalone and blog URLs appended."""
+    """Return sitemap.xml with dynamic standalone, chapter, and blog URLs appended."""
     sitemap_path = BASE_DIR / "app" / "static" / "sitemap.xml"
     if not sitemap_path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
 
     base_xml = sitemap_path.read_text(encoding="utf-8")
     urls: list[str] = list(DYNAMIC_SITEMAP_URLS)
+    urls.extend(
+        build_hs_chapters_canonical_url(code) for code in list_hs_chapter_codes()
+    )
     posts = list_blog_posts()
     if posts:
         urls.extend(

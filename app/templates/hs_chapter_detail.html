@@ -1,0 +1,669 @@
+{%- set ch = detail.chapter -%}
+{%- set page_title_text = detail.pageTitle -%}
+{%- set page_description_text = detail.metaDescription -%}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title id="page-title">{{ page_title_text }}</title>
+    <meta name="description" content="{{ page_description_text }}">
+    <meta name="keywords"
+        content="hs code chapter {{ ch.code }}, hs chapter {{ ch.code }}, wco hs 2022 chapter {{ ch.code }}, {{ ch.code }} hs code">
+    <meta name="author" content="Dmitry Matv">
+    <meta name="creator" content="Dmitry Matv">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="home" href="{{ url_for('read_root') }}">
+    <link rel="icon" href="/static/images/favicon-32x32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/static/images/favicon-16x16.png" type="image/png" sizes="16x16">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ page_title_text }}">
+    <meta property="og:description" content="{{ page_description_text }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:site_name" content="classifast.com">
+    <meta property="og:image" content="{{ og_image_url(page_title_text, 'HS Chapter ' ~ ch.code) }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="HS Code Chapter {{ ch.code }}: {{ ch.title }}">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ page_title_text }}">
+    <meta name="twitter:description" content="{{ page_description_text }}">
+    <meta name="twitter:image" content="{{ og_image_url(page_title_text, 'HS Chapter ' ~ ch.code) }}">
+    <meta name="twitter:site" content="@DimonBitcoin">
+    <meta name="twitter:creator" content="@DimonBitcoin">
+
+    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+            rel="stylesheet">
+    </noscript>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-JK3ESE6CJR');
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://classifast.com/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "HS 2022 Chapters",
+                "item": "https://classifast.com/hs-chapters/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 3,
+                "name": {{ ('Chapter ' ~ ch.code) | tojson }},
+                "item": {{ canonical_url | tojson }}
+            }
+        ]
+    }
+    </script>
+
+    <style>
+        .container {
+            width: 100%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .ref-surface {
+            background-color: #f1f5f9;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .mobile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 0.75rem);
+            right: 1rem;
+            width: min(44rem, calc(100vw - 2rem));
+            background: rgba(255, 255, 255, 0.99);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.3);
+            border-radius: 0.5rem;
+            z-index: 60;
+            backdrop-filter: blur(16px);
+            overflow: hidden;
+        }
+
+        .mobile-menu.active {
+            display: block;
+        }
+
+        .hamburger {
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            padding: 4px;
+            background: transparent;
+            border: 0;
+            appearance: none;
+            -webkit-appearance: none;
+            position: relative;
+            z-index: 70;
+            touch-action: manipulation;
+        }
+
+        .menu-panel {
+            display: grid;
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.75fr);
+            gap: 1.25rem;
+            padding: 1.25rem;
+        }
+
+        .menu-section-title {
+            margin: 0 0 0.75rem 0;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .menu-feature-link {
+            display: block;
+            padding: 0.85rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            color: #0f172a;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-feature-link:hover {
+            border-color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .menu-feature-link strong {
+            display: block;
+            font-size: 0.95rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .menu-feature-link span {
+            display: block;
+            font-size: 0.85rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        .menu-link-list {
+            display: grid;
+            gap: 0.25rem;
+        }
+
+        .menu-link-list a {
+            display: block;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.25rem;
+            color: #475569;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .menu-link-list a:hover {
+            background-color: #f8fafc;
+            color: #0369a1;
+        }
+
+        .menu-chip-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            overflow: hidden;
+        }
+
+        .menu-chip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.75rem;
+            padding: 0.6rem;
+            background: #fff;
+            box-shadow: 0 0 0 1px #e2e8f0;
+            color: #0f172a;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-chip:hover {
+            color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .hamburger span {
+            width: 24px;
+            height: 2px;
+            background-color: #0f172a;
+            margin: 3px 0;
+            transition: 0.3s;
+            border-radius: 1px;
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(-45deg) translate(-5px, 6px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(45deg) translate(-5px, -6px);
+        }
+
+        @media (max-width: 768px) {
+            .desktop-nav {
+                display: none;
+            }
+
+            .mobile-hidden {
+                display: none;
+            }
+
+            .mobile-menu {
+                width: 95vw;
+                right: 50%;
+                transform: translateX(50%);
+            }
+
+            .menu-panel {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+                padding: 1rem;
+            }
+
+            .menu-chip-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+    </style>
+</head>
+
+<body class="ref-surface text-gray-800 flex flex-col min-h-screen"
+    style="font-family: 'Inter', sans-serif; font-feature-settings: 'liga' 1, 'calt' 1;">
+    <header class="bg-white border-b border-slate-200 relative z-10">
+        <div class="container mx-auto flex min-h-14 justify-between items-center max-w-6xl px-4">
+            <a href="{{ url_for('read_root') }}" class="flex items-center">
+                <span class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></span>
+            </a>
+            <p class="text-sm md:text-xl font-medium text-slate-600 mobile-hidden">
+                HS Chapter {{ ch.code }}
+            </p>
+
+            <nav class="desktop-nav ml-auto mr-6" role="navigation" aria-label="Main navigation">
+                <ul class="flex space-x-6 items-center">
+                    <li><a href="{{ url_for('read_root') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                    <li><a href="/hs-chapters/"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">HS Chapters</a></li>
+                    <li><a href="/hs-code-checker/"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">HS Checker</a></li>
+                    <li><a href="/commodity-codes/"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Commodity Codes</a></li>
+                    <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Blog</a>{% else %}<a href="https://blog.classifast.com"
+                            target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Blog</a>{% endif %}</li>
+                    <li><a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">API</a></li>
+                </ul>
+            </nav>
+
+            <button class="hamburger" id="mobile-menu-button" type="button" aria-label="Toggle mobile menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+        <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
+            <div class="menu-panel">
+                <section>
+                    <p class="menu-section-title">Current page</p>
+                    <a href="{{ ch.url }}" class="menu-feature-link">
+                        <strong>HS Code Chapter {{ ch.code }}</strong>
+                        <span>{{ ch.title }}</span>
+                    </a>
+                    <div class="menu-link-list mt-3">
+                        <a href="/hs-chapters/">All HS 2022 Chapters</a>
+                        <a href="/hs-code-checker/">HS Code Structure Checker</a>
+                        <a href="/commodity-codes/">Commodity Code Finder</a>
+                        <a href="/hs-tariff-code-ebay/">eBay HS Finder</a>
+                        <a href="{{ url_for('show_mapping_index') }}">Mapping</a>
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>
+                        {% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>
+                        {% endif %}
+                    </div>
+                </section>
+                <section>
+                    <p class="menu-section-title">All classifiers</p>
+                    <div class="menu-chip-grid">
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UNSPSC') }}" class="menu-chip">UNSPSC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='GPC') }}" class="menu-chip">GS1 GPC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='EMDN') }}" class="menu-chip">EMDN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NAICS') }}" class="menu-chip">NAICS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CN') }}" class="menu-chip">CN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ETIM') }}" class="menu-chip">ETIM</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ISIC') }}" class="menu-chip">ISIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}" class="menu-chip">HS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}" class="menu-chip">HTS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NACE') }}" class="menu-chip">NACE</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}" class="menu-chip">UK SIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
+                    </div>
+                </section>
+            </div>
+        </nav>
+    </header>
+
+    <main class="grow container mx-auto p-3 max-w-5xl mb-4">
+        <nav class="mb-4" aria-label="Breadcrumb">
+            <ol class="flex flex-wrap items-center text-gray-600 text-sm">
+                <li><a href="{{ url_for('read_root') }}"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <a href="/hs-chapters/"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">HS 2022 Chapters</a>
+                </li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <span class="text-gray-800">Chapter {{ ch.code }}</span>
+                </li>
+            </ol>
+        </nav>
+
+        <section class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4"
+            aria-labelledby="chapter-heading">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+                <span class="mono inline-flex items-center rounded border px-3 py-1 text-base font-bold {% if ch.isReserved or ch.isSpecial %}border-amber-300 bg-amber-50 text-amber-900{% else %}border-sky-200 bg-sky-50 text-sky-900{% endif %}">
+                    Chapter {{ ch.code }}
+                </span>
+                <button type="button" data-copy-value="{{ ch.code }}"
+                    class="cursor-pointer rounded border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:border-sky-600 hover:text-sky-800 transition-colors">
+                    Copy {{ ch.code }}
+                </button>
+                {% if ch.sectionRoman %}
+                <span class="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+                    Section {{ ch.sectionRoman }} (Ch. {{ ch.sectionRange }})
+                </span>
+                {% endif %}
+                {% if ch.docRef %}
+                <span class="mono rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
+                    WCO Ref: {{ ch.docRef }}
+                </span>
+                {% endif %}
+                {% if ch.isReserved %}
+                <span class="rounded bg-amber-100 border border-amber-300 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                    Reserved
+                </span>
+                {% endif %}
+                {% if ch.isSpecial %}
+                <span class="rounded bg-amber-100 border border-amber-300 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                    Special Coding (EU CN)
+                </span>
+                {% endif %}
+                {% for name in ch.eudrNames %}
+                <span class="rounded bg-emerald-100 border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-900">
+                    EUDR: {{ name }}
+                </span>
+                {% endfor %}
+            </div>
+
+            <h1 id="chapter-heading" class="text-2xl md:text-3xl font-bold text-gray-900">
+                HS Code Chapter {{ ch.code }}: {{ ch.title }}
+            </h1>
+            {% if ch.sectionRoman %}
+            <p class="mt-2 text-sm text-gray-600 max-w-3xl">
+                Part of <strong>Section {{ ch.sectionRoman }}</strong>: {{ ch.sectionTitle }}.
+            </p>
+            {% else %}
+            <p class="mt-2 text-sm text-gray-600 max-w-3xl">
+                {{ ch.specialNote }}
+            </p>
+            {% endif %}
+
+            <div class="mt-5 flex flex-wrap gap-2">
+                <a href="/HS/" class="inline-flex items-center justify-center rounded bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 transition-colors">
+                    Classify in HS6 (2022)
+                </a>
+                <a href="/CN/" class="inline-flex items-center justify-center rounded border border-sky-700 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50 transition-colors">
+                    Classify in EU CN8
+                </a>
+                <a href="/HTS/" class="inline-flex items-center justify-center rounded border border-sky-700 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50 transition-colors">
+                    Classify in US HTS10
+                </a>
+                <a href="/hs-code-checker/" class="inline-flex items-center justify-center rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-sky-600 hover:text-sky-800 transition-colors">
+                    Check Code Structure
+                </a>
+            </div>
+        </section>
+
+        {% if ch.isReserved %}
+        <section class="bg-amber-50 border border-amber-200 p-5 rounded-lg mb-4">
+            <h2 class="text-base font-bold text-amber-950">Chapter {{ ch.code }} is reserved for possible future use</h2>
+            <p class="mt-1.5 text-sm text-amber-900 max-w-3xl">
+                In the WCO HS Nomenclature 2022 Edition, Chapter 77 contains no active product headings. If a supplier or invoice shows a code starting with <span class="mono font-semibold">77</span>, verify the description in Classifast's <a href="/HS/" class="underline font-semibold">HS6</a>, <a href="/CN/" class="underline font-semibold">CN8</a>, or <a href="/HTS/" class="underline font-semibold">HTS10</a> lookup or check the <a href="/hs-code-checker/" class="underline font-semibold">HS Code Structure Checker</a>.
+            </p>
+        </section>
+        {% endif %}
+
+        {% if ch.isSpecial %}
+        <section class="bg-amber-50 border border-amber-200 p-5 rounded-lg mb-4">
+            <h2 class="text-base font-bold text-amber-950">EU Combined Nomenclature Special Coding System (Chapter {{ ch.code }})</h2>
+            <p class="mt-1.5 text-sm text-amber-900 max-w-3xl">
+                {{ ch.specialNote }}
+            </p>
+            <p class="mt-2 text-sm text-amber-900 max-w-3xl">
+                In the European Union, the Combined Nomenclature is governed by Council Regulation (EEC) No 2658/87, with Annex I updated annually in the Official Journal. Verify active special provisions on the <a href="{{ detail.euCnUrl }}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">European Commission Combined Nomenclature page</a>.
+            </p>
+        </section>
+        {% endif %}
+
+        {% if ch.eudrCommodities %}
+        <section class="bg-emerald-50 border border-emerald-200 p-5 rounded-lg mb-4" aria-labelledby="eudr-heading">
+            <h2 id="eudr-heading" class="text-base font-bold text-emerald-950">
+                EU Deforestation Regulation (EUDR) Scope Notice
+            </h2>
+            <p class="mt-1.5 text-sm text-emerald-900 max-w-3xl">
+                Chapter {{ ch.code }} is linked to the following EUDR commodity group{% if ch.eudrCommodities | length > 1 %}s{% endif %}:
+                {% for item in ch.eudrCommodities %}
+                <strong>{{ item.commodity }}</strong> ({{ item.hint }}){% if not loop.last %}; {% endif %}
+                {% endfor %}
+            </p>
+            <div class="mt-3 grid gap-2 sm:grid-cols-3 text-xs text-emerald-950">
+                {% for milestone in detail.eudrApplicationDates %}
+                <div class="rounded border border-emerald-200 bg-white p-3">
+                    <div class="font-bold text-emerald-900">{{ milestone.date }}</div>
+                    <p class="mt-1 text-slate-700">{{ milestone.scope }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="mt-3 text-xs text-emerald-900">
+                Verify exact Annex I CN lines and legal cut-off requirements on the <a href="{{ detail.eudrOverviewUrl }}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">European Commission EUDR overview</a>.
+            </p>
+        </section>
+        {% endif %}
+
+        <section class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4"
+            aria-labelledby="hierarchy-heading">
+            <h2 id="hierarchy-heading" class="text-xl font-bold text-gray-900">
+                How Chapter {{ ch.code }} Fits Into Full Tariff Codes
+            </h2>
+            <p class="mt-1.5 text-sm text-gray-600 max-w-3xl">
+                Chapter <span class="mono font-semibold text-gray-900">{{ ch.code }}</span> forms the first two digits of a customs code. Below is an <a href="{{ detail.euCnUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">EU Combined Nomenclature</a> structure example showing how a 2-digit chapter expands to 4, 6, and 8 digits:
+            </p>
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {% for step in detail.hierarchySteps %}
+                <div class="rounded-lg border p-3.5 {% if loop.index == 4 %}border-sky-300 bg-sky-50{% else %}border-slate-200 bg-slate-50{% endif %}">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold uppercase tracking-wide {% if loop.index == 4 %}text-sky-800{% else %}text-slate-600{% endif %}">{{ step.level }}</span>
+                        <span class="text-xs text-slate-500">{{ step.digits }}</span>
+                    </div>
+                    <div class="mono text-xl font-bold mt-1 {% if loop.index == 4 %}text-sky-900{% else %}text-slate-900{% endif %}">{{ step.code }}</div>
+                    <p class="text-xs text-slate-700 mt-1 leading-relaxed">{{ step.description }}</p>
+                    <p class="text-xs text-slate-500 mt-2">{{ step.scope }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="mt-3 text-xs text-slate-600 border-t border-slate-200 pt-3">
+                <strong>US HTS10 extension:</strong> The United States adds 4 digits beyond HS6 (an 8-digit rate line plus a 2-digit statistical suffix). Classify plain-text descriptions in <a href="/HTS/" class="text-sky-700 hover:underline font-medium">Classifast HTS (2026 Rev. 11)</a>.
+            </p>
+        </section>
+
+        <div class="grid gap-4 md:grid-cols-2 mb-4">
+            <section class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs">
+                <h2 class="text-lg font-bold text-gray-900 mb-2">Official References &amp; Document Codes</h2>
+                <dl class="space-y-2.5 text-sm">
+                    <div class="flex justify-between gap-3 border-b border-slate-100 pb-2">
+                        <dt class="text-gray-600">Chapter code</dt>
+                        <dd class="mono font-bold text-gray-900">{{ ch.code }}</dd>
+                    </div>
+                    {% if ch.sectionRoman %}
+                    <div class="flex justify-between gap-3 border-b border-slate-100 pb-2">
+                        <dt class="text-gray-600">WCO Section</dt>
+                        <dd class="font-medium text-gray-900">Section {{ ch.sectionRoman }} ({{ ch.sectionRange }})</dd>
+                    </div>
+                    {% endif %}
+                    {% if ch.docRef %}
+                    <div class="flex justify-between gap-3 border-b border-slate-100 pb-2">
+                        <dt class="text-gray-600">WCO HS 2022 doc ref</dt>
+                        <dd class="mono text-gray-900">{{ ch.docRef }}</dd>
+                    </div>
+                    {% endif %}
+                    {% if ch.sectionNoteRef %}
+                    <div class="flex justify-between gap-3 border-b border-slate-100 pb-2">
+                        <dt class="text-gray-600">Section Notes doc ref</dt>
+                        <dd class="mono text-gray-900">{{ ch.sectionNoteRef }}</dd>
+                    </div>
+                    {% endif %}
+                </dl>
+                <ul class="mt-4 space-y-1.5 text-sm">
+                    <li><a href="{{ detail.wcoTocUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">WCO HS Nomenclature 2022 Edition (Table of Contents)</a></li>
+                    <li><a href="{{ detail.wcoOverviewUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">WCO Harmonized System overview</a></li>
+                    <li><a href="{{ detail.euCnUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">EU Combined Nomenclature (Regulation 2658/87)</a></li>
+                    <li><a href="{{ detail.ukTariffUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">UK Integrated Online Tariff</a></li>
+                </ul>
+            </section>
+
+            <section class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs">
+                <h2 class="text-lg font-bold text-gray-900 mb-2">Plain-English Search Tips</h2>
+                <p class="text-xs text-gray-500 mb-3">
+                    Adapted from official <a href="{{ detail.ukTariffUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">UK Trade Tariff</a> search guidance:
+                </p>
+                <ul class="space-y-2 text-sm text-gray-700 list-disc pl-5">
+                    <li><strong>Specify what the item is</strong> rather than using broad labels like "clothing" or "electronics". Even for gifts, describe the actual product.</li>
+                    <li><strong>Avoid brand names.</strong> Use general product terms (for example, "cotton shirt" or "sports footwear").</li>
+                    <li><strong>Include the material</strong> for raw materials and manufactured goods (for example, steel, wood, stone, or glass).</li>
+                    <li><strong>Check the destination country's schedule.</strong> Commodity codes beyond 6 digits vary between countries, so verify duty rates and legal notes in the target tariff.</li>
+                </ul>
+            </section>
+        </div>
+
+        {% if detail.siblingChapters %}
+        <section class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4">
+            <h2 class="text-lg font-bold text-gray-900 mb-3">
+                {% if ch.isSpecial %}
+                Other Special Coding Chapters
+                {% else %}
+                More Chapters in Section {{ ch.sectionRoman }} (Ch. {{ ch.sectionRange }})
+                {% endif %}
+            </h2>
+            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {% for sib in detail.siblingChapters %}
+                <a href="{{ sib.url }}"
+                    class="rounded border border-slate-200 bg-slate-50 px-3 py-2.5 hover:border-sky-500 hover:bg-sky-50 transition-colors flex items-start gap-2.5">
+                    <span class="mono text-xs font-bold px-1.5 py-0.5 rounded {% if sib.isReserved or sib.isSpecial %}bg-amber-100 text-amber-900{% else %}bg-sky-100 text-sky-900{% endif %} shrink-0">{{ sib.code }}</span>
+                    <span class="text-xs text-gray-800 leading-snug">{{ sib.title }}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <nav class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 px-5 py-3.5 rounded-lg shadow-xs"
+            aria-label="Chapter navigation">
+            <div>
+                {% if detail.prevChapter %}
+                <a href="{{ detail.prevChapter.url }}" class="text-sm font-medium text-sky-700 hover:underline">
+                    &larr; Chapter {{ detail.prevChapter.code }}
+                </a>
+                {% else %}
+                <span class="text-sm text-slate-400">Start of index</span>
+                {% endif %}
+            </div>
+            <a href="/hs-chapters/" class="text-sm font-semibold text-gray-800 hover:text-sky-700 hover:underline">
+                All 99 Chapters
+            </a>
+            <div>
+                {% if detail.nextChapter %}
+                <a href="{{ detail.nextChapter.url }}" class="text-sm font-medium text-sky-700 hover:underline">
+                    Chapter {{ detail.nextChapter.code }} &rarr;
+                </a>
+                {% else %}
+                <span class="text-sm text-slate-400">End of index</span>
+                {% endif %}
+            </div>
+        </nav>
+    </main>
+
+    {% include "site_footer.html" %}
+
+    <script>
+        (function () {
+            var menuBtn = document.getElementById("mobile-menu-button");
+            var mobileMenu = document.getElementById("mobile-menu");
+            if (menuBtn && mobileMenu) {
+                menuBtn.addEventListener("click", function () {
+                    var active = mobileMenu.classList.toggle("active");
+                    menuBtn.classList.toggle("active", active);
+                    menuBtn.setAttribute("aria-expanded", active ? "true" : "false");
+                });
+            }
+
+            function showCopyFeedback(btn, ok) {
+                var original = btn.getAttribute("data-orig-label") || btn.textContent;
+                btn.setAttribute("data-orig-label", original);
+                btn.textContent = ok ? "Copied" : "Copy failed";
+                window.setTimeout(function () {
+                    btn.textContent = original;
+                }, 1400);
+            }
+
+            function fallbackCopy(text, btn) {
+                var ta = document.createElement("textarea");
+                ta.value = text;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                var ok = false;
+                try {
+                    ok = document.execCommand("copy");
+                } catch (e) {
+                    ok = false;
+                }
+                document.body.removeChild(ta);
+                showCopyFeedback(btn, ok);
+            }
+
+            document.addEventListener("click", function (e) {
+                var target = e.target;
+                if (!(target instanceof Element)) return;
+                var copyBtn = target.closest("[data-copy-value]");
+                if (!copyBtn) return;
+                var val = copyBtn.getAttribute("data-copy-value") || "";
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                    navigator.clipboard.writeText(val).then(function () {
+                        showCopyFeedback(copyBtn, true);
+                    }).catch(function () {
+                        fallbackCopy(val, copyBtn);
+                    });
+                } else {
+                    fallbackCopy(val, copyBtn);
+                }
+            });
+        })();
+    </script>
+</body>
+
+</html>

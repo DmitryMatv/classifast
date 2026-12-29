@@ -1,0 +1,825 @@
+{%- set page_title_text = 'HS Code by Chapter: 2022 Reference Index | Classifast' -%}
+{%- set page_description_text = 'Browse all 97 WCO HS 2022 chapters across 21 sections plus special Chapters 98-99. Search chapters, copy codes, and jump straight to HS6, CN8, and HTS10 lookups.' -%}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title id="page-title">{{ page_title_text }}</title>
+    <meta name="description" content="{{ page_description_text }}">
+    <meta name="keywords"
+        content="hs code by chapter, hs code chapter list, hs code chapter heading subheading, wco hs 2022 chapters, hs code chapter 84, hs code chapter 85, hs code chapter 99">
+    <meta name="author" content="Dmitry Matv">
+    <meta name="creator" content="Dmitry Matv">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="home" href="{{ url_for('read_root') }}">
+    <link rel="icon" href="/static/images/favicon-32x32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/static/images/favicon-16x16.png" type="image/png" sizes="16x16">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ page_title_text }}">
+    <meta property="og:description" content="{{ page_description_text }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:site_name" content="classifast.com">
+    <meta property="og:image" content="{{ og_image_url(page_title_text, 'HS 2022 Index') }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="HS Code by Chapter: 2022 Reference Index">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ page_title_text }}">
+    <meta name="twitter:description" content="{{ page_description_text }}">
+    <meta name="twitter:image" content="{{ og_image_url(page_title_text, 'HS 2022 Index') }}">
+    <meta name="twitter:site" content="@DimonBitcoin">
+    <meta name="twitter:creator" content="@DimonBitcoin">
+
+    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+            rel="stylesheet">
+    </noscript>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-JK3ESE6CJR');
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://classifast.com/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "HS 2022 Chapters",
+                "item": {{ canonical_url | tojson }}
+            }
+        ]
+    }
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": "What is a chapter in HS code?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "The first two digits of a Harmonized System (HS) code identify its chapter, grouping goods into broad categories under the 21 WCO HS Sections. Standard WCO HS 2022 chapters run from 01 to 97, with Chapter 77 reserved for possible future use."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "What are the different chapters in the customs tariff?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "The WCO HS Nomenclature 2022 Edition contains 97 chapters (01-97) across 21 sections (I-XXI), covering live animals and food (01-24), minerals and chemicals (25-38), plastics, leather, wood, and textiles (39-63), base metals (72-83), machinery and electronics (84-85), vehicles (86-89), instruments (90-92), and miscellaneous manufactured goods (94-97). In the EU Combined Nomenclature, Chapters 98 and 99 are used for a special coding system."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "How do I find the HS code for my product?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Start by describing what the item is and what it is made from using plain English rather than brand names. Filter this chapter index to narrow the broad category, then use Classifast's HS6, EU CN8, or US HTS10 lookup to match your product description to a specific subheading. Verify final duty rates and legal notes in your destination country's official tariff schedule."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "What is the difference between HS, EU CN, and US HTS codes?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Global WCO HS codes are 6 digits long (2-digit chapter, 4-digit heading, 6-digit subheading) and are shared by more than 200 countries and economies. The EU Combined Nomenclature (CN) extends HS6 to 8 digits under Council Regulation (EEC) No 2658/87, while the US Harmonized Tariff Schedule (HTS) extends HS6 to 10 digits with an 8-digit rate line and a 2-digit statistical suffix."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Who is responsible for assigning the HS code?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "The importer or exporter declaring the goods to customs is responsible for supplying the correct tariff classification for the destination country, often with help from a licensed customs broker. Always confirm the final code against the destination customs authority's official schedule."
+                }
+            }
+        ]
+    }
+    </script>
+
+    <style>
+        .container {
+            width: 100%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .ref-surface {
+            background-color: #f1f5f9;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .mobile-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 0.75rem);
+            right: 1rem;
+            width: min(44rem, calc(100vw - 2rem));
+            background: rgba(255, 255, 255, 0.99);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 60px -28px rgba(15, 23, 42, 0.3);
+            border-radius: 0.5rem;
+            z-index: 60;
+            backdrop-filter: blur(16px);
+            overflow: hidden;
+        }
+
+        .mobile-menu.active {
+            display: block;
+        }
+
+        .hamburger {
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            padding: 4px;
+            background: transparent;
+            border: 0;
+            appearance: none;
+            -webkit-appearance: none;
+            position: relative;
+            z-index: 70;
+            touch-action: manipulation;
+        }
+
+        .menu-panel {
+            display: grid;
+            grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.75fr);
+            gap: 1.25rem;
+            padding: 1.25rem;
+        }
+
+        .menu-section-title {
+            margin: 0 0 0.75rem 0;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .menu-feature-link {
+            display: block;
+            padding: 0.85rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            color: #0f172a;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-feature-link:hover {
+            border-color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .menu-feature-link strong {
+            display: block;
+            font-size: 0.95rem;
+            margin-bottom: 0.2rem;
+        }
+
+        .menu-feature-link span {
+            display: block;
+            font-size: 0.85rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        .menu-link-list {
+            display: grid;
+            gap: 0.25rem;
+        }
+
+        .menu-link-list a {
+            display: block;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.25rem;
+            color: #475569;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .menu-link-list a:hover {
+            background-color: #f8fafc;
+            color: #0369a1;
+        }
+
+        .menu-chip-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.375rem;
+            overflow: hidden;
+        }
+
+        .menu-chip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.75rem;
+            padding: 0.6rem;
+            background: #fff;
+            box-shadow: 0 0 0 1px #e2e8f0;
+            color: #0f172a;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .menu-chip:hover {
+            color: #0369a1;
+            background: #f8fafc;
+        }
+
+        .hamburger span {
+            width: 24px;
+            height: 2px;
+            background-color: #0f172a;
+            margin: 3px 0;
+            transition: 0.3s;
+            border-radius: 1px;
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(-45deg) translate(-5px, 6px);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(45deg) translate(-5px, -6px);
+        }
+
+        .filter-pill[aria-pressed="true"] {
+            background-color: #0369a1;
+            border-color: #0369a1;
+            color: #ffffff;
+        }
+
+        @media (max-width: 768px) {
+            .desktop-nav {
+                display: none;
+            }
+
+            .mobile-hidden {
+                display: none;
+            }
+
+            .mobile-menu {
+                width: 95vw;
+                right: 50%;
+                transform: translateX(50%);
+            }
+
+            .menu-panel {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+                padding: 1rem;
+            }
+
+            .menu-chip-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+    </style>
+</head>
+
+<body class="ref-surface text-gray-800 flex flex-col min-h-screen"
+    style="font-family: 'Inter', sans-serif; font-feature-settings: 'liga' 1, 'calt' 1;">
+    <header class="bg-white border-b border-slate-200 relative z-10">
+        <div class="container mx-auto flex min-h-14 justify-between items-center max-w-6xl px-4">
+            <a href="{{ url_for('read_root') }}" class="flex items-center">
+                <span class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></span>
+            </a>
+            <p class="text-sm md:text-xl font-medium text-slate-600 mobile-hidden">
+                HS 2022 Chapters
+            </p>
+
+            <nav class="desktop-nav ml-auto mr-6" role="navigation" aria-label="Main navigation">
+                <ul class="flex space-x-6 items-center">
+                    <li><a href="{{ url_for('read_root') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                    <li><a href="/commodity-codes/"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Commodity Codes</a></li>
+                    <li><a href="/hs-code-checker/"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">HS Checker</a></li>
+                    <li><a href="{{ url_for('show_mapping_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Mapping</a></li>
+                    <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Blog</a>{% else %}<a href="https://blog.classifast.com"
+                            target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Blog</a>{% endif %}</li>
+                    <li><a href="https://rapidapi.com/DmitryMatv/api/classifast-api" target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">API</a></li>
+                </ul>
+            </nav>
+
+            <button class="hamburger" id="mobile-menu-button" type="button" aria-label="Toggle mobile menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+        <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
+            <div class="menu-panel">
+                <section>
+                    <p class="menu-section-title">Current page</p>
+                    <a href="/hs-chapters/" class="menu-feature-link">
+                        <strong>HS 2022 Chapter Reference Index</strong>
+                        <span>Browse all 21 sections, 97 WCO HS 2022 chapters (01-97), and EU CN special Chapters 98-99.</span>
+                    </a>
+                    <div class="menu-link-list mt-3">
+                        <a href="{{ url_for('read_root') }}">Home</a>
+                        <a href="/hs-code-checker/">HS Code Structure Checker</a>
+                        <a href="/commodity-codes/">Commodity Code Finder</a>
+                        <a href="/hs-tariff-code-ebay/">eBay HS Finder</a>
+                        <a href="{{ url_for('show_mapping_index') }}">Mapping</a>
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>
+                        {% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>
+                        {% endif %}
+                    </div>
+                </section>
+                <section>
+                    <p class="menu-section-title">All classifiers</p>
+                    <div class="menu-chip-grid">
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UNSPSC') }}" class="menu-chip">UNSPSC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='GPC') }}" class="menu-chip">GS1 GPC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='EMDN') }}" class="menu-chip">EMDN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NAICS') }}" class="menu-chip">NAICS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CN') }}" class="menu-chip">CN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ETIM') }}" class="menu-chip">ETIM</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ISIC') }}" class="menu-chip">ISIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}" class="menu-chip">HS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}" class="menu-chip">HTS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NACE') }}" class="menu-chip">NACE</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}" class="menu-chip">UK SIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
+                    </div>
+                </section>
+            </div>
+        </nav>
+    </header>
+
+    <main class="grow container mx-auto p-3 max-w-5xl mb-4">
+        <nav class="mb-4" aria-label="Breadcrumb">
+            <ol class="flex flex-wrap items-center text-gray-600 text-sm">
+                <li><a href="{{ url_for('read_root') }}"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <span class="text-gray-800">HS 2022 Chapters</span>
+                </li>
+            </ol>
+        </nav>
+
+        <section class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4"
+            aria-labelledby="chapters-heading">
+            <div class="max-w-3xl mx-auto text-center">
+                <h1 id="chapters-heading" class="text-2xl md:text-3xl font-bold text-gray-900">
+                    HS Code by Chapter (WCO HS 2022 Index)
+                </h1>
+                <p class="mt-2 text-gray-600">
+                    Complete index of all 21 WCO HS Nomenclature 2022 sections, 97 standard chapters (01-97, including reserved Chapter 77), and EU Combined Nomenclature special coding Chapters 98-99.
+                </p>
+            </div>
+
+            <div class="mt-5 max-w-2xl mx-auto">
+                <label for="chapter-search-input" class="block text-sm font-medium text-gray-700 mb-1">
+                    Search by chapter number, prefix, or product keyword
+                </label>
+                <div class="flex gap-2">
+                    <input id="chapter-search-input" type="search"
+                        placeholder="e.g. 85, ch. 84, chapter 99, plastics, coffee"
+                        autocomplete="off"
+                        class="w-full px-3.5 py-2.5 border border-gray-400 rounded text-sm bg-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                    <button type="button" id="chapter-search-clear"
+                        class="cursor-pointer rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-sky-600 hover:text-sky-800 transition-colors">
+                        Clear
+                    </button>
+                </div>
+                <p id="chapter-filter-status" class="mt-2 text-xs text-slate-600" aria-live="polite">
+                    Showing all {{ index_data.totalChapters }} chapters (01-97 WCO HS 2022 + 98-99 EU CN special coding).
+                </p>
+            </div>
+
+            <div class="mt-4 flex flex-wrap justify-center gap-1.5" role="group" aria-label="Filter by HS section">
+                <button type="button" data-section-filter="all" aria-pressed="true"
+                    class="filter-pill cursor-pointer rounded-full border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-sky-600 hover:text-sky-800 transition-colors">
+                    All (99)
+                </button>
+                {% for sec in index_data.sections %}
+                <button type="button" data-section-filter="{{ sec.roman }}" aria-pressed="false"
+                    title="Section {{ sec.roman }}: {{ sec.title }}"
+                    class="filter-pill cursor-pointer rounded-full border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-sky-600 hover:text-sky-800 transition-colors">
+                    {{ sec.roman }} <span class="mono opacity-75">{{ sec.range }}</span>
+                </button>
+                {% endfor %}
+                <button type="button" data-section-filter="special" aria-pressed="false"
+                    class="filter-pill cursor-pointer rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 hover:border-amber-500 transition-colors">
+                    Special <span class="mono opacity-80">98-99</span>
+                </button>
+                <button type="button" data-section-filter="eudr" aria-pressed="false"
+                    class="filter-pill cursor-pointer rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-900 hover:border-emerald-500 transition-colors">
+                    EUDR-linked
+                </button>
+            </div>
+        </section>
+
+        <section id="hierarchy-diagram" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4"
+            aria-labelledby="hierarchy-heading">
+            <h2 id="hierarchy-heading" class="text-xl font-bold text-gray-900">
+                HS Code Chapter, Heading, Subheading &amp; National Extensions
+            </h2>
+            <p class="mt-1.5 text-sm text-gray-600">
+                Breakdown from the <a href="{{ index_data.euCnUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">EU Combined Nomenclature</a> using Chapter 18 (Cocoa and cocoa preparations):
+            </p>
+            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {% for step in index_data.hierarchySteps %}
+                <div class="rounded-lg border p-3.5 {% if loop.index == 4 %}border-sky-300 bg-sky-50{% else %}border-slate-200 bg-slate-50{% endif %}">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold uppercase tracking-wide {% if loop.index == 4 %}text-sky-800{% else %}text-slate-600{% endif %}">{{ step.level }}</span>
+                        <span class="text-xs text-slate-500">{{ step.digits }}</span>
+                    </div>
+                    <div class="mono text-xl font-bold mt-1 {% if loop.index == 4 %}text-sky-900{% else %}text-slate-900{% endif %}">{{ step.code }}</div>
+                    <p class="text-xs text-slate-700 mt-1 leading-relaxed">{{ step.description }}</p>
+                    <p class="text-xs text-slate-500 mt-2">{{ step.scope }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="mt-3 text-xs text-slate-600 border-t border-slate-200 pt-3">
+                <strong>US HTS10 extension:</strong> The United States extends the same 6-digit WCO HS base to 10 digits (an 8-digit rate line plus a 2-digit statistical suffix). Use Classifast's <a href="/HTS/" class="text-sky-700 hover:underline font-medium">HTS lookup (2026 HTS Rev. 11)</a> or the <a href="/hs-code-checker/" class="text-sky-700 hover:underline font-medium">HS Code Structure Checker</a> to inspect 4- to 10-digit formats.
+            </p>
+        </section>
+
+        <section id="directory" class="space-y-4 mb-4" aria-label="HS 2022 sections and chapters">
+            {% for sec in index_data.sections %}
+            <article id="section-{{ sec.roman }}" data-section-block="{{ sec.roman }}"
+                class="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
+                <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                        <h2 class="text-base md:text-lg font-bold text-gray-900">
+                            Section {{ sec.roman }} <span class="mono text-sm font-semibold text-sky-800 ml-1">Ch. {{ sec.range }}</span>
+                        </h2>
+                        <p class="text-sm text-gray-600 mt-0.5">{{ sec.title }}</p>
+                    </div>
+                    {% if sec.noteRef %}
+                    <span class="mono text-xs text-slate-600 bg-white border border-slate-200 rounded px-2 py-0.5 shrink-0">
+                        Notes: {{ sec.noteRef }}
+                    </span>
+                    {% endif %}
+                </div>
+                <div class="divide-y divide-slate-100">
+                    {% for ch in sec.chapters %}
+                    <div data-chapter-row
+                        data-chapter-code="{{ ch.code }}"
+                        data-section="{{ ch.sectionRoman }}"
+                        data-special="0"
+                        data-eudr="{{ '1' if ch.eudrNames else '0' }}"
+                        data-search-text="{{ (ch.code ~ ' chapter ' ~ ch.code ~ ' ch ' ~ ch.code ~ ' ' ~ ch.title ~ ' section ' ~ ch.sectionRoman ~ ' ' ~ ch.sectionTitle ~ ' ' ~ ch.docRef ~ ' ' ~ (ch.eudrNames | join(' '))) | lower }}"
+                        class="px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 hover:bg-slate-50 transition-colors">
+                        <div class="flex items-center gap-2 shrink-0 sm:w-36">
+                            <a href="{{ ch.url }}"
+                                class="mono inline-flex items-center justify-center rounded border px-2.5 py-1 text-sm font-bold {% if ch.isReserved %}border-amber-300 bg-amber-50 text-amber-900{% else %}border-sky-200 bg-sky-50 text-sky-900 hover:bg-sky-100{% endif %}">
+                                {{ ch.code }}
+                            </a>
+                            <button type="button" data-copy-value="{{ ch.code }}"
+                                aria-label="Copy chapter code {{ ch.code }}"
+                                class="cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:border-sky-600 hover:text-sky-800 transition-colors">
+                                Copy
+                            </button>
+                        </div>
+                        <div class="min-w-0 grow">
+                            <a href="{{ ch.url }}" class="text-sm font-medium text-gray-900 hover:text-sky-700 hover:underline underline-offset-2">
+                                {{ ch.title }}
+                            </a>
+                            <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                <span class="mono text-xs text-slate-500">Ref: {{ ch.docRef }}</span>
+                                {% if ch.isReserved %}
+                                <span class="rounded bg-amber-100 border border-amber-300 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Reserved</span>
+                                {% endif %}
+                                {% for name in ch.eudrNames %}
+                                <span class="rounded bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 text-xs font-semibold text-emerald-900">EUDR: {{ name }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <a href="{{ ch.url }}" class="shrink-0 text-xs font-semibold text-sky-700 hover:text-sky-900 hover:underline underline-offset-2">
+                            Details &rarr;
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </article>
+            {% endfor %}
+
+            <article id="section-special" data-section-block="special"
+                class="bg-white border border-amber-200 rounded-lg shadow-xs overflow-hidden">
+                <div class="bg-amber-50 border-b border-amber-200 px-5 py-3.5">
+                    <h2 class="text-base md:text-lg font-bold text-amber-950">
+                        Special Coding System <span class="mono text-sm font-semibold text-amber-900 ml-1">Ch. 98-99</span>
+                    </h2>
+                    <p class="text-sm text-amber-900 mt-0.5">
+                        Outside standard WCO HS product chapters 01-97. Used in the EU Combined Nomenclature (Council Regulation (EEC) No 2658/87) and certain national tariff schedules for special provisions.
+                    </p>
+                </div>
+                <div class="divide-y divide-amber-100">
+                    {% for ch in index_data.specialChapters %}
+                    <div data-chapter-row
+                        data-chapter-code="{{ ch.code }}"
+                        data-section="special"
+                        data-special="1"
+                        data-eudr="0"
+                        data-search-text="{{ (ch.code ~ ' chapter ' ~ ch.code ~ ' ch ' ~ ch.code ~ ' ' ~ ch.title ~ ' ' ~ ch.specialNote ~ ' eu cn special coding system') | lower }}"
+                        class="px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 hover:bg-amber-50/40 transition-colors">
+                        <div class="flex items-center gap-2 shrink-0 sm:w-36">
+                            <a href="{{ ch.url }}"
+                                class="mono inline-flex items-center justify-center rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-sm font-bold text-amber-900 hover:bg-amber-100">
+                                {{ ch.code }}
+                            </a>
+                            <button type="button" data-copy-value="{{ ch.code }}"
+                                aria-label="Copy chapter code {{ ch.code }}"
+                                class="cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:border-sky-600 hover:text-sky-800 transition-colors">
+                                Copy
+                            </button>
+                        </div>
+                        <div class="min-w-0 grow">
+                            <a href="{{ ch.url }}" class="text-sm font-medium text-gray-900 hover:text-sky-700 hover:underline underline-offset-2">
+                                {{ ch.title }}
+                            </a>
+                            <p class="text-xs text-slate-600 mt-0.5">{{ ch.specialNote }}</p>
+                            <div class="mt-1">
+                                <span class="rounded bg-amber-100 border border-amber-300 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Special (EU CN)</span>
+                            </div>
+                        </div>
+                        <a href="{{ ch.url }}" class="shrink-0 text-xs font-semibold text-sky-700 hover:text-sky-900 hover:underline underline-offset-2">
+                            Details &rarr;
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </article>
+
+            <div id="no-matches-banner" class="hidden bg-white border border-slate-200 rounded-lg p-6 text-center text-sm text-gray-600">
+                No chapters matched your search. Try a two-digit number from <strong>01</strong> to <strong>99</strong> (for example <span class="mono">85</span>, <span class="mono">ch. 84</span>, or <span class="mono">chapter 99</span>) or clear the filter.
+            </div>
+        </section>
+
+        <section class="bg-white border border-slate-200 px-6 py-4 rounded-lg shadow-xs mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p class="text-sm text-gray-700">
+                Know your chapter and need the full product code? <strong>Classifast</strong> classifies plain-text descriptions into ranked <strong>HS6 2022</strong>, <strong>CN 2026/2027</strong>, and <strong>2026 HTS Rev. 11</strong> codes in about a second, free with no account needed.
+            </p>
+            <div class="flex flex-wrap gap-2 shrink-0">
+                <a href="/HS/" class="inline-flex items-center justify-center rounded border border-sky-700 px-3 py-1.5 text-sm font-semibold text-sky-700 hover:bg-sky-50 transition-colors">Find HS6</a>
+                <a href="/CN/" class="inline-flex items-center justify-center rounded border border-sky-700 px-3 py-1.5 text-sm font-semibold text-sky-700 hover:bg-sky-50 transition-colors">Find CN8</a>
+                <a href="/HTS/" class="inline-flex items-center justify-center rounded border border-sky-700 px-3 py-1.5 text-sm font-semibold text-sky-700 hover:bg-sky-50 transition-colors">Find HTS10</a>
+                <a href="/hs-code-checker/" class="inline-flex items-center justify-center rounded bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-sky-800 transition-colors">Check Code</a>
+            </div>
+        </section>
+
+        <section class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs mb-4">
+            <h2 class="text-xl font-bold text-gray-900 mb-2">About the WCO Harmonized System &amp; Official Sources</h2>
+            <div class="space-y-3 text-sm text-gray-700 max-w-3xl">
+                <p>
+                    The <a href="{{ index_data.wcoOverviewUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">World Customs Organization (WCO) Harmonized System</a> comprises more than 5,000 commodity groups, each identified by a six-digit code. It is used by more than 200 countries and economies as the basis for customs tariffs and international trade statistics, covering over 98% of merchandise in international trade. The HS Committee prepares updates every 5 to 6 years.
+                </p>
+                <p>
+                    Chapter titles, section groupings, and document reference codes in this index follow the <a href="{{ index_data.wcoTocUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">WCO HS Nomenclature 2022 Edition Table of Contents</a>. In the European Union, the <a href="{{ index_data.euCnUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">Combined Nomenclature</a> extends HS6 to 8 digits under Council Regulation (EEC) No 2658/87, with Annex I updated annually in the Official Journal.
+                </p>
+                <p>
+                    For UK imports, check the live 10-digit code and duty rules on the <a href="{{ index_data.ukTariffUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">UK Integrated Online Tariff</a>. For chapters linked to the EU Deforestation Regulation (cattle, cocoa, coffee, oil palm, rubber, soya, and wood), verify exact Annex I CN lines on the <a href="{{ index_data.eudrOverviewUrl }}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">European Commission EUDR overview</a>.
+                </p>
+            </div>
+        </section>
+
+        <section id="faq" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs">
+            <h2 class="text-xl font-bold text-gray-900 mb-4">Frequently Asked Questions</h2>
+            <div class="space-y-4 text-sm text-gray-700 max-w-3xl">
+                <div>
+                    <h3 class="font-semibold text-gray-900">What is a chapter in HS code?</h3>
+                    <p class="mt-1 text-gray-600">The first two digits of a Harmonized System (HS) code identify its chapter, grouping goods into broad categories under the 21 WCO HS Sections. Standard WCO HS 2022 chapters run from 01 to 97, with Chapter 77 reserved for possible future use.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">What are the different chapters in the customs tariff?</h3>
+                    <p class="mt-1 text-gray-600">The WCO HS Nomenclature 2022 Edition contains 97 chapters (01-97) across 21 sections (I-XXI), covering live animals and food (01-24), minerals and chemicals (25-38), plastics, leather, wood, and textiles (39-63), base metals (72-83), machinery and electronics (84-85), vehicles (86-89), instruments (90-92), and miscellaneous manufactured goods (94-97). In the EU Combined Nomenclature, Chapters 98 and 99 are used for a special coding system.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">How do I find the HS code for my product?</h3>
+                    <p class="mt-1 text-gray-600">Start by describing what the item is and what it is made from using plain English rather than brand names. Filter this chapter index to narrow the broad category, then use Classifast's <a href="/HS/" class="text-sky-700 hover:underline">HS6</a>, <a href="/CN/" class="text-sky-700 hover:underline">EU CN8</a>, or <a href="/HTS/" class="text-sky-700 hover:underline">US HTS10</a> lookup to match your product description to a specific subheading. Verify final duty rates and legal notes in your destination country's official tariff schedule.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">What is the difference between HS, EU CN, and US HTS codes?</h3>
+                    <p class="mt-1 text-gray-600">Global WCO HS codes are 6 digits long (2-digit chapter, 4-digit heading, 6-digit subheading) and are shared by more than 200 countries and economies. The EU Combined Nomenclature (CN) extends HS6 to 8 digits under Council Regulation (EEC) No 2658/87, while the US Harmonized Tariff Schedule (HTS) extends HS6 to 10 digits with an 8-digit rate line and a 2-digit statistical suffix.</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">Who is responsible for assigning the HS code?</h3>
+                    <p class="mt-1 text-gray-600">The importer or exporter declaring the goods to customs is responsible for supplying the correct tariff classification for the destination country, often with help from a licensed customs broker. Always confirm the final code against the destination customs authority's official schedule.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    {% include "site_footer.html" %}
+
+    <script>
+        (function () {
+            var menuBtn = document.getElementById("mobile-menu-button");
+            var mobileMenu = document.getElementById("mobile-menu");
+            if (menuBtn && mobileMenu) {
+                menuBtn.addEventListener("click", function () {
+                    var active = mobileMenu.classList.toggle("active");
+                    menuBtn.classList.toggle("active", active);
+                    menuBtn.setAttribute("aria-expanded", active ? "true" : "false");
+                });
+            }
+
+            var searchInput = document.getElementById("chapter-search-input");
+            var clearBtn = document.getElementById("chapter-search-clear");
+            var statusEl = document.getElementById("chapter-filter-status");
+            var noMatchesEl = document.getElementById("no-matches-banner");
+            var chapterRows = Array.prototype.slice.call(document.querySelectorAll("[data-chapter-row]"));
+            var sectionBlocks = Array.prototype.slice.call(document.querySelectorAll("[data-section-block]"));
+            var sectionButtons = Array.prototype.slice.call(document.querySelectorAll("[data-section-filter]"));
+            var activeSection = "all";
+
+            function normalizeQuery(raw) {
+                var q = String(raw || "").trim().toLowerCase();
+                if (!q) return { text: "", exactCode: "" };
+                var chMatch = q.match(/^(?:hs\s*)?(?:code\s*)?(?:ch\.?|chapter)\s*(\d{1,2})$/);
+                if (chMatch) {
+                    return { text: q, exactCode: chMatch[1].padStart(2, "0") };
+                }
+                if (/^\d{1,2}$/.test(q)) {
+                    return { text: q, exactCode: q.padStart(2, "0") };
+                }
+                return { text: q, exactCode: "" };
+            }
+
+            function rowMatchesSection(row, section) {
+                if (section === "all") return true;
+                if (section === "special") return row.getAttribute("data-special") === "1";
+                if (section === "eudr") return row.getAttribute("data-eudr") === "1";
+                return row.getAttribute("data-section") === section;
+            }
+
+            function applyFilter(queryRaw, sectionOverride) {
+                if (typeof sectionOverride === "string") {
+                    activeSection = sectionOverride;
+                    sectionButtons.forEach(function (btn) {
+                        btn.setAttribute("aria-pressed", btn.getAttribute("data-section-filter") === activeSection ? "true" : "false");
+                    });
+                }
+                var norm = normalizeQuery(queryRaw !== undefined ? queryRaw : (searchInput ? searchInput.value : ""));
+                var visibleCount = 0;
+                var matchedCodes = [];
+
+                chapterRows.forEach(function (row) {
+                    var matchesSec = rowMatchesSection(row, activeSection);
+                    var code = row.getAttribute("data-chapter-code") || "";
+                    var haystack = row.getAttribute("data-search-text") || "";
+                    var matchesText = true;
+                    if (norm.exactCode) {
+                        matchesText = code === norm.exactCode;
+                    } else if (norm.text) {
+                        matchesText = haystack.indexOf(norm.text) !== -1;
+                    }
+                    var visible = matchesSec && matchesText;
+                    row.style.display = visible ? "" : "none";
+                    if (visible) {
+                        visibleCount++;
+                        matchedCodes.push(code);
+                    }
+                });
+
+                sectionBlocks.forEach(function (block) {
+                    var anyVisible = block.querySelector('[data-chapter-row]:not([style*="display: none"])') !== null;
+                    block.style.display = anyVisible ? "" : "none";
+                });
+
+                if (noMatchesEl) {
+                    noMatchesEl.classList.toggle("hidden", visibleCount > 0);
+                }
+                if (statusEl) {
+                    if (visibleCount === chapterRows.length && !norm.text && activeSection === "all") {
+                        statusEl.textContent = "Showing all " + chapterRows.length + " chapters (01-97 WCO HS 2022 + 98-99 EU CN special coding).";
+                    } else {
+                        statusEl.textContent = "Showing " + visibleCount + " of " + chapterRows.length + " chapter" + (visibleCount === 1 ? "" : "s") + ".";
+                    }
+                }
+                return matchedCodes;
+            }
+
+            if (searchInput) {
+                searchInput.addEventListener("input", function () {
+                    applyFilter(searchInput.value);
+                });
+            }
+
+            if (clearBtn) {
+                clearBtn.addEventListener("click", function () {
+                    if (searchInput) searchInput.value = "";
+                    applyFilter("", "all");
+                    if (searchInput) searchInput.focus();
+                });
+            }
+
+            sectionButtons.forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    var target = btn.getAttribute("data-section-filter") || "all";
+                    applyFilter(searchInput ? searchInput.value : "", target);
+                });
+            });
+
+            function showCopyFeedback(btn, ok) {
+                var original = btn.getAttribute("data-orig-label") || btn.textContent;
+                btn.setAttribute("data-orig-label", original);
+                btn.textContent = ok ? "Copied" : "Copy failed";
+                window.setTimeout(function () {
+                    btn.textContent = original;
+                }, 1400);
+            }
+
+            function fallbackCopy(text, btn) {
+                var ta = document.createElement("textarea");
+                ta.value = text;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                var ok = false;
+                try {
+                    ok = document.execCommand("copy");
+                } catch (e) {
+                    ok = false;
+                }
+                document.body.removeChild(ta);
+                showCopyFeedback(btn, ok);
+            }
+
+            document.addEventListener("click", function (e) {
+                var target = e.target;
+                if (!(target instanceof Element)) return;
+                var copyBtn = target.closest("[data-copy-value]");
+                if (!copyBtn) return;
+                var val = copyBtn.getAttribute("data-copy-value") || "";
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                    navigator.clipboard.writeText(val).then(function () {
+                        showCopyFeedback(copyBtn, true);
+                    }).catch(function () {
+                        fallbackCopy(val, copyBtn);
+                    });
+                } else {
+                    fallbackCopy(val, copyBtn);
+                }
+            });
+
+            window.__hsChapters = {
+                normalizeQuery: normalizeQuery,
+                applyFilter: applyFilter
+            };
+        })();
+    </script>
+</body>
+
+</html>
