@@ -1,5 +1,4 @@
 {%- set classifier_label = classifier_type.upper().replace('-', ' ') -%}
-{%- set og_preview_image_url = og_image_url('classifier:' ~ classifier_type) -%}
 <!DOCTYPE html>
 <html lang="en">
 
@@ -89,11 +88,10 @@
     {% endif %}
     <meta property="og:url" content="{{ canonical_url }}">
     <meta property="og:site_name" content="classifast.com">
-    <meta property="og:image" content="{{ og_preview_image_url }}">
-    <meta property="og:image:type" content="image/png">
+    <meta property="og:image" content="{{ url_for('static', path='images/preview_classifybox.png') }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="{{ title }}">
+    <meta property="og:image:alt" content="{{ classifier_label }} Automatic Classification">
 
     <meta name="twitter:card" content="summary_large_image">
     {% if url_params.search %}
@@ -121,7 +119,7 @@
     <meta name="twitter:description"
         content="Find {{ classifier_label }} codes quickly. Instant {{ classifier_label }} classification, search, and mapping.">
     {% endif %}
-    <meta name="twitter:image" content="{{ og_preview_image_url }}">
+    <meta name="twitter:image" content="https://classifast.com/static/images/preview_classifybox.png">
     <meta name="twitter:site" content="@DimonBitcoin">
     <meta name="twitter:creator" content="@DimonBitcoin">
 
