@@ -32,6 +32,12 @@
         content="Find the right UK SIC code for Companies House and ONS. Search all 731 UK SIC 2007 filing codes and the new UK SIC 2026 classification.">
     <meta name="keywords"
         content="UK SIC code, UK SIC 2007, UK SIC 2026, Companies House SIC code, SIC code lookup UK, SIC code list UK, find UK SIC code, Standard Industrial Classification UK, dormant company SIC code, {{ title }}">
+    {% elif classifier_type == 'HTS' %}
+    <title id="page-title">HTS Code Lookup, Search, Classify, Map | Classifast</title>
+    <meta name="description"
+        content="Find 10-digit US Harmonized Tariff Schedule (HTS) codes in 2026 HTS Revision 11. Free semantic lookup with official USITC links.">
+    <meta name="keywords"
+        content="{{ title }}, HTS code, HTS code lookup, HTS code search, HTS lookup, HTSUS, Harmonized Tariff Schedule, USITC, 2026 HTS Revision 11, tariff codes">
     {% else %}
     <title id="page-title">{{ classifier_label }} Code Lookup, Search, Classify, Map | Classifast</title>
     <meta name="description"
@@ -72,6 +78,10 @@
     <meta property="og:title" content="UK SIC Code Finder: UK SIC 2007 and UK SIC 2026 Code Search | Classifast">
     <meta property="og:description"
         content="Find the right UK SIC code for Companies House and ONS. Search all 731 UK SIC 2007 filing codes and the new UK SIC 2026 classification.">
+    {% elif classifier_type == 'HTS' %}
+    <meta property="og:title" content="HTS Code Lookup, Search, Classify, Map | Classifast">
+    <meta property="og:description"
+        content="Find 10-digit US Harmonized Tariff Schedule (HTS) codes in 2026 HTS Revision 11. Free semantic lookup with official USITC links.">
     {% else %}
     <meta property="og:title" content="{{ classifier_label }} Code Lookup, Search, Classify, Map | Classifast">
     <meta property="og:description"
@@ -102,6 +112,10 @@
     <meta name="twitter:title" content="UK SIC Code Finder: UK SIC 2007 and UK SIC 2026 Code Search | Classifast">
     <meta name="twitter:description"
         content="Find the right UK SIC code for Companies House and ONS. Search all 731 UK SIC 2007 filing codes and the new UK SIC 2026 classification.">
+    {% elif classifier_type == 'HTS' %}
+    <meta name="twitter:title" content="HTS Code Lookup, Search, Classify | Classifast">
+    <meta name="twitter:description"
+        content="Find 10-digit US Harmonized Tariff Schedule (HTS) codes in 2026 HTS Revision 11. Free semantic lookup with official USITC links.">
     {% else %}
     <meta name="twitter:title" content="{{ classifier_label }} Code Lookup, Search, Classify | Classifast">
     <meta name="twitter:description"
@@ -134,60 +148,6 @@
         gtag('js', new Date());
 
         gtag('config', 'G-JK3ESE6CJR');
-    </script>
-
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        {% if url_params.search %}
-        "name": {{ (classifier_label ~ " Code for " ~ url_params.search ~ " | Classifast") | tojson }},
-        "description": {{ ("Find accurate " ~ classifier_label ~ " codes for " ~ url_params.search ~ " with fastest classification tool. Semantic search technology for precise results.") | tojson }},
-        "keywords": {{ (classifier_label ~ " code " ~ url_params.search ~ ", " ~ url_params.search ~ " " ~ classifier_label ~ ", find " ~ classifier_label ~ " code " ~ url_params.search ~ ", " ~ classifier_label.lower() ~ " classification " ~ url_params.search ~ ", semantic search " ~ classifier_label) | tojson }},
-        {% elif classifier_type == 'UNSPSC' %}
-        "name": "UNSPSC Code Lookup & Classification | Classifast",
-        "description": "Find UNSPSC codes quickly with Classifast. Accurate UNSPSC code lookup, search, and classification for products and services. Explore UNSPSC categories and commodity codes.",
-        "keywords": {{ ("UNSPSC code, UNSPSC code lookup, UNSPSC codes list, UNSPSC code search, find UNSPSC code, UNSPSC classification, commodity code UNSPSC, UNSPSC categories, " ~ title ~ ", automated classifier, product classification, service classification, semantic search") | tojson }},
-        {% elif classifier_type == 'ETIM' %}
-        "name": "ETIM Product Classification & Lookup | Classifast",
-        "description": "Accurate ETIM product classification with Classifast. Search and identify ETIM classes for technical and electrical products. Streamline your product data management.",
-        "keywords": {{ ("ETIM classification, ETIM product codes, ETIM classes, ETIM lookup, " ~ title ~ ", technical product classification, electrical product data, automated classifier, product data management, semantic search") | tojson }},
-        {% else %}
-        "name": {{ ("Fast " ~ classifier_label ~ " Classification, Code Lookup, Search | Classifast") | tojson }},
-        "description": {{ (description ~ " Use Classifast for precise and fast product classification with the " ~ classifier_label ~ " standard.") | tojson }},
-        "keywords": {{ (title ~ ", " ~ classifier_label ~ " Lookup, " ~ classifier_label ~ " Classifier, " ~ classifier_label ~ " Standard, Data Categorization, Semantic Search, Product Matching, " ~ classifier_label ~ " Codes, Automated Classification") | tojson }},
-        {% endif %}
-        "url": {{ canonical_url | tojson }},
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Web",
-        "offers": {
-            "@type": "Offer",
-            "price": "0.10",
-            "priceCurrency": "USD",
-            "description": "Per classification request"
-        },
-        "author": {
-            "@type": "Person",
-            "name": "Dmitry Matv"
-        },
-        "provider": {
-            "@type": "Organization",
-            "name": "Classifast",
-            "url": "https://classifast.com/"
-        },
-        "featureList": [
-            {{ (classifier_label ~ " code lookup and classification") | tojson }},
-            "Semantic search technology",
-            "Bulk classification support",
-            "High accuracy matching",
-            "Real-time classification results"
-        ],
-        "mainEntity": {
-            "@type": "Thing",
-            "name": {{ (classifier_label ~ " Classification") | tojson }},
-            "description": {{ description | tojson }}
-        }
-    }
     </script>
 
     <script type="application/ld+json">
@@ -368,6 +328,31 @@
                 "acceptedAnswer": {
                     "@type": "Answer",
                     "text": "Companies House includes three filing-specific codes in UK SIC 2007 that are not part of the ONS statistical tree: 99999 for a dormant company, 74990 for a non-trading company, and 98000 for residents property management."
+                }
+            }
+            {% elif classifier_type == 'HTS' %}
+            {
+                "@type": "Question",
+                "name": "How do I find the right HTS code for my product?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Describe your product's material, processing state, and function in Classifast's search box, or paste a known code. Review ranked 10-digit matches from 2026 HTS Revision 11 and open the linked USITC search URL on each result to confirm the official tariff line."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "How does a 10-digit US HTS code relate to a 6-digit HS code?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "The first 6 digits match the World Customs Organization international Harmonized System (HS) subheading. Digits 7 and 8 are the US tariff subheading, and digits 9 and 10 are the statistical suffix used for US import reporting."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "How do I verify official duty rates for an HTS code?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Classifast helps identify candidate 10-digit tariff lines and does not calculate duty rates. Open the direct USITC HTS search link on each result or visit hts.usitc.gov to confirm the official legal line and applicable duty rate before customs declarations."
                 }
             }
             {% else %}
@@ -1073,6 +1058,22 @@
                         target="_blank" rel="noopener noreferrer">Tariffnumber{{ external_link_icon() }}</a>
                 </div>
             </div>
+            {% elif classifier_type == 'HTS' %}
+            <div class="text-gray-800" aria-label="HTS resources">
+                <div class="flex flex-wrap items-center gap-x-3">
+                    <a href="https://hts.usitc.gov/"
+                        class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
+                        target="_blank" rel="noopener noreferrer">USITC HTS{{ external_link_icon() }}</a>
+                </div>
+            </div>
+            <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-600"
+                aria-label="HTS standard details">
+                <span>10-digit code</span>
+                <span aria-hidden="true">·</span>
+                <span>U.S. International Trade Commission (USITC)</span>
+                <span aria-hidden="true">·</span>
+                <span>2026 HTS Revision 11 (July 1, 2026)</span>
+            </p>
             {% endif %}
 
             <form id="classifier-form"
@@ -1307,6 +1308,49 @@
                 <p class="text-gray-600">HS uses a hierarchical structure: 21 Sections → 99 Chapters → 1,000+ Headings →
                     5000+ Subheadings. Each 6-digit code represents a specific commodity, with countries adding 2-4
                     digit national extensions for detailed tariff lines.</p>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if classifier_type == 'HTS' %}
+        <section id="hts-guide" class="bg-white border border-slate-200 p-6 rounded-lg shadow-xs max-w-5xl mx-auto mt-4">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Harmonized Tariff Schedule (HTS) Code Guide</h2>
+
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">10-Digit US HTS Structure</h3>
+                    <p class="text-gray-600 mb-2">US HTS codes extend the 6-digit international HS base with 4 US-specific
+                        digits:</p>
+                    <ul class="text-gray-600 space-y-1">
+                        <li>• <strong>Chapter (2 digits):</strong> Broad commodity group</li>
+                        <li>• <strong>Heading (4 digits):</strong> Product category</li>
+                        <li>• <strong>HS Subheading (6 digits):</strong> WCO international Harmonized System base</li>
+                        <li>• <strong>US Tariff Subheading (8 digits):</strong> US legal tariff line</li>
+                        <li>• <strong>Statistical Suffix (10 digits):</strong> US import reporting classification</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">Official Edition & Issuing Body</h3>
+                    <p class="text-gray-600 mb-2">Key reference details for US import declarations:</p>
+                    <ul class="text-gray-600 space-y-1">
+                        <li>• <strong>Schedule:</strong> Harmonized Tariff Schedule of the United States (HTS)</li>
+                        <li>• <strong>Issuing body:</strong> U.S. International Trade Commission (USITC)</li>
+                        <li>• <strong>Edition:</strong> 2026 HTS Revision 11 (July 1, 2026)</li>
+                        <li>• <strong>Code length:</strong> 10-digit hierarchical structure</li>
+                        <li>• <strong>Use:</strong> Mandatory for US import customs declarations</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <h3 class="text-lg font-semibold text-gray-800 mb-2">Finding & Verifying Duty Rates</h3>
+                <p class="text-gray-600">Describe your product's material, processing state, and function, or paste a
+                    known code, to find candidate 10-digit lines. Classifast does not calculate duty rates: open the
+                    USITC search link on each result or visit <a href="https://hts.usitc.gov/"
+                        class="text-sky-700 hover:text-sky-800 hover:underline decoration-sky-700 underline-offset-2"
+                        target="_blank" rel="noopener noreferrer">hts.usitc.gov</a> to confirm the official legal
+                    tariff line and applicable duty rate before customs declarations.</p>
             </div>
         </section>
         {% endif %}
