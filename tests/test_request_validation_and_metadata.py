@@ -297,7 +297,7 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
                 )
             )
 
-    async def test_search_page_renders_query_specific_json_ld(self):
+    async def test_search_page_renders_query_specific_metadata(self):
         transport = httpx.ASGITransport(app=self.app)
 
         async with httpx.AsyncClient(
@@ -308,13 +308,22 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(
-            f'"name": "{self.classifier_type} Code for industrial pump | Classifast"',
+            f"Find {self.classifier_type} category codes for INDUSTRIAL PUMP.",
             response.text,
         )
-        self.assertIn(
-            "Find accurate "
-            f"{self.classifier_type} codes for industrial pump with fastest classification tool.",
+        blocks = re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>',
             response.text,
+            re.DOTALL,
+        )
+        self.assertGreaterEqual(len(blocks), 4)
+        parsed = [json.loads(block) for block in blocks]
+        breadcrumb = next(
+            item for item in parsed if item.get("@type") == "BreadcrumbList"
+        )
+        self.assertEqual(
+            breadcrumb["itemListElement"][1]["item"],
+            f"https://classifast.com/{self.classifier_type}/industrial_pump/",
         )
 
     async def test_search_page_json_ld_escapes_special_characters(self):
@@ -334,33 +343,44 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertGreaterEqual(len(blocks), 4)
         parsed = [json.loads(block) for block in blocks]
-        web_app = next(item for item in parsed if item.get("@type") == "WebApplication")
+        breadcrumb = next(
+            item for item in parsed if item.get("@type") == "BreadcrumbList"
+        )
         self.assertEqual(
-            web_app["name"],
-            f"{self.classifier_type} Code for men's pump | Classifast",
+            breadcrumb["itemListElement"][1]["name"],
+            self.config["title"],
         )
 
         # Defense-in-depth: template-level JSON-LD serialization handles
         # backslashes, quotes, and script-closing tags safely.
         tricky_query = 'pump\\10 "</script><script>alert(1)</script>'
         tricky_description = 'Desc with "quotes", \\slash, & </script>'
-        tricky_title = 'Title "quoted" \\1'
-        tricky_config = {
-            **self.config,
+        tricky_title = 'Title "quoted" \\1 </script><script>alert(1)</script>'
+        tricky_canonical = (
+            f'https://classifast.com/{self.classifier_type}/pump/?a=1&b="</script>'
+        )
+        fallback_classifier = next(
+            name
+            for name in CLASSIFIER_CONFIG
+            if name
+            not in {"UNSPSC", "ETIM", "NAICS", "ISIC", "HS", "NIC", "UK-SIC", "HTS"}
+        )
+        fallback_config = {
+            **CLASSIFIER_CONFIG[fallback_classifier],
             "title": tricky_title,
             "description": tricky_description,
         }
-        first_version = next(iter(self.config["versions"]))
+        first_version = next(iter(fallback_config["versions"]))
         context = build_classifier_page_context(
-            classifier_type=self.classifier_type,
-            config=tricky_config,
+            classifier_type=fallback_classifier,
+            config=fallback_config,
             display_example="pump",
             decoded_query=tricky_query,
             validated_version=first_version,
             first_version=first_version,
             top_k=10,
             default_top_k=10,
-            canonical_url=f"https://classifast.com/{self.classifier_type}/pump/?a=1&b=2",
+            canonical_url=tricky_canonical,
             results_data={},
             default_example_prefill=False,
             trigger_search_on_load=False,
@@ -380,23 +400,23 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertGreaterEqual(len(rendered_blocks), 4)
         rendered_parsed = [json.loads(block) for block in rendered_blocks]
-        rendered_web_app = next(
-            item for item in rendered_parsed if item.get("@type") == "WebApplication"
+        rendered_faq = next(
+            item for item in rendered_parsed if item.get("@type") == "FAQPage"
         )
         rendered_breadcrumb = next(
             item for item in rendered_parsed if item.get("@type") == "BreadcrumbList"
         )
         self.assertEqual(
-            rendered_web_app["name"],
-            f"{self.classifier_type} Code for {tricky_query} | Classifast",
-        )
-        self.assertEqual(
-            rendered_web_app["mainEntity"]["description"],
+            rendered_faq["mainEntity"][0]["acceptedAnswer"]["text"],
             tricky_description,
         )
         self.assertEqual(
             rendered_breadcrumb["itemListElement"][1]["name"],
             tricky_title,
+        )
+        self.assertEqual(
+            rendered_breadcrumb["itemListElement"][1]["item"],
+            tricky_canonical,
         )
         for block in rendered_blocks:
             self.assertNotIn("<script>", block)
@@ -406,7 +426,8 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         fallback_classifier = next(
             name
             for name in CLASSIFIER_CONFIG
-            if name not in {"UNSPSC", "ETIM", "NAICS", "ISIC", "HS", "NIC", "UK-SIC"}
+            if name
+            not in {"UNSPSC", "ETIM", "NAICS", "ISIC", "HS", "NIC", "UK-SIC", "HTS"}
         )
         transport = httpx.ASGITransport(app=self.app)
 
@@ -426,7 +447,7 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
         for block in blocks:
             json.loads(block)
 
-    async def test_base_page_keeps_generic_json_ld(self):
+    async def test_base_page_keeps_generic_metadata(self):
         transport = httpx.ASGITransport(app=self.app)
 
         async with httpx.AsyncClient(
@@ -437,12 +458,23 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(
-            f'"name": "{self._expected_generic_name()}"',
+            f'<title id="page-title">{self._expected_generic_title()}</title>',
             response.text,
         )
-        self.assertNotIn(
-            f'"name": "{self.classifier_type} Code for industrial pump | Classifast"',
+        self.assertNotIn("industrial pump", response.text)
+        blocks = re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>',
             response.text,
+            re.DOTALL,
+        )
+        self.assertGreaterEqual(len(blocks), 4)
+        parsed = [json.loads(block) for block in blocks]
+        breadcrumb = next(
+            item for item in parsed if item.get("@type") == "BreadcrumbList"
+        )
+        self.assertEqual(
+            breadcrumb["itemListElement"][1]["item"],
+            f"https://classifast.com/{self.classifier_type}/",
         )
 
     async def test_homepage_renders_stable_desktop_auth_slot(self):
@@ -583,14 +615,18 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
                     for block in blocks:
                         json.loads(block)
 
-    def _expected_generic_name(self) -> str:
+    def _expected_generic_title(self) -> str:
         if self.classifier_type == "UNSPSC":
-            return "UNSPSC Code Lookup & Classification | Classifast"
-        if self.classifier_type == "ETIM":
-            return "ETIM Product Classification & Lookup | Classifast"
+            return "UNSPSC Code Lookup, Search, Classify, Map | Classifast"
+        if self.classifier_type == "NIC":
+            return "NIC Code Finder (India): NIC 2008 and NIC 2025 Code Search | Classifast"
+        if self.classifier_type == "UK-SIC":
+            return "UK SIC Code Finder: UK SIC 2007 and UK SIC 2026 Code Search | Classifast"
+        if self.classifier_type == "HTS":
+            return "HTS Code Lookup, Search, Classify, Map | Classifast"
         return (
-            f"Fast {self.classifier_type} Classification, Code Lookup, Search | "
-            "Classifast"
+            f"{self.classifier_type.replace('-', ' ')} Code Lookup, Search, Classify, "
+            "Map | Classifast"
         )
 
 
