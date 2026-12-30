@@ -569,6 +569,7 @@
                 data-autoload-enabled="{% if trigger_search_on_load and versions %}true{% else %}false{% endif %}"
                 data-auth-gated="{% if auth_gated %}true{% else %}false{% endif %}"
                 data-default-top-k="{{ default_top_k }}" data-default-version="{{ first_version }}">
+                <input type="hidden" name="push_url" value="false">
 
                 {% if versions %}
                 <div class="flex items-center justify-start mb-1 mt-5">

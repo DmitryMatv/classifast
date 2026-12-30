@@ -331,7 +331,9 @@ def _build_chapter_entry(chapter_code: str) -> dict[str, Any]:
         "title": official_title,
         "sectionRoman": section_roman,
         "sectionRange": section["range"] if section else "98-99",
-        "sectionTitle": section["title"] if section else "EU CN / national special coding system",
+        "sectionTitle": section["title"]
+        if section
+        else "EU CN / national special coding system",
         "docRef": doc_ref,
         "sectionNoteRef": section_note_ref,
         "isReserved": is_reserved,
@@ -391,7 +393,9 @@ def get_hs_chapter_detail(chapter_code: str) -> dict[str, Any] | None:
     chapter = _build_chapter_entry(chapter_code)
     idx = _ALL_CHAPTER_CODES.index(chapter_code)
     prev_code = _ALL_CHAPTER_CODES[idx - 1] if idx > 0 else None
-    next_code = _ALL_CHAPTER_CODES[idx + 1] if idx < len(_ALL_CHAPTER_CODES) - 1 else None
+    next_code = (
+        _ALL_CHAPTER_CODES[idx + 1] if idx < len(_ALL_CHAPTER_CODES) - 1 else None
+    )
 
     prev_chapter = _build_chapter_entry(prev_code) if prev_code else None
     next_chapter = _build_chapter_entry(next_code) if next_code else None

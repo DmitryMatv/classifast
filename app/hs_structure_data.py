@@ -374,7 +374,10 @@ WCO_HS_2022_CHAPTERS: dict[str, dict[str, Any]] = {
         "section": "XVIII",
         "title": "Musical instruments; parts and accessories of such articles",
     },
-    "93": {"section": "XIX", "title": "Arms and ammunition; parts and accessories thereof"},
+    "93": {
+        "section": "XIX",
+        "title": "Arms and ammunition; parts and accessories thereof",
+    },
     "94": {
         "section": "XX",
         "title": "Furniture; bedding, mattresses, mattress supports, cushions and similar stuffed furnishings; luminaires and lighting fittings, not elsewhere specified or included; illuminated signs, illuminated name-plates and the like; prefabricated buildings",
@@ -474,9 +477,7 @@ TARGET_SCHEDULES: tuple[dict[str, Any], ...] = (
     },
 )
 
-EUDR_OVERVIEW_URL = (
-    "https://environment.ec.europa.eu/topics/forests/eu-deforestation-regulation-eudr_en"
-)
+EUDR_OVERVIEW_URL = "https://environment.ec.europa.eu/topics/forests/eu-deforestation-regulation-eudr_en"
 
 EUDR_COMMODITIES: tuple[dict[str, Any], ...] = (
     {

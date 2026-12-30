@@ -413,6 +413,14 @@ async def show_blog_post_page(request: Request, slug: str):
     return response
 
 
+HS_EBAY_DEFAULT_EXAMPLE = "Men's 100% Cotton Crewneck T-Shirt Size L Navy Blue"
+ETIM_WHOLESALE_DEFAULT_EXAMPLE = "SH203-C20 Miniature Circuit Breaker 6kA 20A 3P"
+LANDING_PAGE_EXAMPLES: dict[str, tuple[str, ...]] = {
+    "HS": (HS_EBAY_DEFAULT_EXAMPLE,),
+    "ETIM": (ETIM_WHOLESALE_DEFAULT_EXAMPLE,),
+}
+
+
 @router.get("/hs-tariff-code-ebay", include_in_schema=False)
 @router.head("/hs-tariff-code-ebay", include_in_schema=False)
 async def redirect_hs_ebay_page(request: Request):
@@ -432,7 +440,7 @@ async def show_hs_ebay_page(request: Request):
     config = CLASSIFIER_CONFIG["HS"]
     first_version = next(iter(config["versions"]))
     default_top_k = get_default_top_k("HS")
-    default_ebay_example = "Men's 100% Cotton Crewneck T-Shirt Size L Navy Blue"
+    default_ebay_example = HS_EBAY_DEFAULT_EXAMPLE
     is_verified_crawler = await is_verified_google_search_crawler_request(request)
     (
         results_data,
@@ -501,7 +509,7 @@ async def show_etim_wholesale_page(request: Request):
     config = CLASSIFIER_CONFIG["ETIM"]
     first_version = next(iter(config["versions"]))
     default_top_k = get_default_top_k("ETIM")
-    default_etim_example = "SH203-C20 Miniature Circuit Breaker 6kA 20A 3P"
+    default_etim_example = ETIM_WHOLESALE_DEFAULT_EXAMPLE
     is_verified_crawler = await is_verified_google_search_crawler_request(request)
     (
         results_data,
@@ -891,7 +899,9 @@ async def get_classification_fragment(
                     status_code=429,
                 )
             unlocked = (unlock_requested and is_pro) or is_example_query(
-                normalized_description, config["example"]
+                normalized_description,
+                config["example"],
+                *LANDING_PAGE_EXAMPLES.get(upper_type, ()),
             )
         else:
             authorize = await _prepare_quota_reservation(request)

@@ -363,7 +363,17 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
             name
             for name in CLASSIFIER_CONFIG
             if name
-            not in {"UNSPSC", "ETIM", "NAICS", "ISIC", "HS", "NIC", "UK-SIC", "HTS"}
+            not in {
+                "UNSPSC",
+                "ETIM",
+                "NAICS",
+                "ISIC",
+                "HS",
+                "NIC",
+                "UK-SIC",
+                "HTS",
+                "NSN",
+            }
         )
         fallback_config = {
             **CLASSIFIER_CONFIG[fallback_classifier],
@@ -427,7 +437,17 @@ class ClassifierPageMetadataTests(unittest.IsolatedAsyncioTestCase):
             name
             for name in CLASSIFIER_CONFIG
             if name
-            not in {"UNSPSC", "ETIM", "NAICS", "ISIC", "HS", "NIC", "UK-SIC", "HTS"}
+            not in {
+                "UNSPSC",
+                "ETIM",
+                "NAICS",
+                "ISIC",
+                "HS",
+                "NIC",
+                "UK-SIC",
+                "HTS",
+                "NSN",
+            }
         )
         transport = httpx.ASGITransport(app=self.app)
 
