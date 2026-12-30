@@ -27,6 +27,9 @@ from .cache_profiles import (
 from .classification_executor import ClassificationQueueFull
 from .classifier_config import CLASSIFIER_CONFIG
 from .classifier_page_delivery import (
+    ETIM_WHOLESALE_DEFAULT_EXAMPLE,
+    HS_EBAY_DEFAULT_EXAMPLE,
+    LANDING_PAGE_EXAMPLES,
     REMOVED_CLASSIFIER_TYPES,
     RESULT_LOCK_ENABLED,
     build_classification_results_context,
@@ -411,14 +414,6 @@ async def show_blog_post_page(request: Request, slug: str):
     )
     response.headers.update(build_page_headers(canonical_url))
     return response
-
-
-HS_EBAY_DEFAULT_EXAMPLE = "Men's 100% Cotton Crewneck T-Shirt Size L Navy Blue"
-ETIM_WHOLESALE_DEFAULT_EXAMPLE = "SH203-C20 Miniature Circuit Breaker 6kA 20A 3P"
-LANDING_PAGE_EXAMPLES: dict[str, tuple[str, ...]] = {
-    "HS": (HS_EBAY_DEFAULT_EXAMPLE,),
-    "ETIM": (ETIM_WHOLESALE_DEFAULT_EXAMPLE,),
-}
 
 
 @router.get("/hs-tariff-code-ebay", include_in_schema=False)
@@ -940,6 +935,7 @@ async def get_classification_fragment(
         classifier_type=upper_type,
         query=normalized_description,
         unlocked=unlocked,
+        share_url=new_url,
     )
     page_title = (
         build_fragment_page_title(upper_type, normalized_description)

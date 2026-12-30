@@ -791,15 +791,8 @@
             });
 
             var tabs = document.querySelectorAll("[data-standard-tab]");
-            var topKSelector = document.getElementById("show_top_k_categories");
-            var enhanceSwitch = document.getElementById("enhance-query-switch");
-            var copyFeedbackState = new WeakMap();
-            var isShowingInitialExample = true;
 
             function submitForm() {
-                if (textarea.value.trim().length > 0) {
-                    isShowingInitialExample = false;
-                }
                 if (window.htmx && typeof window.htmx.trigger === "function") {
                     window.htmx.trigger(form, "submit");
                 } else if (typeof form.requestSubmit === "function") {
@@ -807,119 +800,9 @@
                 }
             }
 
-            function slugifyQuery(text) {
-                if (!text) return "";
-                var normalized = text.replace(/\//g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
-                try {
-                    normalized = normalized.replace(/[^\p{L}\p{N}_.,:;'()\s-]/gu, "");
-                } catch (e) {
-                    normalized = normalized.replace(/[^\w.,:;'()\s-]/g, "");
-                }
-                return normalized.replace(/\s+/g, "_").replace(/^_+|_+$/g, "");
-            }
-
-            function buildShareableLookupUrl() {
-                var code = form.dataset.classifierType || "HS";
-                var std = standardsByCode[code] || standardsList[0];
-                if (!std) return window.location.href;
-
-                var rawQuery = textarea.value.trim();
-                if (!rawQuery && isShowingInitialExample && std.code === "HS") {
-                    rawQuery = std.example || "";
-                }
-
-                var slug = slugifyQuery(rawQuery);
-                var path = "/" + encodeURIComponent(std.code) + "/";
-                if (slug) {
-                    path += encodeURIComponent(slug) + "/";
-                }
-
-                var params = new URLSearchParams();
-                if (versionSelector.value && versionSelector.value !== std.first_version) {
-                    params.set("version", versionSelector.value);
-                }
-                if (topKSelector && topKSelector.value && Number(topKSelector.value) !== Number(std.default_top_k)) {
-                    params.set("top_k", topKSelector.value);
-                }
-                if (enhanceSwitch && enhanceSwitch.checked) {
-                    params.set("enhance_query", "1");
-                }
-
-                var qs = params.toString();
-                return window.location.origin + path + (qs ? "?" + qs : "");
-            }
-
-            function showCopyFeedback(button) {
-                if (!button) return;
-                var existing = copyFeedbackState.get(button);
-                if (existing) {
-                    window.clearTimeout(existing.timerId);
-                }
-                var originalHtml = existing ? existing.originalHtml : button.innerHTML;
-                button.innerHTML = "Copied!";
-                button.classList.add("bg-green-600", "hover:bg-green-700");
-                var timerId = window.setTimeout(function () {
-                    button.innerHTML = originalHtml;
-                    button.classList.remove("bg-green-600", "hover:bg-green-700");
-                    copyFeedbackState.delete(button);
-                }, 2000);
-                copyFeedbackState.set(button, { originalHtml: originalHtml, timerId: timerId });
-            }
-
-            function fallbackCopyText(url, button) {
-                var helper = document.createElement("textarea");
-                helper.value = url;
-                helper.style.position = "fixed";
-                helper.style.opacity = "0";
-                document.body.appendChild(helper);
-                helper.focus();
-                helper.select();
-                var ok = false;
-                try {
-                    ok = document.execCommand("copy");
-                } catch (err) {
-                    ok = false;
-                }
-                document.body.removeChild(helper);
-                if (ok) {
-                    showCopyFeedback(button);
-                }
-            }
-
-            function copyShareUrl(url, button) {
-                if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-                    navigator.clipboard.writeText(url).then(function () {
-                        showCopyFeedback(button);
-                    }).catch(function () {
-                        fallbackCopyText(url, button);
-                    });
-                } else {
-                    fallbackCopyText(url, button);
-                }
-            }
-
-            document.addEventListener("click", function (event) {
-                var target = event.target;
-                if (!(target instanceof Element)) return;
-                var button = target.closest("#share-button");
-                if (!button) return;
-                event.preventDefault();
-                event.stopPropagation();
-                copyShareUrl(buildShareableLookupUrl(), button);
-            }, true);
-
-            form.addEventListener("submit", function () {
-                if (textarea.value.trim().length > 0) {
-                    isShowingInitialExample = false;
-                }
-            });
-
             function selectStandard(code, shouldResubmit) {
                 var std = standardsByCode[code];
                 if (!std) return;
-                if (code !== "HS" || textarea.value.trim().length > 0) {
-                    isShowingInitialExample = false;
-                }
 
                 tabs.forEach(function (tab) {
                     var isActive = tab.getAttribute("data-standard-tab") === code;

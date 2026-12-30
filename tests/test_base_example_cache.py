@@ -101,6 +101,27 @@ class BaseExampleCacheTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("data-result-lock", res.text)
         self.assertNotIn("Finished in", res.text)
 
+    async def test_hs_ebay_landing_page_example_caches_past_rate_limit(self) -> None:
+        first = await _get(self.app, "/hs-tariff-code-ebay/")
+        self.assertEqual(first.status_code, 200)
+        self.assertIn("Finished in", first.text)
+        self.assertIn('data-share-url="/HS/', first.text)
+        self.assertEqual(self.classify.call_count, 1)
+
+        patch("app.classifier_page_delivery.RESULT_LOCK_ENABLED", True).start()
+        patch("app.web.RESULT_LOCK_ENABLED", True).start()
+        self.rate_limited.return_value = True
+        self.rate_limited.reset_mock()
+
+        res = await _get(self.app, "/hs-tariff-code-ebay/?utm_source=google")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.classify.call_count, 1)
+        self.rate_limited.assert_not_awaited()
+        self.assertIn("Desktop computers", res.text)
+        self.assertIn('data-share-url="/HS/', res.text)
+        self.assertNotIn("data-result-lock", res.text)
+        self.assertNotIn("Finished in", res.text)
+
     async def test_non_canonical_and_matching_query_ssr_bypass_cache(self) -> None:
         config = CLASSIFIER_CONFIG["UNSPSC"]
         ver = next(iter(config["versions"]))

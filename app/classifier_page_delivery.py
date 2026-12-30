@@ -30,6 +30,12 @@ SSRState = Literal["not_attempted", "success", "failure", "overloaded", "rate_li
 RESULT_LOCK_ENABLED = os.getenv("RESULT_LOCK_ENABLED", "").strip() == "1"
 LOCKED_RESULT_RANKS = frozenset({2, 3})
 BASE_EXAMPLE_CACHE_TTL_SECONDS = 86400.0
+HS_EBAY_DEFAULT_EXAMPLE = "Men's 100% Cotton Crewneck T-Shirt Size L Navy Blue"
+ETIM_WHOLESALE_DEFAULT_EXAMPLE = "SH203-C20 Miniature Circuit Breaker 6kA 20A 3P"
+LANDING_PAGE_EXAMPLES: dict[str, tuple[str, ...]] = {
+    "HS": (HS_EBAY_DEFAULT_EXAMPLE,),
+    "ETIM": (ETIM_WHOLESALE_DEFAULT_EXAMPLE,),
+}
 
 
 @dataclass(frozen=True)
@@ -91,15 +97,17 @@ def canonical_base_example_key(
     if not config:
         return None
     first_version = next(iter(config["versions"]), "")
-    example = normalize_product_description(config["example"])
     default_top_k = get_default_top_k(upper_type)
-    if (
-        not first_version
-        or not example
-        or (version, top_k, query) != (first_version, default_top_k, example)
-    ):
+    if not first_version or (version, top_k) != (first_version, default_top_k):
         return None
-    return upper_type
+    example = normalize_product_description(config["example"])
+    if example and query == example:
+        return upper_type
+    for landing_example in LANDING_PAGE_EXAMPLES.get(upper_type, ()):
+        normalized_landing = normalize_product_description(landing_example)
+        if normalized_landing and query == normalized_landing:
+            return f"{upper_type}:{normalized_landing}"
+    return None
 
 
 def _load_sitemap_query_paths() -> frozenset[str]:
@@ -521,6 +529,7 @@ def build_classification_results_context(
     query: str,
     unlocked: bool = False,
     include_elapsed_time: bool = True,
+    share_url: str | None = None,
 ) -> dict[str, object]:
     """Build the template context used to render classification results."""
     results = outcome.results if unlocked else lock_results(outcome.results)
@@ -539,6 +548,7 @@ def build_classification_results_context(
         ),
         "enhancement_status": outcome.enhancement_status,
         "classifier_type": classifier_type,
+        "share_url": share_url,
     }
 
 
@@ -588,6 +598,17 @@ async def maybe_seed_classifier_page_results(
         return results_data, False, False, "not_attempted"
 
     results_data["query"] = query
+    upper_type = classifier_type.strip().upper()
+    config = CLASSIFIER_CONFIG.get(upper_type)
+    first_version = next(iter(config["versions"]), "") if config else ""
+    share_url = build_fragment_push_url(
+        upper_type,
+        query,
+        version,
+        first_version,
+        top_k,
+        get_default_top_k(upper_type),
+    )
     base_cache: BaseExampleCache | None = (
         getattr(request.app.state, "base_example_cache", None)
         if not decoded_query
@@ -607,6 +628,7 @@ async def maybe_seed_classifier_page_results(
                 query=query,
                 unlocked=True,
                 include_elapsed_time=False,
+                share_url=share_url,
             )
             return seeded_results, True, False, "success"
 
@@ -645,6 +667,7 @@ async def maybe_seed_classifier_page_results(
             query=query,
             unlocked=is_example_query(query, example_query),
             include_elapsed_time=not from_cache,
+            share_url=share_url,
         )
         return seeded_results, not decoded_query, False, "success"
     except ClassificationQueueFull:

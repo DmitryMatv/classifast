@@ -127,6 +127,22 @@ class ClassifierPage {
     return this.form.isConnected ? this.form : null;
   }
 
+  private isPushUrlDisabled(): boolean {
+    const form = this.getClassifierForm();
+    if (!form) {
+      return false;
+    }
+    const pushUrlField = form.elements.namedItem("push_url");
+    if (
+      pushUrlField instanceof HTMLInputElement ||
+      pushUrlField instanceof HTMLSelectElement ||
+      pushUrlField instanceof HTMLTextAreaElement
+    ) {
+      return pushUrlField.value.trim().toLowerCase() === "false";
+    }
+    return false;
+  }
+
   private isRequestAuthGated(): boolean {
     return (
       this.getClassifierForm()?.dataset["authGated"] !== "false" ||
@@ -762,7 +778,7 @@ class ClassifierPage {
         }
 
         htmxEvent.detail.ctx.request.body.delete("track_usage");
-        if (this.historyRestored) {
+        if (this.historyRestored || this.isPushUrlDisabled()) {
           htmxEvent.detail.ctx.request.body.set("push_url", "false");
         } else {
           htmxEvent.detail.ctx.request.body.delete("push_url");
@@ -1084,12 +1100,35 @@ class ClassifierPage {
     });
   }
 
+  private getShareableLookupUrl(): string | null {
+    if (!this.isPushUrlDisabled()) {
+      return null;
+    }
+    const section = document
+      .getElementById("results-container")
+      ?.querySelector<HTMLElement>("[data-results-section]");
+    const rawShareUrl = section?.dataset["shareUrl"]?.trim();
+    if (!rawShareUrl) {
+      return null;
+    }
+    try {
+      return new URL(rawShareUrl, window.location.origin).href;
+    } catch {
+      return null;
+    }
+  }
+
   /**
-   * Copy the current page URL to clipboard
+   * Copy the current page URL (or canonical lookup URL on push_url=false landing pages) to clipboard
    * Exposed globally for inline onclick handlers
    */
   public copyShareableLink(): void {
-    ShareLink.copyShareableLink();
+    const shareUrl = this.getShareableLookupUrl();
+    if (shareUrl) {
+      ShareLink.copyShareableLink(shareUrl);
+    } else {
+      ShareLink.copyShareableLink();
+    }
   }
 }
 

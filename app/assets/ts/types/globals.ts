@@ -32,7 +32,7 @@ declare global {
     __storefrontNavigate?: (url: string) => void;
     htmx?: HtmxInstance;
     ShareLink?: {
-      copyShareableLink: () => Promise<void>;
+      copyShareableLink: (url?: string) => Promise<void>;
     };
   }
 

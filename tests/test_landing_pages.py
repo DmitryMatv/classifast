@@ -254,6 +254,8 @@ class LandingPagesRegressionTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(response.status_code, 200)
                         self.assertNotIn("data-sealed=", response.text)
                         self.assertNotIn("HX-Push-Url", response.headers)
+                        self.assertNotIn("hx-swap-oob", response.text)
+                        self.assertIn(f'data-share-url="/{classifier}/', response.text)
 
     async def test_classifier_base_pages_do_not_dump_all_sitemap_lookups(self) -> None:
         transport = httpx.ASGITransport(app=self.app)
