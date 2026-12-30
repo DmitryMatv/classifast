@@ -157,7 +157,8 @@ code_url_suffix=code_url_suffix | default(''),
 {%- endmacro %}
 {% if query %}
 <section aria-labelledby="results-heading" data-results-section data-query="{{ query | e }}"
-    data-classifier="{{ classifier_type | default('') | e }}">
+    data-classifier="{{ classifier_type | default('') | e }}"{% if share_url %}
+    data-share-url="{{ share_url | e }}"{% endif %}>
     <figure class="mb-2" hidden> <!-- Unhide for debug -->
         <figcaption id="results-heading" class="font-semibold">Results for:</figcaption>
         <pre

@@ -103,6 +103,19 @@ describe("common.ts", () => {
     expect(document.getElementById("share-button")?.innerHTML).toBe("Share");
   });
 
+  it("copies an explicit share URL when provided", async () => {
+    document.body.innerHTML = '<button id="share-button">Copy link</button>';
+    const writeText = vi.mocked(navigator.clipboard.writeText);
+    const { ShareLink } = await import("./common");
+
+    await ShareLink.copyShareableLink("https://classifast.com/HS/cotton_shirt/");
+
+    expect(writeText).toHaveBeenCalledWith(
+      "https://classifast.com/HS/cotton_shirt/",
+    );
+    expect(document.getElementById("share-button")?.innerHTML).toBe("Copied!");
+  });
+
   it("restores original share button label after repeated clicks within 2 seconds", async () => {
     document.body.innerHTML = '<button id="share-button">Copy link</button>';
     const { ShareLink } = await import("./common");

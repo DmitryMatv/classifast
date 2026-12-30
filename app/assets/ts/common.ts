@@ -137,16 +137,16 @@ export class ShareLink {
     { originalText: string; timerId: number }
   >();
 
-  static async copyShareableLink() {
-    const url = window.location.href;
+  static async copyShareableLink(url?: string) {
+    const targetUrl = url || window.location.href;
     const button = document.getElementById("share-button");
 
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(targetUrl);
       this.showFeedback(button);
     } catch (err: unknown) {
       console.error("Could not copy URL: ", err);
-      this.fallbackCopy(url, button);
+      this.fallbackCopy(targetUrl, button);
     }
   }
 

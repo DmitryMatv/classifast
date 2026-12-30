@@ -2442,4 +2442,87 @@ describe("classifier.ts", () => {
       }
     });
   });
+
+  describe("landing pages with push_url=false", () => {
+    it("preserves push_url=false during initial autoload fallback", async () => {
+      window.__authReady = true;
+      vi.doMock("./common", () => ({
+        ShareLink: { copyShareableLink: vi.fn() },
+      }));
+
+      document.body.innerHTML = `
+        <form
+          id="classifier-form"
+          hx-get="/HS/fragment"
+          data-classifier-type="HS"
+          data-initial-query-present="false"
+          data-default-example-prefill="true"
+          data-autoload-enabled="true"
+          data-default-top-k="10"
+          data-default-version="HS6 2022"
+        >
+          <input type="hidden" name="push_url" value="false" />
+          <textarea id="product_description_area" name="product_description">Men's 100% Cotton Crewneck T-Shirt</textarea>
+          <select id="show_top_k_categories" name="top_k">
+            <option value="10" selected>10</option>
+          </select>
+          <select id="version_selector" name="version">
+            <option value="HS6 2022" selected>HS6 2022</option>
+          </select>
+        </form>
+        <div id="loading-indicator"></div>
+        <section id="results-section"><div id="results-container"></div></section>
+      `;
+
+      await import("./classifier");
+      vi.runOnlyPendingTimers();
+
+      const form = getClassifierForm();
+      const detail = createConfigRequestDetail(form);
+      detail.ctx.request.body.set("push_url", "false");
+      document.body.dispatchEvent(
+        new CustomEvent("htmx:config:request", { detail } as CustomEventInit),
+      );
+
+      expect(detail.ctx.request.body.get("push_url")).toBe("false");
+    });
+
+    it("copies the canonical data-share-url instead of the landing page URL", async () => {
+      window.__authReady = true;
+      const copyShareableLink = vi.fn();
+      vi.doMock("./common", () => ({
+        ShareLink: { copyShareableLink },
+      }));
+
+      document.body.innerHTML = `
+        <form
+          id="classifier-form"
+          hx-get="/ETIM/fragment"
+          data-classifier-type="ETIM"
+          data-initial-query-present="false"
+          data-autoload-enabled="false"
+          data-default-top-k="10"
+          data-default-version="ETIM version 10.1 (2025-12-03)"
+        >
+          <input type="hidden" name="push_url" value="false" />
+          <textarea id="product_description_area" name="product_description">Circuit breaker</textarea>
+        </form>
+        <div id="loading-indicator"></div>
+        <section id="results-section">
+          <div id="results-container">
+            <section data-results-section data-share-url="/ETIM/Circuit_breaker/?top_k=30">
+              <button type="button" id="share-button">Copy link</button>
+            </section>
+          </div>
+        </section>
+      `;
+
+      await import("./classifier");
+      document.getElementById("share-button")?.click();
+
+      expect(copyShareableLink).toHaveBeenCalledWith(
+        "http://localhost:3000/ETIM/Circuit_breaker/?top_k=30",
+      );
+    });
+  });
 });
