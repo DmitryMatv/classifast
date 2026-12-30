@@ -623,6 +623,7 @@ async def robots_txt():
 
 DYNAMIC_SITEMAP_URLS = (
     "https://classifast.com/hs-tariff-code-ebay/",
+    "https://classifast.com/etim-for-electrical-wholesale/",
     "https://classifast.com/commodity-codes/",
     "https://classifast.com/hs-code-checker/",
     "https://classifast.com/hs-chapters/",

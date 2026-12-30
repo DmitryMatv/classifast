@@ -482,6 +482,75 @@ async def show_hs_ebay_page(request: Request):
     return response
 
 
+@router.get("/etim-for-electrical-wholesale", include_in_schema=False)
+@router.head("/etim-for-electrical-wholesale", include_in_schema=False)
+async def redirect_etim_wholesale_page(request: Request):
+    return RedirectResponse(
+        url=f"/etim-for-electrical-wholesale/{_query_suffix(request)}", status_code=301
+    )
+
+
+@router.get("/etim-for-electrical-wholesale/", response_class=HTMLResponse)
+@router.head("/etim-for-electrical-wholesale/")
+async def show_etim_wholesale_page(request: Request):
+    """Serves the dedicated ETIM 10.1 landing page for electrical wholesalers."""
+    canonical_url = "https://classifast.com/etim-for-electrical-wholesale/"
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    config = CLASSIFIER_CONFIG["ETIM"]
+    first_version = next(iter(config["versions"]))
+    default_top_k = get_default_top_k("ETIM")
+    default_etim_example = "SH203-C20 Miniature Circuit Breaker 6kA 20A 3P"
+    is_verified_crawler = await is_verified_google_search_crawler_request(request)
+    (
+        results_data,
+        default_example_prefill,
+        trigger_search_on_load,
+        ssr_state,
+    ) = await maybe_seed_classifier_page_results(
+        request,
+        "ETIM",
+        "",
+        default_etim_example,
+        first_version,
+        default_top_k,
+        allow_query_ssr=False,
+        is_verified_crawler=is_verified_crawler,
+    )
+
+    retry_crawler_later = ssr_state == "overloaded" and is_verified_crawler
+    response = templates.TemplateResponse(
+        request,
+        "etim_wholesale_page.html",
+        build_classifier_page_context(
+            "ETIM",
+            config,
+            default_etim_example,
+            "",
+            first_version,
+            first_version,
+            default_top_k,
+            default_top_k,
+            canonical_url,
+            results_data,
+            default_example_prefill,
+            trigger_search_on_load,
+            results_loaded=ssr_state == "success",
+            ssr_state=ssr_state,
+        ),
+        status_code=503 if retry_crawler_later else 200,
+    )
+    response.headers.update(build_page_headers(canonical_url))
+    if ssr_state in ("failure", "overloaded", "rate_limited"):
+        response.headers.update(build_cache_headers(NO_STORE))
+    if ssr_state == "failure":
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    if retry_crawler_later:
+        response.headers["Retry-After"] = str(QUEUE_FULL_RETRY_AFTER_SECONDS)
+    return response
+
+
 COMMODITY_CODE_STANDARDS = ("HS", "HTS", "CN", "UNSPSC")
 
 
