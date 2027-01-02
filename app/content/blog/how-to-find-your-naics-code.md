@@ -100,6 +100,8 @@ For small businesses competing for federal contracts, the choice of primary NAIC
 - **Size standards vary by NAICS code:** SBA assigns a size standard to each NAICS code based on either employee count or annual receipts (including affiliates) to define the maximum size a business can be to qualify as small for a contract. Use SBA's Size Standards Tool or table of small business size standards to check your industry's threshold.
 - **Multiple codes are allowed for contracting:** A business generally has one primary NAICS code, but it can also list multiple NAICS codes if it sells multiple products and services. Registering in the System for Award Management (SAM.gov) lets contracting officials find your business across the lines of work you offer.
 
+For a full revenue-split worksheet, worked multi-activity examples, and agency rules across Census, IRS, SBA, and SAM.gov, see our guide on choosing your [primary NAICS code](/blog/primary-naics-code/).
+
 ## Where to find your existing NAICS code
 
 If your business has already filed federal taxes or registered with a government agency, you can pull your existing 6-digit code instead of starting from scratch:
