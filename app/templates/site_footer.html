@@ -1,7 +1,7 @@
 <footer class="bg-gray-800 text-white" role="contentinfo" aria-label="Site footer">
         <div class="container mx-auto max-w-6xl px-4 py-12">
                 <div class="grid md:grid-cols-4 gap-8">
-                        <div class="md:col-span-2">
+                        <div>
                                 <p class="text-md font-semibold mb-4"><a href="{{ url_for('read_root') }}"
                                                 class="hover:text-sky-600 transition-colors">
                                                 Instant category code search
@@ -76,7 +76,7 @@
                         </div>
 
                         <div>
-                                <h2 class="text-lg font-semibold mb-4">Resources</h2>
+                                <h2 class="text-lg font-semibold mb-4">Tools &amp; API</h2>
                                 <ul class="space-y-2">
                                         <li><a href="/commodity-codes/"
                                                         class="text-gray-400 hover:text-white transition-colors">
@@ -87,14 +87,25 @@
                                         <li><a href="/hs-chapters/"
                                                         class="text-gray-400 hover:text-white transition-colors">
                                                         HS 2022 Chapters</a></li>
+                                        <li><a href="/product-classification-api/"
+                                                        class="text-gray-400 hover:text-white transition-colors">
+                                                        Product Classification API</a></li>
+                                        <li><a href="/naics-code-api/"
+                                                        class="text-gray-400 hover:text-white transition-colors">
+                                                        NAICS Code API</a></li>
+                                </ul>
+                        </div>
+
+                        <div>
+                                <h2 class="text-lg font-semibold mb-4">Resources</h2>
+                                <ul class="space-y-2">
                                         <li><a href="{{ url_for('show_mapping_index') }}"
                                                         class="text-gray-400 hover:text-white transition-colors">
                                                         Mapping CSVs</a></li>
-                                        <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
+                                        <li><a href="{% if has_blog_posts() %}{{ url_for('show_blog_index') }}{% else %}https://blog.classifast.com{% endif %}"
+                                                        {% if not has_blog_posts() %}target="_blank" rel="noopener"{% endif %}
                                                         class="text-gray-400 hover:text-white transition-colors">
-                                                        Classifast Blog</a>{% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener"
-                                                        class="text-gray-400 hover:text-white transition-colors">
-                                                        Classifast Blog</a>{% endif %}</li>
+                                                        Classifast Blog</a></li>
                                         <li><a href="https://github.com/DmitryMatv/classifast" target="_blank"
                                                         rel="noopener"
                                                         class="text-gray-400 hover:text-white transition-colors">
@@ -103,9 +114,6 @@
                                                         rel="noopener"
                                                         class="text-gray-400 hover:text-white transition-colors">
                                                         API on RapidAPI Hub</a></li>
-                                        <li><a href="/naics-code-api/"
-                                                        class="text-gray-400 hover:text-white transition-colors">
-                                                        NAICS Code API</a></li>
                                         <li><a href="https://converter.classifast.com" target="_blank" rel="noopener"
                                                         class="text-gray-400 hover:text-white transition-colors">
                                                         BMEcat to ETIM xChange</a></li>

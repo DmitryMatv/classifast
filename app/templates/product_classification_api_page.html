@@ -1,0 +1,711 @@
+{%- set page_title_text = 'Product Classification API (14 Standards) | Classifast' -%}
+{%- set page_description_text = 'Classify product, service, and industry descriptions via one RapidAPI JSON API across 14 standards (UNSPSC, HS, ETIM, NAICS). Copy cURL, Python, or OpenAPI.' -%}
+{%- set og_image = og_image_url(page_title_text, 'RapidAPI JSON') -%}
+{%- set endpoints_heading = 'Endpoints & Read-Only Scope' -%}
+{%- set auth_heading = 'Authentication, Connection Test & Revocation' -%}
+{%- set show_openapi_actions = true -%}
+{%- set standards_count = standards_catalog | length -%}
+{%- set default_standard_example = 'UNSPSC' -%}
+{%- set builder_mode = 'multi' -%}
+{%- set builder_default_standard = 'UNSPSC' -%}
+{%- set builder_default_query = default_unspsc_example -%}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title id="page-title">{{ page_title_text }}</title>
+    <meta name="description" content="{{ page_description_text }}">
+    <meta name="keywords"
+        content="product classification api, product categorization api, industry classification api, classification code api rapidapi, unspsc api, hs code api, etim api, naics api">
+    <meta name="author" content="Dmitry Matv">
+    <meta name="creator" content="Dmitry Matv">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="home" href="{{ url_for('read_root') }}">
+    <link rel="icon" href="/static/images/favicon-32x32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/static/images/favicon-16x16.png" type="image/png" sizes="16x16">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/images/apple-touch-icon.png">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ page_title_text }}">
+    <meta property="og:description" content="{{ page_description_text }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:site_name" content="classifast.com">
+    <meta property="og:image" content="{{ og_image }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Classifast Product Classification API (14 Standards, RapidAPI JSON)">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ page_title_text }}">
+    <meta name="twitter:description" content="{{ page_description_text }}">
+    <meta name="twitter:image" content="{{ og_image }}">
+    <meta name="twitter:site" content="@DimonBitcoin">
+    <meta name="twitter:creator" content="@DimonBitcoin">
+
+    <link href="{{ asset_url('/css/styles.css') }}" rel="stylesheet">
+    <link rel="preload" as="style"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap"
+        rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+    <noscript>
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap"
+            rel="stylesheet">
+    </noscript>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-JK3ESE6CJR"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-JK3ESE6CJR');
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://classifast.com/"
+            },
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Product Classification API",
+                "item": {{ canonical_url | tojson }}
+            }
+        ]
+    }
+    </script>
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": "How does a product classification API differ from a store product catalog API?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "A store product catalog API creates, reads, or updates pre-existing SKUs and internal categories inside one storefront. Classifast's product classification API accepts arbitrary plain-text product, service, or business descriptions from any channel and maps them via semantic search and reranking into ranked official taxonomy codes across 14 standards (UNSPSC, GS1 GPC, ETIM, EMDN, CPV, NSN, HS, HTS, CN, NAICS, ISIC, NACE, NIC, and UK SIC)."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Is authentication required to call the RapidAPI endpoints?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Yes for GET /api/v1/rapid/classify and GET /api/v1/rapid/standards, which require your X-RapidAPI-Key and X-RapidAPI-Host headers through RapidAPI Hub. GET /api/v1/rapid/ping is public and requires no API key so you can verify service health before integrating."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "How do I classify a large product catalog without timing out?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Each server process runs a classification queue of 5 slots (1 active classification plus 4 waiting) and returns HTTP 503 with Cache-Control: no-store when full. Cap client concurrency to 1 or 2 in-flight requests, deduplicate normalized descriptions before sending, and retry HTTP 503 responses with exponential backoff."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Can I send multilingual descriptions or combine data from multiple sales channels?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Yes. Because matching uses semantic search and reranking powered by vector embeddings rather than English-only keyword rules, you can send descriptions in any language along with specs, part details, or marketplace text from multiple channels directly in the query parameter."
+                }
+            }
+        ]
+    }
+    </script>
+
+    {% include 'partials/api_page_styles.html' %}
+</head>
+
+<body class="api-surface text-gray-800 flex flex-col min-h-screen"
+    style="font-family: 'Inter', sans-serif; font-feature-settings: 'liga' 1, 'calt' 1;">
+    <header class="bg-white border-b border-slate-200 relative z-10">
+        <div class="container mx-auto flex min-h-14 justify-between items-center max-w-6xl px-4">
+            <a href="{{ url_for('read_root') }}" class="flex items-center">
+                <span class="text-xl font-bold text-gray-800 mr-6">Classi<span class="text-sky-600">fast</span></span>
+            </a>
+            <p class="text-sm md:text-xl font-medium text-slate-600 mobile-hidden">
+                Product Classification API
+            </p>
+
+            <nav class="desktop-nav ml-auto mr-6" role="navigation" aria-label="Main navigation">
+                <ul class="flex space-x-6 items-center">
+                    <li><a href="{{ url_for('read_root') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                    <li><a href="/UNSPSC/"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">UNSPSC</a></li>
+                    <li><a href="/naics-code-api/"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">NAICS API</a></li>
+                    <li><a href="{{ url_for('show_mapping_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Mapping</a></li>
+                    <li>{% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Blog</a>{% else %}<a href="https://blog.classifast.com"
+                            target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Blog</a>{% endif %}</li>
+                    <li><a href="{{ rapidapi_url }}" target="_blank" rel="noopener"
+                            class="text-gray-600 hover:text-sky-700 hover:underline underline-offset-2 transition-colors">RapidAPI</a></li>
+                </ul>
+            </nav>
+
+            <button class="hamburger" id="mobile-menu-button" type="button" aria-label="Toggle mobile menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+        <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
+            <div class="menu-panel">
+                <section>
+                    <p class="menu-section-title">Current page</p>
+                    <a href="/product-classification-api/" class="menu-feature-link">
+                        <strong>Product Classification API</strong>
+                        <span>RapidAPI JSON endpoints across {{ standards_count }} standards ({{ total_editions }} editions), OpenAPI 3.1 JSON, and Markdown docs.</span>
+                    </a>
+                    <div class="menu-link-list mt-3">
+                        <a href="{{ url_for('read_root') }}">Home</a>
+                        <a href="/naics-code-api/">NAICS Code API</a>
+                        <a href="/commodity-codes/">Commodity Code Finder</a>
+                        <a href="{{ url_for('show_mapping_index') }}">Mapping</a>
+                        {% if has_blog_posts() %}<a href="{{ url_for('show_blog_index') }}">Blog</a>
+                        {% else %}<a href="https://blog.classifast.com" target="_blank" rel="noopener">Blog</a>
+                        {% endif %}
+                    </div>
+                </section>
+                <section>
+                    <p class="menu-section-title">All classifiers</p>
+                    <div class="menu-chip-grid">
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UNSPSC') }}" class="menu-chip">UNSPSC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='GPC') }}" class="menu-chip">GS1 GPC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='EMDN') }}" class="menu-chip">EMDN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NAICS') }}" class="menu-chip">NAICS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CN') }}" class="menu-chip">CN</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ETIM') }}" class="menu-chip">ETIM</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='ISIC') }}" class="menu-chip">ISIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HS') }}" class="menu-chip">HS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='HTS') }}" class="menu-chip">HTS</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NACE') }}" class="menu-chip">NACE</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NIC') }}" class="menu-chip">NIC (India)</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='UK-SIC') }}" class="menu-chip">UK SIC</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='CPV') }}" class="menu-chip">CPV</a>
+                        <a href="{{ url_for('show_classifier_page', classifier_type='NSN') }}" class="menu-chip">NSN</a>
+                    </div>
+                </section>
+            </div>
+        </nav>
+    </header>
+
+    <main class="grow container mx-auto px-4 py-6 max-w-5xl mb-6">
+        <nav class="mb-4" aria-label="Breadcrumb">
+            <ol class="flex flex-wrap items-center text-gray-600 text-sm">
+                <li><a href="{{ url_for('read_root') }}"
+                        class="hover:text-sky-700 hover:underline underline-offset-2 transition-colors">Home</a></li>
+                <li class="flex items-center">
+                    <span class="mx-2 text-gray-400" aria-hidden="true">/</span>
+                    <span class="text-gray-800">Product Classification API</span>
+                </li>
+            </ol>
+        </nav>
+
+        <!-- Section 1: First-Screen Interactive Multi-Standard Request Builder -->
+        <section id="request-builder" class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs mb-6"
+            aria-labelledby="api-heading">
+            <div class="flex flex-col gap-4">
+                <div class="max-w-3xl">
+                    <h1 id="api-heading" class="text-2xl md:text-3xl font-bold text-gray-900">
+                        Product Classification API (RapidAPI JSON)
+                    </h1>
+                    <p class="mt-2 text-gray-600 leading-relaxed">
+                        Unlike a store catalog CRUD API that only lists internal storefront categories, <code class="mono text-sm bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">GET /api/v1/rapid/classify</code> maps any plain-text product, service, or business description into ranked official codes across {{ standards_count }} standards ({{ total_editions }} editions) including UNSPSC, GS1 GPC, ETIM, HS, HTS, CN, and NAICS.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ rapidapi_url }}" target="_blank" rel="noopener"
+                        class="inline-flex items-center justify-center rounded-md bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 transition-colors">
+                        Open on RapidAPI Hub
+                    </a>
+                    <a href="/product-classification-api/openapi.json" download="classifast-rapidapi-openapi.json"
+                        class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
+                        Download OpenAPI JSON
+                    </a>
+                    <button type="button" id="copy-markdown-top-btn" data-copy-markdown="true"
+                        class="copy-markdown-btn inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer">
+                        Copy as Markdown
+                    </button>
+                    <a href="/UNSPSC/" id="builder-sandbox-link"
+                        class="inline-flex items-center justify-center rounded-md border border-sky-300 bg-sky-50 px-3.5 py-2 text-sm font-semibold text-sky-900 hover:bg-sky-100 transition-colors">
+                        Try UNSPSC Live
+                    </a>
+                </div>
+            </div>
+
+            <!-- Quick-try presets -->
+            <div class="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Quick-try request presets">
+                <span class="text-xs font-semibold text-slate-600 mr-1">Presets:</span>
+                <button type="button" class="preset-chip" aria-pressed="true"
+                    data-preset-standard="UNSPSC"
+                    data-preset-query="{{ default_unspsc_example }}">
+                    <span class="mono font-bold">UNSPSC</span> MacBook Air
+                </button>
+                <button type="button" class="preset-chip" aria-pressed="false"
+                    data-preset-standard="HS"
+                    data-preset-query="Frozen mangoes">
+                    <span class="mono font-bold">HS</span> Frozen mangoes
+                </button>
+                <button type="button" class="preset-chip" aria-pressed="false"
+                    data-preset-standard="NAICS"
+                    data-preset-query="Dog grooming">
+                    <span class="mono font-bold">NAICS</span> Dog grooming
+                </button>
+                <button type="button" class="preset-chip" aria-pressed="false"
+                    data-preset-standard="ETIM"
+                    data-preset-query="Akku-Bohrschrauber 18V 2x5Ah">
+                    <span class="mono font-bold">ETIM</span> German cordless drill
+                </button>
+            </div>
+
+            <div class="mt-4 grid gap-4 md:grid-cols-12 md:items-end">
+                <div class="md:col-span-3">
+                    <label for="builder-standard" class="block text-sm font-medium text-gray-700 mb-1">
+                        Standard (<code class="mono text-xs">standard</code>)
+                    </label>
+                    <select id="builder-standard"
+                        class="w-full px-3 py-2 border border-gray-400 rounded text-sm bg-white text-gray-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                        {% for group in standard_groups %}
+                        <optgroup label="{{ group.label }} ({{ group.standard_count }})">
+                            {% for std in standards_catalog if std.group == group.key %}
+                            <option value="{{ std.key }}"{% if std.key == 'UNSPSC' %} selected{% endif %}>{{ std.key }} - {{ std.title }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-4">
+                    <label for="builder-query" class="block text-sm font-medium text-gray-700 mb-1">
+                        Description (<code class="mono text-xs">query</code>)
+                    </label>
+                    <input id="builder-query" type="text" value="{{ default_unspsc_example }}"
+                        placeholder="Describe the product, service, or business activity"
+                        class="w-full px-3 py-2 border border-gray-400 rounded text-sm text-gray-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                </div>
+                <div class="md:col-span-3">
+                    <label for="builder-version" class="block text-sm font-medium text-gray-700 mb-1">
+                        Edition (<code class="mono text-xs">version</code>, optional)
+                    </label>
+                    <select id="builder-version"
+                        class="w-full px-3 py-2 border border-gray-400 rounded text-sm bg-white text-gray-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                        <option value="">Default (omit parameter)</option>
+                        {% for ver in default_unspsc_versions %}
+                        <option value="{{ ver }}">{{ ver }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label for="builder-topk" class="block text-sm font-medium text-gray-700 mb-1">
+                        Results (<code class="mono text-xs">top_k</code>)
+                    </label>
+                    <input id="builder-topk" type="number" min="1" max="100" step="1" value="3"
+                        class="mono w-full px-3 py-2 border border-gray-400 rounded text-sm text-gray-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:border-sky-600">
+                </div>
+            </div>
+
+            <div id="builder-validation" role="alert" aria-live="polite"
+                class="hidden mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"></div>
+
+            <div class="mt-4 code-panel">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2 bg-slate-950/60">
+                    <div class="flex items-center gap-4" role="tablist" aria-label="Request snippet language">
+                        <button type="button" role="tab" id="tab-curl" data-lang="curl" aria-selected="true"
+                            aria-controls="snippet-display" class="tab-btn px-1 py-1 text-sm font-medium cursor-pointer">
+                            cURL
+                        </button>
+                        <button type="button" role="tab" id="tab-python" data-lang="python" aria-selected="false"
+                            aria-controls="snippet-display" class="tab-btn px-1 py-1 text-sm font-medium cursor-pointer">
+                            Python (requests)
+                        </button>
+                        <button type="button" role="tab" id="tab-node" data-lang="node" aria-selected="false"
+                            aria-controls="snippet-display" class="tab-btn px-1 py-1 text-sm font-medium cursor-pointer">
+                            Node.js (fetch)
+                        </button>
+                    </div>
+                    <button type="button" id="copy-request-btn"
+                        class="rounded border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-100 hover:bg-slate-700 transition-colors cursor-pointer">
+                        Copy
+                    </button>
+                </div>
+                <pre id="snippet-display" class="mono" tabindex="0"><code id="snippet-code">curl --request GET \
+  --url 'https://{{ rapidapi_host_placeholder }}/api/v1/rapid/classify?query={{ default_unspsc_example | urlencode }}&amp;standard=UNSPSC&amp;top_k=3' \
+  --header 'X-RapidAPI-Key: {{ rapidapi_key_placeholder }}' \
+  --header 'X-RapidAPI-Host: {{ rapidapi_host_placeholder }}'</code></pre>
+            </div>
+
+            <p class="mt-3 text-xs text-gray-600">
+                Placeholder credentials shown above: copy your real <code class="mono">X-RapidAPI-Host</code> and <code class="mono">X-RapidAPI-Key</code> from the <a href="{{ rapidapi_url }}" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">RapidAPI classifast-api listing</a>. Use <code class="mono">Copy as Markdown</code> or <a href="/product-classification-api/openapi.json" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">openapi.json</a> to feed this API directly to an AI coding agent.
+            </p>
+        </section>
+
+        <div class="space-y-6">
+            <!-- Section 2: Endpoints & Read-Only Scope -->
+            {% include 'partials/rapidapi_endpoints_table.html' %}
+
+            <!-- Section 3: Filterable 14-Standard Reference Table -->
+            <section id="supported-standards" class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="standards-heading">
+                <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+                    <div>
+                        <h2 id="standards-heading" class="text-xl font-bold text-gray-900">
+                            All {{ standards_count }} Standards &amp; Exact Version Keys ({{ total_editions }} Editions)
+                        </h2>
+                        <p class="mt-2 text-sm text-gray-600 max-w-3xl">
+                            Switch between product categorization, customs tariff codes, and business industry classifications on the same endpoint by changing the <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">standard</code> parameter.
+                        </p>
+                    </div>
+                    <p id="standards-visible-count" class="text-xs font-medium text-slate-600 shrink-0">
+                        Showing {{ standards_count }} of {{ standards_count }} standards
+                    </p>
+                </div>
+
+                <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter standards by category">
+                    <button type="button" class="filter-pill" data-std-filter="all" aria-pressed="true">
+                        All ({{ standards_count }})
+                    </button>
+                    {% for group in standard_groups %}
+                    <button type="button" class="filter-pill" data-std-filter="{{ group.key }}" aria-pressed="false">
+                        {{ group.label }} ({{ group.standard_count }})
+                    </button>
+                    {% endfor %}
+                </div>
+
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2.5 pr-4 font-semibold">Standard</th>
+                                <th class="py-2.5 pr-4 font-semibold">Category &amp; Title</th>
+                                <th class="py-2.5 pr-4 font-semibold">Exact <code class="mono text-xs">version</code> Key(s)</th>
+                                <th class="py-2.5 pr-4 font-semibold"><code class="mono text-xs">results[].url</code></th>
+                                <th class="py-2.5 font-semibold">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="standards-table-body" class="divide-y divide-slate-200 text-gray-700">
+                            {% for std in standards_catalog %}
+                            <tr data-std-group="{{ std.group }}" data-std-key="{{ std.key }}">
+                                <td class="py-3 pr-4 align-top whitespace-nowrap">
+                                    <code class="mono text-xs font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">{{ std.key }}</code>
+                                </td>
+                                <td class="py-3 pr-4 align-top">
+                                    <div class="font-medium text-gray-900">{{ std.title }}</div>
+                                    <div class="mt-0.5 text-xs text-slate-600">{{ std.group_label }}</div>
+                                    {% if std.api_guide_url %}
+                                    <div class="mt-1">
+                                        <a href="{{ std.api_guide_url }}" class="text-xs text-sky-700 underline underline-offset-2 hover:text-sky-900">
+                                            Dedicated NAICS API &amp; SBA/SAM guide
+                                        </a>
+                                    </div>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3 pr-4 align-top">
+                                    <ul class="space-y-1.5">
+                                        {% for ver in std.versions %}
+                                        <li class="flex flex-wrap items-center gap-1.5">
+                                            <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">{{ ver }}</code>
+                                            <button type="button" data-copy-value="{{ ver }}"
+                                                class="copy-value-btn rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                                aria-label="Copy version {{ ver }}">
+                                                Copy
+                                            </button>
+                                        </li>
+                                        {% endfor %}
+                                    </ul>
+                                </td>
+                                <td class="py-3 pr-4 align-top text-xs text-slate-600">
+                                    {{ std.url_behavior }}
+                                </td>
+                                <td class="py-3 align-top whitespace-nowrap">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" data-use-standard="{{ std.key }}"
+                                            class="rounded border border-sky-700 bg-white px-2.5 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-50 transition-colors cursor-pointer">
+                                            Use in builder
+                                        </button>
+                                        <a href="{{ std.sandbox_url }}"
+                                            class="text-xs font-medium text-sky-700 underline underline-offset-2 hover:text-sky-900">
+                                            Live sandbox
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Section 4: Request Parameters -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="params-heading">
+                <h2 id="params-heading" class="text-xl font-bold text-gray-900">
+                    Request Parameters (<code class="mono text-base font-semibold">/api/v1/rapid/classify</code>)
+                </h2>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2.5 pr-4 font-semibold">Parameter</th>
+                                <th class="py-2.5 pr-4 font-semibold">Type</th>
+                                <th class="py-2.5 pr-4 font-semibold">Required</th>
+                                <th class="py-2.5 font-semibold">Validation &amp; Behavior</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-gray-700">
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900">query</td>
+                                <td class="py-3 pr-4">string</td>
+                                <td class="py-3 pr-4">Yes</td>
+                                <td class="py-3">Product, service, or business description in any language, or an exact known code. Leading/trailing whitespace is trimmed and internal runs are collapsed. Must be <strong>2 to 4,000 characters</strong> after trimming; empty, shorter than 2, longer than 4,000, or suspiciously encoded strings return HTTP <code class="mono text-xs">400</code>.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900">standard</td>
+                                <td class="py-3 pr-4">string</td>
+                                <td class="py-3 pr-4">Yes</td>
+                                <td class="py-3">Case-insensitive standard key normalized to uppercase (<code class="mono text-xs">UNSPSC</code>, <code class="mono text-xs">GPC</code>, <code class="mono text-xs">ETIM</code>, <code class="mono text-xs">EMDN</code>, <code class="mono text-xs">CPV</code>, <code class="mono text-xs">NSN</code>, <code class="mono text-xs">HS</code>, <code class="mono text-xs">HTS</code>, <code class="mono text-xs">CN</code>, <code class="mono text-xs">NAICS</code>, <code class="mono text-xs">ISIC</code>, <code class="mono text-xs">NACE</code>, <code class="mono text-xs">NIC</code>, or <code class="mono text-xs">UK-SIC</code>). Unknown keys return HTTP <code class="mono text-xs">404</code>.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900">top_k</td>
+                                <td class="py-3 pr-4">integer</td>
+                                <td class="py-3 pr-4">No (default <code class="mono text-xs">3</code>)</td>
+                                <td class="py-3">Number of ranked matches to return, from <code class="mono text-xs">1</code> to <code class="mono text-xs">100</code> inclusive. Values outside this range return HTTP <code class="mono text-xs">422</code>.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900">version</td>
+                                <td class="py-3 pr-4">string</td>
+                                <td class="py-3 pr-4">No (default edition)</td>
+                                <td class="py-3">Optional exact edition string from <code class="mono text-xs">GET /api/v1/rapid/standards</code> (for example <code class="mono text-xs">CN 2026</code> or <code class="mono text-xs">UK SIC 2026</code>). Omit to use the standard's default edition; an unknown version returns HTTP <code class="mono text-xs">404</code>.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Section 5: Verified Response JSON & Interactive Schema -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="schema-heading">
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                    <div class="max-w-3xl">
+                        <h2 id="schema-heading" class="text-xl font-bold text-gray-900">Response JSON &amp; Interactive Schema</h2>
+                        <p class="mt-2 text-sm text-gray-600">
+                            <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">GET /api/v1/rapid/classify</code> returns a <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">RapidAPIResponse</code> object containing the normalized query, resolved standard and edition, ranked <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">ClassificationResult</code> array, and <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">processing_time</code>.
+                        </p>
+                    </div>
+                    <button type="button" id="toggle-schema-btn" aria-expanded="true" aria-controls="response-schema-panel"
+                        class="shrink-0 inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer">
+                        Hide schema
+                    </button>
+                </div>
+
+                <div class="mt-4 code-panel">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2 bg-slate-950/60">
+                        <div class="flex items-center gap-4" role="tablist" aria-label="Response JSON example">
+                            <button type="button" role="tab" id="resp-tab-classify" data-resp-tab="classify" aria-selected="true"
+                                aria-controls="resp-panel-classify" class="tab-btn px-1 py-1 text-xs font-semibold cursor-pointer">
+                                /classify (Verified UNSPSC Demo)
+                            </button>
+                            <button type="button" role="tab" id="resp-tab-standards" data-resp-tab="standards" aria-selected="false"
+                                aria-controls="resp-panel-standards" class="tab-btn px-1 py-1 text-xs font-semibold cursor-pointer">
+                                /standards (Sample Subset)
+                            </button>
+                        </div>
+                        <button type="button" id="copy-response-btn" data-copy-target="resp-code-classify"
+                            class="copy-static-btn rounded border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-100 hover:bg-slate-700 transition-colors cursor-pointer">
+                            Copy
+                        </button>
+                    </div>
+                    <div id="resp-panel-classify" data-resp-panel="classify">
+                        <pre class="mono" tabindex="0"><code id="resp-code-classify">{{ verified_unspsc_json }}</code></pre>
+                    </div>
+                    <div id="resp-panel-standards" data-resp-panel="standards" class="hidden">
+                        <pre class="mono" tabindex="0"><code id="resp-code-standards">{{ standards_sample_json }}</code></pre>
+                    </div>
+                </div>
+                <p class="mt-2 text-xs text-gray-600">
+                    The UNSPSC example uses the published output shown on the <a href="{{ url_for('read_root') }}" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">Classifast homepage</a> (<code class="mono">43211503</code> 97.0%, <code class="mono">43211508</code> 93.0%, <code class="mono">43211507</code> 91.0%) with deterministic reference URLs; <code class="mono">processing_time</code> and <code class="mono">timestamp</code> are populated per live request (shown as <code class="mono">0.0</code> placeholders). The <code class="mono">/standards</code> tab shows 3 standards; live responses include all {{ standards_count }} keys.
+                </p>
+
+                <div id="response-schema-panel" class="mt-4">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="border-b border-slate-300 text-gray-700">
+                                    <th class="py-2.5 pr-4 font-semibold">Field</th>
+                                    <th class="py-2.5 pr-4 font-semibold">Type</th>
+                                    <th class="py-2.5 font-semibold">Description</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-gray-700">
+                                <tr>
+                                    <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">query</td>
+                                    <td class="py-2.5 pr-4">string</td>
+                                    <td class="py-2.5">Trimmed input description received by the endpoint.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">standard</td>
+                                    <td class="py-2.5 pr-4">string</td>
+                                    <td class="py-2.5">Lowercase standard key (for example <code class="mono text-xs">"unspsc"</code>, <code class="mono text-xs">"hs"</code>, or <code class="mono text-xs">"uk-sic"</code>).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">version</td>
+                                    <td class="py-2.5 pr-4">string</td>
+                                    <td class="py-2.5">Exact resolved edition name used to run the lookup.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">results[].code</td>
+                                    <td class="py-2.5 pr-4">string</td>
+                                    <td class="py-2.5">Official code identifier as defined in that standard (8-digit UNSPSC, 6-digit HS, 8-digit CN, 10-digit HTS, ETIM EC class, 6-digit NAICS, etc.).</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">results[].name</td>
+                                    <td class="py-2.5 pr-4">string</td>
+                                    <td class="py-2.5">Official category title or description.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">results[].score</td>
+                                    <td class="py-2.5 pr-4">float</td>
+                                    <td class="py-2.5">Similarity score on a 0 to 1 scale used to order matches. Exact code lookups return <code class="mono text-xs">1.0</code>.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">results[].url</td>
+                                    <td class="py-2.5 pr-4">string | null</td>
+                                    <td class="py-2.5">External reference URL when configured: <code class="mono text-xs">null</code> for CPV and NSN, dotless codes for NACE (<code class="mono text-xs">45.11</code> becomes <code class="mono text-xs">4511</code>), <code class="mono text-xs">#title</code> fragment appended for EMDN, and fixed viewer root URLs for GPC, NIC, and UK-SIC.</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-4 mono text-xs font-semibold text-slate-900">processing_time</td>
+                                    <td class="py-2.5 pr-4">float</td>
+                                    <td class="py-2.5">Server-side processing duration in seconds.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 6: Multi-Channel & Multilingual Input, Batching Large Catalogs & Caching -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="batching-heading">
+                <h2 id="batching-heading" class="text-xl font-bold text-gray-900">
+                    Multi-Channel &amp; Multilingual Input, Batching Large Catalogs &amp; Caching
+                </h2>
+                <div class="mt-4 space-y-5 text-sm text-gray-700 max-w-3xl leading-relaxed">
+                    <div>
+                        <h3 class="text-base font-semibold text-gray-900">How classification works across languages and sales channels</h3>
+                        <p class="mt-1.5">
+                            Send product titles, ERP material descriptions, supplier specs, pasted tables, or listings from multiple sales channels directly in <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">query</code> in any language. When the input looks like a known code, Classifast checks exact code matches first; otherwise it runs semantic search and reranking powered by vector embeddings against the selected standard and returns up to <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">top_k</code> ranked codes.
+                        </p>
+                    </div>
+
+                    <div>
+                        <h3 class="text-base font-semibold text-gray-900">Handling large catalogs without timing out</h3>
+                        <p class="mt-1.5">
+                            Each application process runs a serialized classification executor with a hard queue capacity of <strong>{{ queue_capacity }} slots</strong> (1 active classification plus {{ queue_capacity - 1 }} waiting). Any request arriving while the queue is full immediately receives HTTP <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">503</code> with <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">Cache-Control: no-store</code> instead of hanging until a gateway timeout.
+                        </p>
+                        <ul class="mt-2 list-disc pl-5 space-y-1.5">
+                            <li><strong>Cap concurrency:</strong> keep batch workers to 1 or 2 concurrent in-flight requests per API consumer so requests do not spill over the 5-slot queue.</li>
+                            <li><strong>Retry 503 with exponential backoff:</strong> treat HTTP <code class="mono text-xs">503</code> as transient backpressure and retry after a jittered delay.</li>
+                            <li><strong>Deduplicate and reuse HTTP cache headers:</strong> normalize repeated SKU text before calling. Identical successful <code class="mono text-xs">GET</code> requests return <code class="mono text-xs">Cache-Control: public, max-age=86400, stale-while-revalidate=604800</code> (24-hour browser TTL) and <code class="mono text-xs">Cloudflare-CDN-Cache-Control: public, max-age=604800, stale-while-revalidate=604800</code> (7-day CDN TTL).</li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <h3 class="text-base font-semibold text-gray-900">Choosing between the API, browser sandboxes, and crosswalk CSVs</h3>
+                        <ul class="mt-2 list-disc pl-5 space-y-1.5">
+                            <li><strong>RapidAPI JSON API:</strong> built for automated catalog pipelines, PIM/ERP enrichment, customs pre-classification, and AI agents. See <a href="{{ rapidapi_url }}" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">RapidAPI Hub</a> for current API plans and pricing.</li>
+                            <li><strong>Zero-signup browser sandboxes:</strong> test accuracy on real descriptions at <a href="/UNSPSC/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">/UNSPSC/</a>, <a href="/HS/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">/HS/</a>, <a href="/ETIM/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">/ETIM/</a>, or <a href="/NAICS/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">/NAICS/</a> with no account required (10 anonymous or 30 signed-in free searches when quota metering is active; Pro is $27/month via Polar for unlimited web results across all 14 standards).</li>
+                            <li><strong>Offline taxonomy crosswalk CSVs:</strong> when converting between complete taxonomies rather than classifying raw descriptions, download static crosswalks from <a href="{{ url_for('show_mapping_index') }}" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">/mapping/</a>, including <a href="/mapping/unspsc-to-cpv-mapping/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">UNSPSC to CPV mapping</a> ($265 one-time, 617 level 1+2 categories with a free 100-row sample) and <a href="/mapping/cpv-to-unspsc-mapping/" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">CPV to UNSPSC mapping</a> ($385 one-time, 100% of CPV 2008 levels 1 to 5 with a free 1,000-row sample).</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 7: Authentication, Connection Test & Revocation -->
+            {% include 'partials/rapidapi_auth_section.html' %}
+
+            <!-- Section 8: HTTP Error Codes & Queue Limits -->
+            {% include 'partials/rapidapi_errors_table.html' %}
+
+            <!-- Section 9: Compact Product Block -->
+            <section class="bg-slate-900 text-white p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="cta-heading">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div class="max-w-2xl">
+                        <h2 id="cta-heading" class="text-lg font-bold">Test match quality in the browser, then automate via RapidAPI</h2>
+                        <p class="mt-1 text-sm text-slate-300">
+                            Check sample descriptions on <a href="/UNSPSC/" class="text-sky-300 underline underline-offset-2 hover:text-white">/UNSPSC/</a>, read NAICS filing notes on <a href="/naics-code-api/" class="text-sky-300 underline underline-offset-2 hover:text-white">/naics-code-api/</a>, or browse downloadable crosswalks on <a href="{{ url_for('show_mapping_index') }}" class="text-sky-300 underline underline-offset-2 hover:text-white">/mapping/</a>.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <a href="{{ rapidapi_url }}" target="_blank" rel="noopener"
+                            class="inline-flex items-center justify-center rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400 transition-colors">
+                            See API Pricing on RapidAPI
+                        </a>
+                        <a href="/UNSPSC/"
+                            class="inline-flex items-center justify-center rounded-md border border-slate-500 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors">
+                            Open UNSPSC Sandbox
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 10: Concise Developer FAQ -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="faq-heading">
+                <h2 id="faq-heading" class="text-xl font-bold text-gray-900">Developer FAQ</h2>
+                <dl class="mt-4 divide-y divide-slate-200 max-w-3xl text-sm">
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">How does a product classification API differ from a store product catalog API?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            A store product catalog API manages pre-existing SKUs and custom internal categories inside one storefront. Classifast accepts arbitrary plain-text product, service, or business descriptions from any channel and maps them via semantic search and reranking into ranked official codes across all {{ standards_count }} standards.
+                        </dd>
+                    </div>
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">Is authentication required to call the RapidAPI endpoints?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            Yes for <code class="mono text-xs bg-slate-100 px-1 py-0.5 rounded">GET /api/v1/rapid/classify</code> and <code class="mono text-xs bg-slate-100 px-1 py-0.5 rounded">GET /api/v1/rapid/standards</code>, which require your RapidAPI headers through <a href="{{ rapidapi_url }}" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">RapidAPI Hub</a>. <code class="mono text-xs bg-slate-100 px-1 py-0.5 rounded">GET /api/v1/rapid/ping</code> is public and requires no key.
+                        </dd>
+                    </div>
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">How do I classify a large product catalog without timing out?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            Each process runs a queue of {{ queue_capacity }} slots (1 active plus {{ queue_capacity - 1 }} waiting) and returns HTTP <code class="mono text-xs bg-slate-100 px-1 py-0.5 rounded">503</code> with <code class="mono text-xs bg-slate-100 px-1 py-0.5 rounded">Cache-Control: no-store</code> when full. Cap client concurrency to 1 or 2 in-flight requests, deduplicate normalized descriptions first, and retry 503 responses with exponential backoff.
+                        </dd>
+                    </div>
+                    <div class="py-4">
+                        <dt class="font-semibold text-gray-900">Can I send multilingual descriptions or combine data from multiple sales channels?</dt>
+                        <dd class="mt-1.5 text-gray-700 leading-relaxed">
+                            Yes. Semantic search and reranking powered by vector embeddings accept product text, specs, and marketplace listings in any language directly in <code class="mono text-xs bg-slate-100 px-1 py-0.5 rounded">query</code> without translating first.
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+        </div>
+    </main>
+
+    {% include 'site_footer.html' %}
+
+    <script id="builder-standards-data" type="application/json">{{ standards_catalog | tojson }}</script>
+    <script id="markdown-docs-data" type="application/json">{{ markdown_docs | tojson }}</script>
+
+    {% include 'partials/rapidapi_builder_script.html' %}
+</body>
+
+</html>

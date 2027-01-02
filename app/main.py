@@ -628,6 +628,7 @@ DYNAMIC_SITEMAP_URLS = (
     "https://classifast.com/hs-code-checker/",
     "https://classifast.com/hs-chapters/",
     "https://classifast.com/naics-code-api/",
+    "https://classifast.com/product-classification-api/",
 )
 
 

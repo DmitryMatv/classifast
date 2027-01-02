@@ -1,0 +1,55 @@
+            <!-- Endpoints Overview -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="endpoints-heading">
+                <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+                    <div>
+                        <h2 id="endpoints-heading" class="text-xl font-bold text-gray-900">{{ endpoints_heading | default('Endpoints & Read-Only Scope') }}</h2>
+                        <p class="mt-2 text-sm text-gray-600 max-w-3xl">
+                            All three consumer endpoints are mounted under <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">/api/v1/rapid</code>. Every route is a read-only <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">GET</code> call: the API reads classification indexes and never creates, modifies, or deletes account or catalog data.
+                        </p>
+                    </div>
+                    {% if show_openapi_actions | default(false) %}
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <a href="/product-classification-api/openapi.json" download="classifast-rapidapi-openapi.json"
+                            class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors">
+                            OpenAPI 3.1 JSON
+                        </a>
+                        <button type="button" data-copy-value="{{ openapi_url }}"
+                            class="copy-value-btn inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer">
+                            Copy OpenAPI URL
+                        </button>
+                        <button type="button" data-copy-markdown="true"
+                            class="copy-markdown-btn inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer">
+                            Copy as Markdown
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2.5 pr-4 font-semibold">Method &amp; Path</th>
+                                <th class="py-2.5 pr-4 font-semibold">Authentication</th>
+                                <th class="py-2.5 font-semibold">Purpose</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-gray-700">
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">GET /api/v1/rapid/classify</td>
+                                <td class="py-3 pr-4 whitespace-nowrap"><span class="badge-auth">Auth Required</span></td>
+                                <td class="py-3">Classify a plain-text product, service, or business description into ranked official codes for a chosen standard.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">GET /api/v1/rapid/standards</td>
+                                <td class="py-3 pr-4 whitespace-nowrap"><span class="badge-auth">Auth Required</span></td>
+                                <td class="py-3">List all {{ standards_count }} supported standards with titles, descriptions, exact edition keys, and example queries.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">GET /api/v1/rapid/ping</td>
+                                <td class="py-3 pr-4 whitespace-nowrap"><span class="badge-public">Public (No Auth)</span></td>
+                                <td class="py-3">Health check returning embedding configuration status and vector index availability (HTTP 200 or 503).</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>

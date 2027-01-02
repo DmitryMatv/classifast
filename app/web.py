@@ -1,4 +1,5 @@
 import html
+import json
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import datetime
@@ -6,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from starlette.templating import _TemplateResponse
 
 from .blog_store import (
@@ -24,7 +25,7 @@ from .cache_profiles import (
     CacheProfile,
     build_cache_headers,
 )
-from .classification_executor import ClassificationQueueFull
+from .classification_executor import QUEUE_CAPACITY, ClassificationQueueFull
 from .classifier_config import CLASSIFIER_CONFIG
 from .classifier_page_delivery import (
     ETIM_WHOLESALE_DEFAULT_EXAMPLE,
@@ -66,6 +67,19 @@ from .mapping_store import (
     list_mapping_products,
 )
 from .query_enhancer import EnhancementStatus
+from .rapidapi_docs_data import (
+    PRODUCT_CLASSIFICATION_API_CANONICAL_URL,
+    PRODUCT_CLASSIFICATION_API_OPENAPI_URL,
+    RAPIDAPI_HOST_PLACEHOLDER,
+    RAPIDAPI_KEY_PLACEHOLDER,
+    RAPIDAPI_URL,
+    build_rapidapi_markdown_docs,
+    build_rapidapi_openapi_spec,
+    get_rapidapi_standard_groups,
+    get_rapidapi_standards_catalog,
+    get_standards_response_sample,
+    get_verified_unspsc_response_example,
+)
 from .rate_limit import lookup_rate_limit_exceeded
 from .usage_tracker import (
     QuotaUnavailableError,
@@ -783,6 +797,75 @@ async def show_naics_code_api_page(request: Request):
             "naics_versions": naics_versions,
             "naics_base_url": naics_first_version.get("base_url", ""),
             "standards_list": standards_list,
+        },
+    )
+    response.headers.update(build_page_headers(canonical_url))
+    return response
+
+
+@router.get("/product-classification-api", include_in_schema=False)
+@router.head("/product-classification-api", include_in_schema=False)
+async def redirect_product_classification_api_page(request: Request):
+    return RedirectResponse(
+        url=f"/product-classification-api/{_query_suffix(request)}", status_code=301
+    )
+
+
+@router.get("/product-classification-api/openapi.json")
+@router.head("/product-classification-api/openapi.json")
+async def serve_product_classification_api_openapi(request: Request):
+    """Serves the machine-readable OpenAPI 3.1 JSON spec for the RapidAPI endpoints."""
+    headers = {
+        **build_cache_headers(STATIC_TEXT),
+        "Vary": "Accept-Encoding",
+    }
+    if request.method == "HEAD":
+        return Response(
+            media_type="application/json; charset=utf-8",
+            headers=headers,
+        )
+    return JSONResponse(content=build_rapidapi_openapi_spec(), headers=headers)
+
+
+@router.get("/product-classification-api/", response_class=HTMLResponse)
+@router.head("/product-classification-api/")
+async def show_product_classification_api_page(request: Request):
+    """Serves the multi-standard RapidAPI Product Classification JSON API page."""
+    canonical_url = PRODUCT_CLASSIFICATION_API_CANONICAL_URL
+    if request.method == "HEAD":
+        return Response(headers=build_page_headers(canonical_url))
+
+    standards_catalog = get_rapidapi_standards_catalog()
+    standard_groups = get_rapidapi_standard_groups(standards_catalog)
+    total_editions = sum(len(item["versions"]) for item in standards_catalog)
+    unspsc_config = CLASSIFIER_CONFIG["UNSPSC"]
+    default_unspsc_versions = list(unspsc_config["versions"].keys())
+    default_unspsc_example = unspsc_config["example"].replace("Example:", "").strip()
+
+    today = datetime.now()
+    response = templates.TemplateResponse(
+        request,
+        "product_classification_api_page.html",
+        {
+            "canonical_url": canonical_url,
+            "current_year": today.year,
+            "rapidapi_url": RAPIDAPI_URL,
+            "rapidapi_host_placeholder": RAPIDAPI_HOST_PLACEHOLDER,
+            "rapidapi_key_placeholder": RAPIDAPI_KEY_PLACEHOLDER,
+            "openapi_url": PRODUCT_CLASSIFICATION_API_OPENAPI_URL,
+            "standards_catalog": standards_catalog,
+            "standard_groups": standard_groups,
+            "total_editions": total_editions,
+            "default_unspsc_example": default_unspsc_example,
+            "default_unspsc_versions": default_unspsc_versions,
+            "verified_unspsc_json": json.dumps(
+                get_verified_unspsc_response_example(), indent=2
+            ),
+            "standards_sample_json": json.dumps(
+                get_standards_response_sample(), indent=2
+            ),
+            "markdown_docs": build_rapidapi_markdown_docs(),
+            "queue_capacity": QUEUE_CAPACITY,
         },
     )
     response.headers.update(build_page_headers(canonical_url))

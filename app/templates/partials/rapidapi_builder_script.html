@@ -1,0 +1,530 @@
+    <script>
+        (function () {
+            // Mobile menu toggle
+            var menuBtn = document.getElementById("mobile-menu-button");
+            var menu = document.getElementById("mobile-menu");
+            if (menuBtn && menu) {
+                menuBtn.addEventListener("click", function () {
+                    var active = menu.classList.toggle("active");
+                    menuBtn.classList.toggle("active", active);
+                    menuBtn.setAttribute("aria-expanded", active ? "true" : "false");
+                });
+                document.addEventListener("click", function (event) {
+                    if (!menu.contains(event.target) && !menuBtn.contains(event.target)) {
+                        menu.classList.remove("active");
+                        menuBtn.classList.remove("active");
+                        menuBtn.setAttribute("aria-expanded", "false");
+                    }
+                });
+            }
+
+            var BUILDER_MODE = {{ builder_mode | default('fixed') | tojson }};
+            var HOST = {{ rapidapi_host_placeholder | tojson }};
+            var KEY = {{ rapidapi_key_placeholder | tojson }};
+            var DEFAULT_STANDARD = {{ builder_default_standard | default('NAICS') | tojson }};
+            var DEFAULT_FALLBACK_QUERY = {{ builder_default_query | default('Dog grooming') | tojson }};
+            var ENDPOINT = "https://" + HOST + "/api/v1/rapid/classify";
+
+            var standardsByKey = {};
+            var knownExamples = {};
+            var standardsDataEl = document.getElementById("builder-standards-data");
+            if (standardsDataEl && standardsDataEl.textContent) {
+                try {
+                    var parsedStandards = JSON.parse(standardsDataEl.textContent);
+                    parsedStandards.forEach(function (item) {
+                        standardsByKey[item.key] = item;
+                        if (item.example) {
+                            knownExamples[String(item.example).trim()] = true;
+                        }
+                    });
+                } catch (_err) {
+                    standardsByKey = {};
+                }
+            }
+            knownExamples[String(DEFAULT_FALLBACK_QUERY).trim()] = true;
+
+            var markdownDocsText = "";
+            var markdownDataEl = document.getElementById("markdown-docs-data");
+            if (markdownDataEl && markdownDataEl.textContent) {
+                try {
+                    markdownDocsText = JSON.parse(markdownDataEl.textContent);
+                } catch (_err) {
+                    markdownDocsText = "";
+                }
+            }
+
+            function encodeParam(val) {
+                return encodeURIComponent(val).replace(/[!'()*]/g, function (c) {
+                    return "%" + c.charCodeAt(0).toString(16).toUpperCase();
+                });
+            }
+
+            function buildRequestState(rawQuery, rawTopK, rawVersion, rawStandard) {
+                var effectiveStandard = String(
+                    rawStandard == null || rawStandard === "" ? DEFAULT_STANDARD : rawStandard
+                ).trim().toUpperCase();
+                var stdInfo = standardsByKey[effectiveStandard];
+                var fallbackQuery = (stdInfo && stdInfo.example) ? stdInfo.example : DEFAULT_FALLBACK_QUERY;
+
+                var trimmedQuery = String(rawQuery == null ? "" : rawQuery).trim();
+                var warnings = [];
+                var parsedTopK = Number(rawTopK);
+
+                if (!trimmedQuery) {
+                    warnings.push("Query cannot be empty: the API returns HTTP 400 ('Query cannot be empty').");
+                } else if (trimmedQuery.length < 2) {
+                    warnings.push("Query must be at least 2 characters: the API returns HTTP 400 ('Query too short (min 2 characters)').");
+                } else if (trimmedQuery.length > 4000) {
+                    warnings.push("Query exceeds 4000 characters: the API returns HTTP 400 ('Query too long (max 4000 characters)').");
+                }
+
+                var effectiveTopK = 3;
+                if (rawTopK === "" || rawTopK == null || Number.isNaN(parsedTopK)) {
+                    effectiveTopK = 3;
+                    warnings.push("top_k outside 1..100 triggers HTTP 422 (default 3).");
+                } else if (!Number.isInteger(parsedTopK) || parsedTopK < 1 || parsedTopK > 100) {
+                    effectiveTopK = Math.min(100, Math.max(1, Math.round(parsedTopK)));
+                    warnings.push("top_k outside 1..100 triggers HTTP 422. Snippet clamped to " + effectiveTopK + ".");
+                } else {
+                    effectiveTopK = parsedTopK;
+                }
+
+                var snippetQuery = trimmedQuery || fallbackQuery;
+                var trimmedVersion = String(rawVersion == null ? "" : rawVersion).trim();
+                var pairs = [
+                    ["query", snippetQuery],
+                    ["standard", effectiveStandard],
+                    ["top_k", String(effectiveTopK)]
+                ];
+                if (trimmedVersion) {
+                    pairs.push(["version", trimmedVersion]);
+                }
+
+                var queryString = pairs.map(function (p) {
+                    return encodeParam(p[0]) + "=" + encodeParam(p[1]);
+                }).join("&");
+
+                var fullUrl = ENDPOINT + "?" + queryString;
+
+                var curl = [
+                    "curl --request GET \\",
+                    "  --url '" + fullUrl + "' \\",
+                    "  --header 'X-RapidAPI-Key: " + KEY + "' \\",
+                    "  --header 'X-RapidAPI-Host: " + HOST + "'"
+                ].join("\n");
+
+                var pyParams = [
+                    '    "query": ' + JSON.stringify(snippetQuery) + ",",
+                    '    "standard": ' + JSON.stringify(effectiveStandard) + ",",
+                    '    "top_k": ' + effectiveTopK + (trimmedVersion ? "," : "")
+                ];
+                if (trimmedVersion) {
+                    pyParams.push('    "version": ' + JSON.stringify(trimmedVersion));
+                }
+
+                var python = [
+                    "import requests",
+                    "",
+                    'url = "' + ENDPOINT + '"',
+                    "params = {",
+                    pyParams.join("\n"),
+                    "}",
+                    "headers = {",
+                    '    "X-RapidAPI-Key": "' + KEY + '",',
+                    '    "X-RapidAPI-Host": "' + HOST + '",',
+                    "}",
+                    "",
+                    "response = requests.get(url, params=params, headers=headers, timeout=30)",
+                    "response.raise_for_status()",
+                    "data = response.json()",
+                    "print(data)"
+                ].join("\n");
+
+                var nodeParams = [
+                    "  query: " + JSON.stringify(snippetQuery) + ",",
+                    "  standard: " + JSON.stringify(effectiveStandard) + ",",
+                    "  top_k: " + JSON.stringify(String(effectiveTopK)) + (trimmedVersion ? "," : "")
+                ];
+                if (trimmedVersion) {
+                    nodeParams.push("  version: " + JSON.stringify(trimmedVersion));
+                }
+
+                var node = [
+                    "const params = new URLSearchParams({",
+                    nodeParams.join("\n"),
+                    "});",
+                    "",
+                    'const url = "' + ENDPOINT + '?" + params.toString();',
+                    "const response = await fetch(url, {",
+                    '  method: "GET",',
+                    "  headers: {",
+                    '    "X-RapidAPI-Key": "' + KEY + '",',
+                    '    "X-RapidAPI-Host": "' + HOST + '",',
+                    "  },",
+                    "});",
+                    "",
+                    "if (!response.ok) {",
+                    '  throw new Error(`HTTP ${response.status}: ${await response.text()}`);',
+                    "}",
+                    "const data = await response.json();",
+                    "console.log(data);"
+                ].join("\n");
+
+                return {
+                    standard: effectiveStandard,
+                    query: trimmedQuery,
+                    top_k: effectiveTopK,
+                    version: trimmedVersion,
+                    sandbox_url: "/" + effectiveStandard + "/",
+                    url: fullUrl,
+                    warnings: warnings,
+                    snippets: {
+                        curl: curl,
+                        python: python,
+                        node: node
+                    }
+                };
+            }
+
+            var standardSelect = document.getElementById("builder-standard");
+            var queryInput = document.getElementById("builder-query");
+            var topKInput = document.getElementById("builder-topk");
+            var versionSelect = document.getElementById("builder-version");
+            var validationBox = document.getElementById("builder-validation");
+            var snippetCode = document.getElementById("snippet-code");
+            var copyRequestBtn = document.getElementById("copy-request-btn");
+            var sandboxLink = document.getElementById("builder-sandbox-link");
+            var tabs = document.querySelectorAll("[data-lang]");
+            var presetChips = document.querySelectorAll("[data-preset-standard]");
+            var activeLang = "curl";
+
+            function populateVersionsForStandard(standardKey, preserveVersion) {
+                if (!versionSelect || BUILDER_MODE !== "multi") {
+                    return;
+                }
+                var stdInfo = standardsByKey[standardKey];
+                var versions = (stdInfo && Array.isArray(stdInfo.versions)) ? stdInfo.versions : [];
+                var previousValue = preserveVersion ? versionSelect.value : "";
+
+                while (versionSelect.firstChild) {
+                    versionSelect.removeChild(versionSelect.firstChild);
+                }
+
+                var defaultOpt = document.createElement("option");
+                defaultOpt.value = "";
+                defaultOpt.textContent = "Default (omit parameter)";
+                versionSelect.appendChild(defaultOpt);
+
+                versions.forEach(function (ver) {
+                    var opt = document.createElement("option");
+                    opt.value = ver;
+                    opt.textContent = ver;
+                    versionSelect.appendChild(opt);
+                });
+
+                if (previousValue && versions.indexOf(previousValue) !== -1) {
+                    versionSelect.value = previousValue;
+                } else {
+                    versionSelect.value = "";
+                }
+            }
+
+            function updateSandboxLink(standardKey) {
+                if (!sandboxLink) {
+                    return;
+                }
+                sandboxLink.setAttribute("href", "/" + standardKey + "/");
+                sandboxLink.textContent = "Try " + standardKey + " Live";
+            }
+
+            function clearPresetSelection() {
+                presetChips.forEach(function (chip) {
+                    chip.setAttribute("aria-pressed", "false");
+                });
+            }
+
+            function updateSnippet() {
+                var currentStandard = standardSelect ? standardSelect.value : DEFAULT_STANDARD;
+                var state = buildRequestState(
+                    queryInput ? queryInput.value : "",
+                    topKInput ? topKInput.value : "3",
+                    versionSelect ? versionSelect.value : "",
+                    currentStandard
+                );
+                if (snippetCode) {
+                    snippetCode.textContent = state.snippets[activeLang] || state.snippets.curl;
+                }
+                if (validationBox) {
+                    if (state.warnings.length > 0) {
+                        validationBox.textContent = state.warnings.join(" ");
+                        validationBox.classList.remove("hidden");
+                    } else {
+                        validationBox.textContent = "";
+                        validationBox.classList.add("hidden");
+                    }
+                }
+                updateSandboxLink(state.standard);
+                return state;
+            }
+
+            function selectStandard(standardKey, options) {
+                var opts = options || {};
+                var normalized = String(standardKey || DEFAULT_STANDARD).trim().toUpperCase();
+                if (!standardsByKey[normalized] && BUILDER_MODE === "multi") {
+                    return null;
+                }
+                if (standardSelect) {
+                    standardSelect.value = normalized;
+                }
+                populateVersionsForStandard(normalized, false);
+                if (queryInput && opts.setQuery != null) {
+                    queryInput.value = opts.setQuery;
+                } else if (queryInput && opts.replaceUntouchedQuery) {
+                    var currentTrimmed = String(queryInput.value || "").trim();
+                    if (!currentTrimmed || knownExamples[currentTrimmed]) {
+                        var stdInfo = standardsByKey[normalized];
+                        if (stdInfo && stdInfo.example) {
+                            queryInput.value = stdInfo.example;
+                        }
+                    }
+                }
+                if (topKInput && opts.topK != null) {
+                    topKInput.value = String(opts.topK);
+                }
+                if (versionSelect && opts.version != null) {
+                    versionSelect.value = opts.version;
+                }
+                if (!opts.keepPresetState) {
+                    clearPresetSelection();
+                }
+                var state = updateSnippet();
+                if (opts.focusBuilder) {
+                    var builderSection = document.getElementById("request-builder");
+                    if (builderSection && typeof builderSection.scrollIntoView === "function") {
+                        builderSection.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
+                    if (queryInput && typeof queryInput.focus === "function") {
+                        queryInput.focus();
+                    }
+                }
+                return state;
+            }
+
+            function copyText(text, button) {
+                var orig = button.textContent;
+                function flashCopied() {
+                    button.textContent = "Copied";
+                    window.setTimeout(function () {
+                        button.textContent = orig;
+                    }, 1500);
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(flashCopied).catch(function () {
+                        fallbackCopy(text, flashCopied);
+                    });
+                } else {
+                    fallbackCopy(text, flashCopied);
+                }
+            }
+
+            function fallbackCopy(text, done) {
+                var ta = document.createElement("textarea");
+                ta.value = text;
+                ta.setAttribute("readonly", "");
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    var ok = document.execCommand("copy");
+                    if (ok) {
+                        done();
+                    }
+                } catch (_err) {
+                    // ignore copy failure
+                }
+                document.body.removeChild(ta);
+            }
+
+            if (standardSelect) {
+                standardSelect.addEventListener("change", function () {
+                    selectStandard(standardSelect.value, { replaceUntouchedQuery: false });
+                });
+            }
+            if (queryInput) {
+                queryInput.addEventListener("input", function () {
+                    clearPresetSelection();
+                    updateSnippet();
+                });
+            }
+            if (topKInput) {
+                topKInput.addEventListener("input", updateSnippet);
+            }
+            if (versionSelect) {
+                versionSelect.addEventListener("change", updateSnippet);
+            }
+
+            tabs.forEach(function (tab) {
+                tab.addEventListener("click", function () {
+                    activeLang = tab.getAttribute("data-lang") || "curl";
+                    tabs.forEach(function (t) {
+                        t.setAttribute("aria-selected", t === tab ? "true" : "false");
+                    });
+                    updateSnippet();
+                });
+            });
+
+            presetChips.forEach(function (chip) {
+                chip.addEventListener("click", function () {
+                    var std = chip.getAttribute("data-preset-standard") || DEFAULT_STANDARD;
+                    var q = chip.getAttribute("data-preset-query") || "";
+                    var tk = chip.getAttribute("data-preset-topk");
+                    presetChips.forEach(function (c) {
+                        c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+                    });
+                    selectStandard(std, {
+                        setQuery: q,
+                        topK: tk ? Number(tk) : 3,
+                        version: "",
+                        keepPresetState: true
+                    });
+                });
+            });
+
+            document.querySelectorAll("[data-use-standard]").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    var std = btn.getAttribute("data-use-standard") || DEFAULT_STANDARD;
+                    selectStandard(std, {
+                        replaceUntouchedQuery: true,
+                        focusBuilder: true
+                    });
+                });
+            });
+
+            // Category filter tabs for 14-standard table
+            var filterBtns = document.querySelectorAll("[data-std-filter]");
+            var standardRows = document.querySelectorAll("[data-std-group]");
+            var visibleCountEl = document.getElementById("standards-visible-count");
+
+            function filterStandards(groupKey) {
+                var target = groupKey || "all";
+                var visibleCount = 0;
+                standardRows.forEach(function (row) {
+                    var matches = target === "all" || row.getAttribute("data-std-group") === target;
+                    row.classList.toggle("hidden", !matches);
+                    if (matches) {
+                        visibleCount += 1;
+                    }
+                });
+                filterBtns.forEach(function (btn) {
+                    btn.setAttribute(
+                        "aria-pressed",
+                        (btn.getAttribute("data-std-filter") || "all") === target ? "true" : "false"
+                    );
+                });
+                if (visibleCountEl) {
+                    visibleCountEl.textContent = "Showing " + visibleCount + " of " + standardRows.length + " standards";
+                }
+                return visibleCount;
+            }
+
+            filterBtns.forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    filterStandards(btn.getAttribute("data-std-filter") || "all");
+                });
+            });
+
+            // Response JSON example tabs
+            var respTabs = document.querySelectorAll("[data-resp-tab]");
+            var respPanels = document.querySelectorAll("[data-resp-panel]");
+            var respCopyBtn = document.getElementById("copy-response-btn");
+            respTabs.forEach(function (tab) {
+                tab.addEventListener("click", function () {
+                    var target = tab.getAttribute("data-resp-tab");
+                    respTabs.forEach(function (t) {
+                        t.setAttribute("aria-selected", t === tab ? "true" : "false");
+                    });
+                    respPanels.forEach(function (panel) {
+                        var isMatch = panel.getAttribute("data-resp-panel") === target;
+                        panel.classList.toggle("hidden", !isMatch);
+                    });
+                    if (respCopyBtn && target) {
+                        respCopyBtn.setAttribute("data-copy-target", "resp-code-" + target);
+                    }
+                });
+            });
+
+            // Toggleable response schema table
+            var toggleSchemaBtn = document.getElementById("toggle-schema-btn");
+            var schemaPanel = document.getElementById("response-schema-panel");
+
+            function toggleSchema(forceVisible) {
+                if (!toggleSchemaBtn || !schemaPanel) {
+                    return false;
+                }
+                var currentlyHidden = schemaPanel.classList.contains("hidden");
+                var nextVisible = typeof forceVisible === "boolean" ? forceVisible : currentlyHidden;
+                schemaPanel.classList.toggle("hidden", !nextVisible);
+                toggleSchemaBtn.setAttribute("aria-expanded", nextVisible ? "true" : "false");
+                toggleSchemaBtn.textContent = nextVisible ? "Hide schema" : "Show schema";
+                return nextVisible;
+            }
+
+            if (toggleSchemaBtn && schemaPanel) {
+                toggleSchemaBtn.addEventListener("click", function () {
+                    toggleSchema();
+                });
+            }
+
+            if (copyRequestBtn) {
+                copyRequestBtn.addEventListener("click", function () {
+                    if (snippetCode) {
+                        copyText(snippetCode.textContent || "", copyRequestBtn);
+                    }
+                });
+            }
+
+            document.querySelectorAll(".copy-static-btn").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    var targetId = btn.getAttribute("data-copy-target");
+                    var el = targetId ? document.getElementById(targetId) : null;
+                    if (el) {
+                        copyText(el.textContent || "", btn);
+                    }
+                });
+            });
+
+            document.querySelectorAll(".copy-value-btn").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    var val = btn.getAttribute("data-copy-value") || "";
+                    if (val) {
+                        copyText(val, btn);
+                    }
+                });
+            });
+
+            document.querySelectorAll(".copy-markdown-btn").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    if (markdownDocsText) {
+                        copyText(markdownDocsText, btn);
+                    }
+                });
+            });
+
+            if (BUILDER_MODE === "multi") {
+                window.__productApiBuilder = {
+                    buildRequestState: buildRequestState,
+                    selectStandard: selectStandard,
+                    filterStandards: filterStandards,
+                    toggleSchema: toggleSchema,
+                    getMarkdownDocs: function () { return markdownDocsText; }
+                };
+            } else {
+                window.__naicsApiBuilder = {
+                    buildRequestState: buildRequestState
+                };
+            }
+
+            updateSnippet();
+        })();
+    </script>

@@ -1,0 +1,47 @@
+            <!-- Error Codes & Queue Limits -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="errors-heading">
+                <h2 id="errors-heading" class="text-xl font-bold text-gray-900">HTTP Error Codes &amp; Queue Limits</h2>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-300 text-gray-700">
+                                <th class="py-2.5 pr-4 font-semibold">Status</th>
+                                <th class="py-2.5 pr-4 font-semibold">Trigger</th>
+                                <th class="py-2.5 font-semibold">Fix</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 text-gray-700">
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">400 Bad Request</td>
+                                <td class="py-3 pr-4">Empty <code class="mono text-xs">query</code> (<code class="mono text-xs">"Query cannot be empty"</code>), query shorter than 2 chars or longer than 4,000 chars, disallowed characters or repeated encoding, or empty <code class="mono text-xs">standard</code>.</td>
+                                <td class="py-3">Trim text to 2 to 4,000 standard characters and pass a valid standard key such as <code class="mono text-xs">standard={{ default_standard_example | default('UNSPSC') }}</code>.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">401 Unauthorized</td>
+                                <td class="py-3 pr-4">Missing or invalid <code class="mono text-xs">X-RapidAPI-Proxy-Secret</code> header.</td>
+                                <td class="py-3">Send requests through RapidAPI Hub with your active <code class="mono text-xs">X-RapidAPI-Key</code> and <code class="mono text-xs">X-RapidAPI-Host</code> rather than calling the origin directly.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">404 Not Found</td>
+                                <td class="py-3 pr-4">Unknown <code class="mono text-xs">standard</code> key (<code class="mono text-xs">"Classifier '&lt;key&gt;' not found"</code>) or unknown <code class="mono text-xs">version</code> string for that standard.</td>
+                                <td class="py-3">Use an exact standard and edition key from <code class="mono text-xs">GET /api/v1/rapid/standards</code>, or omit <code class="mono text-xs">version</code> to use the default edition.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">422 Unprocessable Entity</td>
+                                <td class="py-3 pr-4">Missing required query parameter or <code class="mono text-xs">top_k</code> outside <code class="mono text-xs">1..100</code>.</td>
+                                <td class="py-3">Include <code class="mono text-xs">query</code> and <code class="mono text-xs">standard</code>, and clamp <code class="mono text-xs">top_k</code> to an integer from 1 to 100.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">500 Internal Server Error</td>
+                                <td class="py-3 pr-4">Unhandled error during classification (<code class="mono text-xs">"Classification failed"</code>).</td>
+                                <td class="py-3">Check <code class="mono text-xs">/api/v1/rapid/ping</code> and retry with exponential backoff.</td>
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-4 mono text-xs font-semibold text-slate-900 whitespace-nowrap">503 Service Unavailable</td>
+                                <td class="py-3 pr-4"><code class="mono text-xs">RAPIDAPI_SECRET</code> is unconfigured, the per-process queue is full (1 active + 4 waiting jobs; <code class="mono text-xs">Cache-Control: no-store</code>), or <code class="mono text-xs">/ping</code> detects an unavailable dependency.</td>
+                                <td class="py-3">Limit concurrent client requests to 1 or 2 in-flight calls and retry after a short exponential backoff delay.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>

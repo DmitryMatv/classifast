@@ -1,0 +1,30 @@
+            <!-- Connection Test & Authentication -->
+            <section class="bg-white border border-slate-200 p-6 md:p-8 rounded-lg shadow-xs" aria-labelledby="auth-heading">
+                <h2 id="auth-heading" class="text-xl font-bold text-gray-900">{{ auth_heading | default('Authentication, Connection Test & Revocation') }}</h2>
+                <div class="mt-3 space-y-3 text-sm text-gray-700 max-w-3xl leading-relaxed">
+                    <p>
+                        Send <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">X-RapidAPI-Key</code> and <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">X-RapidAPI-Host</code> to RapidAPI. RapidAPI validates your subscription key on its infrastructure and forwards requests with <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">X-RapidAPI-Proxy-Secret</code>, which Classifast checks in constant time using <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">hmac.compare_digest</code>.
+                    </p>
+                    <p>
+                        Because RapidAPI meters requests upstream, <code class="mono text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">/api/v1/rapid/*</code> bypasses the website's browser quota tracking. Check the <a href="{{ rapidapi_url }}" target="_blank" rel="noopener" class="text-sky-700 underline underline-offset-2 hover:text-sky-900">RapidAPI classifast-api listing</a> for current API plans, quotas, and pricing.
+                    </p>
+                    <p>
+                        <strong>Revoke or stop access:</strong> cancel your subscription or regenerate your API key in the RapidAPI dashboard. Classifast does not store local API keys or server sessions for RapidAPI callers.
+                    </p>
+                </div>
+
+                <div class="mt-4 code-panel">
+                    <div class="flex items-center justify-between border-b border-slate-800 px-3 py-2 bg-slate-950/60">
+                        <span class="text-xs font-medium text-slate-300">Public health check (no API key required)</span>
+                        <button type="button" data-copy-target="ping-curl-code"
+                            class="copy-static-btn rounded border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-100 hover:bg-slate-700 transition-colors cursor-pointer">
+                            Copy
+                        </button>
+                    </div>
+                    <pre class="mono" tabindex="0"><code id="ping-curl-code">curl --request GET \
+  --url 'https://classifast.com/api/v1/rapid/ping'</code></pre>
+                </div>
+                <p class="mt-2 text-xs text-gray-600">
+                    Call <code class="mono">/api/v1/rapid/ping</code> directly on <code class="mono">classifast.com</code> without an API key; RapidAPI proxy hosts reject unauthenticated requests missing <code class="mono">X-RapidAPI-Key</code>. Returns HTTP <code class="mono">200</code> with <code class="mono">{"status": "healthy", "services": {"embedding": "configured", "database": "healthy"}}</code> when dependencies are reachable, or HTTP <code class="mono">503</code> if embedding or database services are unavailable.
+                </p>
+            </section>
